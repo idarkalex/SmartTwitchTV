@@ -14,12 +14,18 @@
 /* Apple TV / Netflix full-screen live preview hero */
 .home_hero {
     position: absolute;
-    left: 88px;
+    left: 32px;
     top: 0;
     right: 0;
     bottom: 0;
     overflow: hidden;
     background: transparent;
+}
+body.home_active .side_panel_fix {
+    display: none !important;
+}
+#home_rowtitle_0 {
+    display: none;
 }
 .home_hero_loading {
     position: absolute;
@@ -46,15 +52,15 @@
     position: absolute;
     left: 24px;
     top: 12px;
-    width: 630px;
+    width: 560px;
     z-index: 2;
 }
 .home_hero_video {
     position: absolute;
     right: 18px;
     top: 8px;
-    width: 1136px;
-    height: 639px;
+    width: 1240px;
+    height: 698px;
     border-radius: var(--radius-md);
     overflow: hidden;
     background: #000000;
@@ -97,60 +103,68 @@
     margin-top: 4px;
 }
 .home_hero_following {
-    margin-top: 10px;
-    width: 626px;
-    max-height: 495px;
+    margin-top: 14px;
+    width: 600px;
+    max-height: 540px;
     overflow: hidden;
-    background: rgba(20, 20, 30, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(32, 32, 46, 0.88), rgba(14, 14, 22, 0.78));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 3px solid var(--live-red);
+    border-radius: 16px;
+    padding: 14px 16px;
     box-sizing: border-box;
     pointer-events: none;
+    box-shadow: var(--shadow-focus);
 }
 .home_hero_following_hdr {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: bold;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #A7A3B8;
-    margin-bottom: 6px;
+    letter-spacing: 0.14em;
+    color: var(--text-primary);
+    margin-bottom: 10px;
 }
 .home_hero_following_list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 .home_hero_following_item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.18;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
 }
 .home_hero_following_left {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 11px;
     min-width: 0;
     flex: 1 1 auto;
 }
 .home_hero_following_avatar {
-    width: 22px;
-    height: 22px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     object-fit: cover;
     flex: 0 0 auto;
     background: #1a1a24;
+    border: 2px solid rgba(255, 255, 255, 0.14);
 }
 .home_hero_following_name {
-    font-weight: bold;
+    font-weight: 700;
+    font-size: 16px;
     color: #FFFFFF;
     white-space: nowrap;
 }
 .home_hero_following_game {
     color: #A1A1AA;
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -158,30 +172,32 @@
 .home_hero_following_viewers {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: #E4E4E7;
-    font-weight: 600;
+    gap: 7px;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 15px;
     white-space: nowrap;
     flex: 0 0 auto;
 }
 .home_hero_following_dot {
-    width: 7px;
-    height: 7px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: #E91916;
     display: inline-block;
+    box-shadow: 0 0 10px rgba(233, 25, 22, 0.9);
 }
 
 /* rows: live rows anchored at the bottom; expands upward when scrolled */
 .home_rows {
     position: absolute;
-    left: 88px;
+    left: 0;
     right: 0;
     top: 32px;
     bottom: 0;
     overflow: hidden;
     z-index: 3;
-    transform: translateY(620px);
+    transform: translateY(684px);
     transition: transform 260ms var(--ease-apple);
     will-change: transform;
 }

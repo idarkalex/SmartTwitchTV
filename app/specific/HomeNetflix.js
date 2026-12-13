@@ -22,18 +22,18 @@
 // with horizontal pan per row and focus scale. Own controller (like Users),
 // reusing the existing data converters and Main_Open* player entry points.
 
-var HomeNetflix_focusRow = 2;
+var HomeNetflix_focusRow = 3;
 var HomeNetflix_cols = [0, 0, 0, 0, 0, 0]; // remembered column per row
 var HomeNetflix_pans = [0, 0, 0, 0, 0, 0]; // horizontal pan per row (px)
 var HomeNetflix_rows = [
     { type: 'live', pitch: 448, items: [] }, // 0: Following Live (optional)
-    { type: 'vod', pitch: 448, items: [] },  // 1: Following VODs (optional)
-    { type: 'live', pitch: 448, items: [] }, // 2: Top Live
-    { type: 'game', pitch: 230, items: [] }, // 3: Top Games
-    { type: 'vod', pitch: 448, items: [] },  // 4: Top VODs
+    { type: 'vod', pitch: 448, items: [] },  // 1: Following VODs - most recent (optional)
+    { type: 'vod', pitch: 448, items: [] },  // 2: Popular VODs (top by views)
+    { type: 'live', pitch: 448, items: [] }, // 3: Top Live
+    { type: 'game', pitch: 230, items: [] }, // 4: Top Games
     { type: 'clip', pitch: 448, items: [] }  // 5: Top Clips
 ];
-var HomeNetflix_heroRow = 2;
+var HomeNetflix_heroRow = 3;
 var HomeNetflix_heroCol = 0;
 var HomeNetflix_heroKey = '';
 var HomeNetflix_previewTimer = null;
@@ -121,9 +121,9 @@ function HomeNetflix_init_fun() {
     var titles = [
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_LIVE,
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_VIDEOS,
+        typeof STR_POPULAR !== 'undefined' ? STR_POPULAR : 'Populares',
         STR_LIVE,
         STR_GAMES,
-        STR_VIDEOS,
         STR_CLIPS
     ];
     for (var t = 0; t < titles.length; t++) {
@@ -267,7 +267,7 @@ function HomeNetflix_firstNonEmptyRow() {
     for (var i = 0; i < HomeNetflix_rows.length; i++) {
         if (HomeNetflix_rows[i].items.length) return i;
     }
-    return 2;
+    return 3;
 }
 
 function HomeNetflix_finishRow(ri) {
@@ -289,15 +289,15 @@ function HomeNetflix_finishRow(ri) {
         HomeNetflix_heroRow = 0;
         HomeNetflix_heroCol = 0;
         HomeNetflix_buildHero(HomeNetflix_rows[0].items[0], 'live', '0_0');
-    } else if (ri === 2 && HomeNetflix_rows[2].items.length && !HomeNetflix_rows[0].items.length) {
-        HomeNetflix_heroRow = 2;
+    } else if (ri === 3 && HomeNetflix_rows[3].items.length && !HomeNetflix_rows[0].items.length) {
+        HomeNetflix_heroRow = 3;
         HomeNetflix_heroCol = 0;
-        HomeNetflix_buildHero(HomeNetflix_rows[2].items[0], 'live', '2_0');
+        HomeNetflix_buildHero(HomeNetflix_rows[3].items[0], 'live', '3_0');
     }
     if (!HomeNetflix_rows[HomeNetflix_focusRow].items.length && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = ri;
     }
-    if (!HomeNetflix_userMoved && (ri === 0 || ri === 2) && HomeNetflix_rows[ri].items.length) {
+    if (!HomeNetflix_userMoved && (ri === 0 || ri === 3) && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = HomeNetflix_firstNonEmptyRow();
     }
     HomeNetflix_scrollH = 0;
@@ -415,11 +415,11 @@ function HomeNetflix_onLiveParsed(responseObj) {
         return;
     }
 
-    HomeNetflix_rows[2].items = items;
+    HomeNetflix_rows[3].items = items;
     HomeNetflix_loaded = true;
     HomeNetflix_loadedAt = Date.now();
     HomeNetflix_onError();
-    HomeNetflix_finishRow(2);
+    HomeNetflix_finishRow(3);
 }
 
 function HomeNetflix_onGames(res) {
@@ -440,9 +440,9 @@ function HomeNetflix_onGames(res) {
             });
         }
     }
-    HomeNetflix_rows[3].items = items;
+    HomeNetflix_rows[4].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(3);
+    HomeNetflix_finishRow(4);
 }
 
 function HomeNetflix_onVod(res) {
@@ -462,9 +462,9 @@ function HomeNetflix_onVod(res) {
             });
         }
     }
-    HomeNetflix_rows[4].items = items;
+    HomeNetflix_rows[2].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(4);
+    HomeNetflix_finishRow(2);
 }
 
 function HomeNetflix_onClips(res) {
