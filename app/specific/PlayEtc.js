@@ -334,9 +334,9 @@ function Play_PlayPauseChange(State, PlayVodClip) {
 
 function Play_GetPlayPauseIcon(not_playing) {
     return (
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d ' +
-        (not_playing ? 'icon-pause' : 'icon-play-1') +
-        '"></i></div>'
+        '<div id="pause_button_icon_holder">' +
+        Play_IconHtml(not_playing ? 'pause' : 'play-1', 'pause_button_icon') +
+        '</div>'
     );
 }
 

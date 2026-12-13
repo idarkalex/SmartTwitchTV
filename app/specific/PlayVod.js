@@ -76,7 +76,7 @@ function PlayVod_Start() {
     Play_LoadLogo(Main_getElementById('stream_info_icon'), IMG_404_BANNER);
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     Main_HideElementWithEle(Play_BottonIcons_Progress_PauseHolder);
 
@@ -795,7 +795,7 @@ function PlayVod_jump() {
     Play_BottonIcons_Progress_Steps.style.display = 'none';
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     PlayVod_jumpCount = Settings_value.vod_seek_min.defaultValue;
 

@@ -230,13 +230,11 @@ function Play_MakeControlsDefinitions() {
         setIcon: function (AddCode_IsFollowing) {
             Main_innerHTML(
                 'controls_button_icon_holder_' + this.position,
-                '<i id="controls_button_icon_' +
-                    this.position +
-                    '" class="pause_button3d icon-' +
-                    (AddCode_IsFollowing ? 'heart' : 'heart-o') +
-                    '" style="color: #' +
-                    (AddCode_IsFollowing ? '6441a4' : 'FFFFFF') +
-                    ';" ></i>'
+                Play_IconHtml(
+                    AddCode_IsFollowing ? 'heart' : 'heart-o',
+                    'controls_button_icon_' + this.position,
+                    'color: #' + (AddCode_IsFollowing ? '6441a4' : 'FFFFFF')
+                )
             );
         }
     };
@@ -872,7 +870,7 @@ function Play_MakeControlsDefinitions() {
 
             Main_innerHTML(
                 'controls_button_icon_holder_' + this.position,
-                '<i id="controls_button_icon_' + this.position + '" class="pause_button3d icon-' + icon + '" ></i>'
+                Play_IconHtml(icon, 'controls_button_icon_' + this.position)
             );
         }
     };

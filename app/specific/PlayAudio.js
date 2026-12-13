@@ -74,7 +74,7 @@ function Play_controlsAudioEnasetLabel(pos, data, obj) {
 
     Main_innerHTML(
         'controls_button_icon_holder_' + obj.position,
-        '<i id="controls_button_icon_' + obj.position + '" class="pause_button3d icon-' + (Play_audio_enable[pos] ? 'volume' : 'mute') + '" ></i > '
+        Play_IconHtml(Play_audio_enable[pos] ? 'volume' : 'mute', 'controls_button_icon_' + obj.position)
     );
 }
 
@@ -109,7 +109,7 @@ function Play_controlsAudioVolupsetLabel(pos, data, obj) {
 
     Main_innerHTML(
         'controls_button_icon_holder_' + obj.position,
-        '<i id="controls_button_icon_' + obj.position + '" class="pause_button3d icon-' + Play_GetVolLevel(pos) + '" ></i > '
+        Play_IconHtml(Play_GetVolLevel(pos), 'controls_button_icon_' + obj.position)
     );
 }
 
@@ -130,7 +130,7 @@ function Play_GetVolLevel(pos) {
 function Play_GetAudioIcon(pos) {
     var icon = Play_audio_enable[pos] ? Play_GetVolLevel(pos) : 'vol-level-0';
 
-    return STR_SPACE_HTML + '<i class="icon-' + icon + ' strokicon_title" ></i>';
+    return STR_SPACE_HTML + Play_IconHtml(icon, '', '', 'strokicon_title title_icon_svg');
 }
 
 function Play_SetAudioIcon() {

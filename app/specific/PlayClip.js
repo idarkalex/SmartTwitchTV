@@ -95,7 +95,7 @@ function PlayClip_Start() {
 
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     Main_ShowElementWithEle(Play_Controls_Holder);
 
