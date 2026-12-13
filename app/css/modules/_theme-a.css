@@ -1571,7 +1571,6 @@
     }
     .progress_bar_div_focus {
         border-color: var(--focus-border) !important;
-        background-color: rgba(255, 255, 255, 0.16) !important;
     }
     /* Breathing room at the feed edges so the focused card scale does
        not get clipped by the screen holder. */
@@ -1630,6 +1629,7 @@
     .next_button,
     .prev_button {
         border-radius: 50% !important;
+        color: var(--text-secondary) !important;
         background-color: rgba(20, 20, 28, 0.85) !important;
         border: 2px solid rgba(255, 255, 255, 0.18) !important;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -1648,6 +1648,11 @@
     .prev_button.progress_bar_div_focus i {
         color: #0b0b0f !important;
     }
+    .pause_button i,
+    .next_button i,
+    .prev_button i {
+        color: var(--text-secondary) !important;
+    }
     .controls_holder {
         position: absolute !important;
         bottom: 1.15em !important;
@@ -1659,8 +1664,8 @@
         align-items: center;
         justify-content: center;
         gap: 0.45em;
-        background: rgba(14, 12, 22, 0.9) !important;
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
         border-radius: var(--radius-pill) !important;
         padding: 0.4em 1.05em !important;
         box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72);
@@ -1705,12 +1710,16 @@
         pointer-events: none !important;
     }
     .controls_button i {
-        color: #ffffff !important;
+        color: var(--text-secondary) !important;
+    }
+    .controls_button .arrows_text {
+        color: inherit !important;
     }
     .controls_button.progress_bar_div_focus {
         border-color: #ffffff !important;
         border-width: 2px !important;
         background-color: #ffffff !important;
+        color: #0b0b0f !important;
         transform: scale(1.12) !important;
     }
     .controls_button.progress_bar_div_focus i {
@@ -1735,6 +1744,11 @@
     .progress_bar_holder_focus {
         box-shadow: 0 0 0 2px var(--focus-border);
         border-radius: var(--radius-pill) !important;
+    }
+    .progress_bar_div.progress_bar_div_focus {
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: var(--radius-md) !important;
     }
     .inner_progress_circle {
         border: none !important;
