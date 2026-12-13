@@ -1,0 +1,109 @@
+SmartTwitchTV audit metrics - after-settingssplit
+generated: 2026-12-13T17:47:30.839Z
+
+== Source files (sorted by lines) ==
+  lines    KB  funcs  !imp  es6  timers  file
+   4722  163.7    118     0    0      12  app/specific/PlayEtc.js
+   2221   69.5    136     0    0      15  app/specific/Play.js
+   1952   71.4     97     0    0       5  app/specific/UserLiveFeedobj.js
+   1901   65.7     83     0    0      18  app/specific/PlayVod.js
+   1863  128.9      0     5    0       0  app/index.html
+   1857   63.5      0   946    0       0  app/css/modules/_theme-a.css
+   1630  111.5      1     0    0       0  app/languages/es_ES.js
+   1484   56.1     54     0    0      11  app/specific/ChatLive.js
+   1461   52.8     21     0    0       0  app/specific/ScreensObjInit.js
+   1397   56.1     53     0    0       6  app/specific/UserLiveFeed.js
+   1392   41.2     21     0    0       1  app/specific/Settings.js
+   1390   47.9     26     0    0      14  app/specific/BrowserTest.js
+   1317   44.9     65     0    0      10  app/specific/Main.js
+   1207   43.3    115     0    0       0  app/specific/OSInterface.js
+   1087   37.8     54     0    0       4  app/specific/PlayClip.js
+   1056   44.4      8     0    0       0  app/specific/ScreensObj.js
+   1037   40.2     27     0    0       1  app/specific/SettingsDialogs.js
+   1031   38.1     52     0    0       4  app/specific/ChatLiveControls.js
+    996   36.5     19     0    0       3  app/specific/Screens.js
+    953   34.7     56     0    0       5  app/specific/Sidepannel.js
+    942   33.9     38     0    0       1  app/specific/HomeNetflix.js
+    914   28.7     45     1    0       5  app/specific/ChatVod.js
+    878   29.8     39     0    0       2  app/specific/PlayMulti.js
+    843   21.3      0     0    0       0  app/languages/0_Strings.js
+    782   29.4     40     0    0       3  app/specific/ChannelContent.js
+    767   28.4     33     8    0       0  app/specific/SettingsColor.js
+    630   23.0     22     0    0       4  app/specific/MainHistory.js
+    587   24.8     20     0    0      14  app/specific/MainBoot.js
+    587   25.7     23     0    0       0  app/specific/SettingsCodecs.js
+    575   19.9     15     0    0       5  app/specific/ScreensRows.js
+    545   16.6     34     0    0       4  app/specific/AddUser.js
+    540   17.8     27     0    0       0  app/specific/ChatEmotes.js
+    531   18.2     24     0    0       2  app/specific/Users.js
+    525   17.8      3     0    0       0  app/languages/default.js
+    520   16.5     27     0    0       2  app/specific/BackupSync.js
+    518   19.2     27     0    0       2  app/specific/ScreensNav.js
+    518   21.1     25     0    0       0  app/specific/ScreensThumbOptions.js
+    513   21.0     10     0    0       0  app/specific/ScreensObjHistory.js
+    462   15.9     23     0    0       0  app/specific/PlayExtra.js
+    421   14.7     25     0    0       1  app/specific/ScreensHistory.js
+    420   13.9     21     0    0       3  app/specific/AddCode.js
+    408   18.1     12     0    0       0  app/specific/PlayHLS.js
+    393   13.6     22     0    0       2  app/specific/MainUpdate.js
+    369   12.1     20     0    0       1  app/specific/ScreensBlock.js
+    364   12.3     40     0    0       5  app/specific/SettingsOptions.js
+    327   11.0     26     0    0       9  app/Extrapage/Extrapage.js
+    326   12.1      7     0    0       1  app/specific/ScreensPreview.js
+    326    6.7      0     0    0       0  app/css/modules/_home.css
+    296    7.9     50     0    0       5  app/specific/MainDom.js
+    280    9.0     13     0    0       2  app/specific/Password.js
+    280   10.1     11     0    0       1  app/specific/ScreensObjCells.js
+    259    7.4     18     0    0       0  app/specific/BackupSyncRestore.js
+    236    6.3     17     0    0       1  app/specific/MainAnalytics.js
+    231    8.8     17     0    0       0  app/specific/SettingsFormat.js
+    228    7.7     10     0    0       0  app/specific/SettingsBackup.js
+    224    7.1     11     0    0       2  app/specific/Search.js
+    220    7.1     17     0    0       1  app/specific/ScreensFollow.js
+    213    8.0     14     0    0       1  app/specific/ChatUsers.js
+    207    7.0      0     0    0       0  app/css/modules/_side-panel.css
+    195    6.5     12     0    0       2  app/specific/ScreensPeriod.js
+    194    6.1      0     1    0       0  app/css/modules/_chat.css
+    194    6.2      0     0    0       0  app/css/modules/_player.css
+    192    6.2      0     6    0       0  app/css/modules/_progress-bar.css
+    191    5.8     10     0    0       0  app/specific/MainHttp.js
+    191    5.9      0    10    0       0  app/css/modules/_stream-info.css
+    183    5.7      0     1    0       0  app/css/modules/_dialogs.css
+    181    5.7      0     2    0       0  app/css/modules/_thumbnails.css
+    177    5.4      0     7    0       0  app/css/modules/_color-progress.css
+    175    5.3     23     0    0       2  app/specific/MainDialogs.js
+    175    7.0     12     0    0       1  app/specific/SettingsKeys.js
+    173    5.6     12     0    0       1  app/specific/BackupSyncSave.js
+    169    5.3      0     1    0       0  app/css/modules/_side-panel-layout.css
+    168    5.2      0     1    0       0  app/css/modules/_thumb-info.css
+    161    5.1      0     1    0       0  app/css/modules/_base.css
+    160    5.1     10     0    0       2  app/specific/BackupSyncBackup.js
+    158    6.3      0     2    0       0  app/Extrapage/index.html
+    152    4.8      0     5    0       0  app/css/modules/_dialog-icons.css
+    150    4.7      7     0    0       0  app/specific/SettingsProxy.js
+    149    4.8      0     0    0       0  app/specific/PlayUtils.js
+    136    4.0      0     2    0       0  app/css/modules/_chat-multi.css
+    134    3.9      7     0    0       0  app/specific/ScreensObjInfo.js
+    132    4.4      9     0    0       0  app/specific/BackupSyncRequests.js
+    124    3.9      8     0    0       2  app/specific/ScreensPlayback.js
+    117    4.4      2     0    0       0  app/general/resize.js
+    108    3.3      3     0    0       0  app/specific/ScreensObjHttp.js
+    108    6.1      0     0    0       0  app/general/version.js
+     96    2.9      0     2    0       0  app/css/modules/_notifications.css
+     88    3.2      4     0    0       0  app/specific/ScreensOpen.js
+     79    2.1      0     0    0       0  app/general/TVKeyValue.js
+     43    1.3      0     0    0       0  app/css/modules/_tokens.css
+     39   21.6      0     0    0       0  app/general/img64.js
+     27   64.4      0     0    0       0  app/general/emojis.js
+     22    0.8      0     0    0       0  app/css/app.css
+
+  TOTAL 54900 lines, 2117.3 KB, 1951 functions, 1001 !important, 0 let/const, 198 timers
+  files: 93
+
+== Generated bundles ==
+  release/githubio/js/main.js                        655.8 KB
+  release/githubio/js/main_uncompressed.js          1873.2 KB
+  release/githubio/css/app.min.css                    80.8 KB
+  release/githubio/css/icons.min.css                   3.8 KB
+  release/index.html                                  66.7 KB
+  release/extrapageindex.html                          2.9 KB
