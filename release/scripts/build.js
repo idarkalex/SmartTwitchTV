@@ -46,10 +46,16 @@ let endIdx = apiLines.findIndex(l => l.includes('APIEND'));
 const apiStart = startIdx >= 0 && midIdx >= 0 ? apiLines.slice(startIdx + 1, midIdx).join('\n') : '';
 const apiEnd = centerIdx >= 0 && endIdx >= 0 ? apiLines.slice(centerIdx + 1, endIdx).join('\n') : '';
 
-// Comment out Main_Start() for bundle
+// Main_Start() must not run in the bundle (the APK calls the exported API instead).
+// Transform it in memory: the source file is never written to disk.
 const mainJsPath = path.join(APP, 'specific', 'Main.js');
-let mainJsSrc = read(mainJsPath);
-write(mainJsPath, mainJsSrc.replace('Main_Start();', '//Main_Start();'));
+const mainJsSrc = read(mainJsPath);
+const MAIN_START_RE = /^Main_Start\(\);/m;
+if (!MAIN_START_RE.test(mainJsSrc)) {
+    console.warn('  WARNING: Main_Start(); not found in Main.js, check the boot call');
+}
+const mainJsForBundle = mainJsSrc.replace(MAIN_START_RE, '//Main_Start();');
+const sourceOverrides = new Map([[mainJsPath, mainJsForBundle]]);
 
 try {
     // 1. Concatenate all JS
@@ -62,7 +68,8 @@ try {
     for (const folder of JS_FOLDERS) {
         for (const f of fs.readdirSync(folder).filter(x => x.endsWith('.js')).sort()) {
             console.log(`  ${f}`);
-            js += read(path.join(folder, f)) + '\n';
+            const filePath = path.join(folder, f);
+            js += (sourceOverrides.get(filePath) || read(filePath)) + '\n';
         }
     }
     js += apiEnd + '\n';
@@ -172,9 +179,6 @@ try {
 
     console.log('\n=== Build complete ===\n');
 } finally {
-    // Restore Main_Start() in source
-    mainJsSrc = read(mainJsPath);
-    write(mainJsPath, mainJsSrc.replace('//Main_Start();', 'Main_Start();'));
     // Cleanup temp
     try { fs.rmSync(TEMP, { recursive: true, force: true }); } catch {}
 }
