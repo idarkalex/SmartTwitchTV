@@ -872,7 +872,7 @@ function OSInterface_SetPlayerViewSidePanel(bottom, right, left, web_height) {
 //who_called 1 live 2 vod 3 clip
 //Android specific: true
 //Start MultiStream at position
-function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition, bottom, right, left, web_height, who_called) {
+function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition, bottom, right, left, web_height, who_called, biggerOverride) {
     if (who_called === 1 || who_called === 2) {
         mainPlaylistString = Play_FixQualities(mainPlaylistString);
     }
@@ -890,7 +890,7 @@ function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition,
         left,
         parseInt(web_height),
         who_called,
-        Settings_Obj_default('preview_screen_sizes') === 1
+        biggerOverride !== undefined ? biggerOverride : Settings_Obj_default('preview_screen_sizes') === 1
     );
 }
 

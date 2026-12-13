@@ -28,25 +28,6 @@
     font-size: 20px;
     color: #a7a3b8;
 }
-.home_hero_btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 12px;
-    padding: 10px 24px;
-    border-radius: 999px;
-    background: rgba(145, 70, 255, 0.92);
-    color: #fff;
-    font-size: 18px;
-    font-weight: bold;
-    border: 2px solid transparent;
-    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
-}
-.home_hero_btn.home_hero_focused {
-    border-color: #ffffff;
-    transform: scale(1.08);
-    background: #9146FF;
-}
 .home_hero_img {
     width: 100%;
     height: 100%;
@@ -90,24 +71,8 @@
 .home_hero_video.home_hero_playing img {
     opacity: 0;
 }
-.home_livebadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    background: #E91916;
-    color: #fff;
-    font-size: 14px;
-    font-weight: bold;
-    letter-spacing: .06em;
-    padding: 4px 10px;
-    border-radius: 5px;
-}
-.home_livebadge i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #fff;
-    display: block;
+.home_hero_video.home_hero_playing {
+    border-radius: 0;
 }
 .home_hero_channel {
     font-size: 20px;
@@ -212,18 +177,20 @@
     position: absolute;
     left: 88px;
     right: 0;
-    top: 652px;
+    top: 32px;
     bottom: 0;
     overflow: hidden;
     z-index: 3;
-    transition: top 260ms var(--ease-apple);
+    transform: translateY(620px);
+    transition: transform 260ms var(--ease-apple);
+    will-change: transform;
 }
 #home_scroll.home_scrolled .home_hero {
     opacity: 0;
     pointer-events: none;
 }
 #home_scroll.home_scrolled .home_rows {
-    top: 32px;
+    transform: translateY(0);
 }
 .home_rows_inner {
     transition: transform 280ms var(--ease-apple);
@@ -247,7 +214,7 @@
 }
 .home_card {
     flex: 0 0 auto;
-    transition: transform 200ms var(--ease-apple), opacity 200ms var(--ease-apple);
+    transition: transform 200ms var(--ease-apple);
 }
 .home_row_focused .home_card { opacity: .72; }
 .home_card.home_focused {

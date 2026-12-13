@@ -22,17 +22,18 @@
 // with horizontal pan per row and focus scale. Own controller (like Users),
 // reusing the existing data converters and Main_Open* player entry points.
 
-var HomeNetflix_focusRow = 1;
-var HomeNetflix_cols = [0, 0, 0, 0, 0]; // remembered column per row
-var HomeNetflix_pans = [0, 0, 0, 0, 0]; // horizontal pan per row (px)
+var HomeNetflix_focusRow = 2;
+var HomeNetflix_cols = [0, 0, 0, 0, 0, 0]; // remembered column per row
+var HomeNetflix_pans = [0, 0, 0, 0, 0, 0]; // horizontal pan per row (px)
 var HomeNetflix_rows = [
     { type: 'live', pitch: 448, items: [] }, // 0: Following Live (optional)
-    { type: 'live', pitch: 448, items: [] }, // 1: Top Live
-    { type: 'game', pitch: 230, items: [] }, // 2: Top Games
-    { type: 'vod', pitch: 448, items: [] },  // 3: Top VODs
-    { type: 'clip', pitch: 448, items: [] }  // 4: Top Clips
+    { type: 'vod', pitch: 448, items: [] },  // 1: Following VODs (optional)
+    { type: 'live', pitch: 448, items: [] }, // 2: Top Live
+    { type: 'game', pitch: 230, items: [] }, // 3: Top Games
+    { type: 'vod', pitch: 448, items: [] },  // 4: Top VODs
+    { type: 'clip', pitch: 448, items: [] }  // 5: Top Clips
 ];
-var HomeNetflix_heroRow = 1;
+var HomeNetflix_heroRow = 2;
 var HomeNetflix_heroCol = 0;
 var HomeNetflix_heroKey = '';
 var HomeNetflix_previewTimer = null;
@@ -45,6 +46,9 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_lastCardEl = null;
+var HomeNetflix_lastRowEl = null;
+var HomeNetflix_scrollH = 0;
 var HomeNetflix_ids = ['home_thumb_', 'home_thumb_', 'home_thumb_'];
 
 function HomeNetflix_Init() {
@@ -110,11 +114,13 @@ function HomeNetflix_init_fun() {
 
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_ShowElementWithEle(ScreenObj[Main_Home].ScrollDoc);
     document.body.classList.add('home_active');
 
     var titles = [
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_LIVE,
+        (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_VIDEOS,
         STR_LIVE,
         STR_GAMES,
         STR_VIDEOS,
@@ -177,6 +183,23 @@ function HomeNetflix_loadAll() {
         HomeNetflix_rows[0].items = [];
         var r0 = document.getElementById('home_row_0');
         if (r0) r0.style.display = 'none';
+    }
+
+    if (AddUser_UserHasToken() && typeof userVodQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Main_OAuth_User_Headers,
+            HomeNetflix_onFollowingVod,
+            HomeNetflix_onFollowingVodError,
+            'home_following_vod',
+            null,
+            'POST',
+            userVodQuery.replace('%x', 'ARCHIVE').replace('%t', 'TIME').replace('%y', '')
+        );
+    } else {
+        HomeNetflix_rows[1].items = [];
+        var r1 = document.getElementById('home_row_1');
+        if (r1) r1.style.display = 'none';
     }
 
     // GraphQL with the backup Client-Id headers — the exact path the stock
@@ -244,7 +267,7 @@ function HomeNetflix_firstNonEmptyRow() {
     for (var i = 0; i < HomeNetflix_rows.length; i++) {
         if (HomeNetflix_rows[i].items.length) return i;
     }
-    return 1;
+    return 2;
 }
 
 function HomeNetflix_finishRow(ri) {
@@ -266,17 +289,18 @@ function HomeNetflix_finishRow(ri) {
         HomeNetflix_heroRow = 0;
         HomeNetflix_heroCol = 0;
         HomeNetflix_buildHero(HomeNetflix_rows[0].items[0], 'live', '0_0');
-    } else if (ri === 1 && HomeNetflix_rows[1].items.length && !HomeNetflix_rows[0].items.length) {
-        HomeNetflix_heroRow = 1;
+    } else if (ri === 2 && HomeNetflix_rows[2].items.length && !HomeNetflix_rows[0].items.length) {
+        HomeNetflix_heroRow = 2;
         HomeNetflix_heroCol = 0;
-        HomeNetflix_buildHero(HomeNetflix_rows[1].items[0], 'live', '1_0');
+        HomeNetflix_buildHero(HomeNetflix_rows[2].items[0], 'live', '2_0');
     }
     if (!HomeNetflix_rows[HomeNetflix_focusRow].items.length && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = ri;
     }
-    if (!HomeNetflix_userMoved && (ri === 0 || ri === 1) && HomeNetflix_rows[ri].items.length) {
+    if (!HomeNetflix_userMoved && (ri === 0 || ri === 2) && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = HomeNetflix_firstNonEmptyRow();
     }
+    HomeNetflix_scrollH = 0;
     HomeNetflix_render();
 }
 
@@ -321,6 +345,34 @@ function HomeNetflix_onFollowingParsed(res) {
     HomeNetflix_renderFollowingSummary();
 }
 
+function HomeNetflix_onFollowingVodError() {
+    HomeNetflix_rows[1].items = [];
+    var r1 = document.getElementById('home_row_1');
+    if (r1) r1.style.display = 'none';
+}
+
+function HomeNetflix_onFollowingVod(res) {
+    var d = HomeNetflix_parseResponse(res);
+    var items = [];
+    if (d && d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
+        var edges = d.data.currentUser.followedVideos.edges;
+        for (var i = 0; i < edges.length && items.length < 24; i++) {
+            if (!edges[i].node || !edges[i].node.game) continue;
+            var arr = ScreensObj_VodCellArray(edges[i].node, true, edges[i].node.game.id, edges[i].node.game.displayName);
+            items.push({
+                data: arr,
+                thumb: arr[0],
+                name: arr[10],
+                title: arr[1],
+                sub: arr[3],
+                badge: HomeNetflix_formatDuration(arr[11])
+            });
+        }
+    }
+    HomeNetflix_rows[1].items = items;
+    HomeNetflix_finishRow(1);
+}
+
 function HomeNetflix_onLiveParsed(responseObj) {
     var streams = [];
 
@@ -363,11 +415,11 @@ function HomeNetflix_onLiveParsed(responseObj) {
         return;
     }
 
-    HomeNetflix_rows[1].items = items;
+    HomeNetflix_rows[2].items = items;
     HomeNetflix_loaded = true;
     HomeNetflix_loadedAt = Date.now();
     HomeNetflix_onError();
-    HomeNetflix_finishRow(1);
+    HomeNetflix_finishRow(2);
 }
 
 function HomeNetflix_onGames(res) {
@@ -388,9 +440,9 @@ function HomeNetflix_onGames(res) {
             });
         }
     }
-    HomeNetflix_rows[2].items = items;
+    HomeNetflix_rows[3].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(2);
+    HomeNetflix_finishRow(3);
 }
 
 function HomeNetflix_onVod(res) {
@@ -410,9 +462,9 @@ function HomeNetflix_onVod(res) {
             });
         }
     }
-    HomeNetflix_rows[3].items = items;
+    HomeNetflix_rows[4].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(3);
+    HomeNetflix_finishRow(4);
 }
 
 function HomeNetflix_onClips(res) {
@@ -432,9 +484,9 @@ function HomeNetflix_onClips(res) {
             });
         }
     }
-    HomeNetflix_rows[4].items = items;
+    HomeNetflix_rows[5].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(4);
+    HomeNetflix_finishRow(5);
 }
 
 /* ---------------- DOM ---------------- */
@@ -612,13 +664,6 @@ function HomeNetflix_onPreviewResult(StreamData, x, y) {
 
     var left = Rect.left;
     var right = Rect.right;
-    if (Settings_Obj_default('preview_screen_sizes') === 1) {
-        // BasePreviewLayout scales width by 1.26x around center when bigger=true
-        var cx = (left + right) / 2;
-        var half = ((right - left) / 1.26) / 2;
-        left = cx - half;
-        right = cx + half;
-    }
 
     Play_PreviewURL = StreamDataObj.url || '';
     Play_PreviewResponseText = StreamDataObj.responseText;
@@ -632,7 +677,8 @@ function HomeNetflix_onPreviewResult(StreamData, x, y) {
         right,
         left,
         window.innerHeight,
-        HomeNetflix_previewType === 'live' ? 1 : 2
+        HomeNetflix_previewType === 'live' ? 1 : 2,
+        false
     );
     videoBox.classList.add('home_hero_playing');
 }
@@ -691,7 +737,8 @@ function HomeNetflix_ensureRowVisible() {
     }
     // Use expanded viewport height so CSS transition on #home_rows never clips scroll bounds
     var viewH = Math.max(rowsEl.clientHeight, 920);
-    var maxY = Math.max(0, inner.scrollHeight - viewH + 40);
+    if (!HomeNetflix_scrollH) HomeNetflix_scrollH = inner.scrollHeight;
+    var maxY = Math.max(0, HomeNetflix_scrollH - viewH + 40);
     var y = Math.max(0, Math.min(rowEl.offsetTop - 16, maxY));
     inner.style.transform = 'translateY(' + -y + 'px)';
 }
@@ -705,26 +752,26 @@ function HomeNetflix_render() {
     var heroBtn = document.getElementById('home_hero_btn');
     if (heroBtn) heroBtn.classList.toggle('home_hero_focused', HomeNetflix_focusHero);
 
-    for (var ri = 0; ri < HomeNetflix_rows.length; ri++) {
-        var rowEl = document.getElementById('home_row_' + ri);
+    if (HomeNetflix_lastCardEl && HomeNetflix_lastCardEl.isConnected) HomeNetflix_lastCardEl.classList.remove('home_focused');
+    if (HomeNetflix_lastRowEl && HomeNetflix_lastRowEl.isConnected) HomeNetflix_lastRowEl.classList.remove('home_row_focused');
+    HomeNetflix_lastCardEl = null;
+    HomeNetflix_lastRowEl = null;
+
+    if (!HomeNetflix_focusHero) {
+        var rowEl = document.getElementById('home_row_' + HomeNetflix_focusRow);
         if (rowEl) {
-            rowEl.classList.toggle(
-                'home_row_focused',
-                ri === HomeNetflix_focusRow && !HomeNetflix_focusHero
-            );
+            rowEl.classList.add('home_row_focused');
+            HomeNetflix_lastRowEl = rowEl;
         }
-        var track = HomeNetflix_track(ri);
-        if (track) {
-            var cards = track.children;
-            for (var i = 0; i < cards.length; i++) {
-                cards[i].classList.toggle(
-                    'home_focused',
-                    ri === HomeNetflix_focusRow && !HomeNetflix_focusHero && i === HomeNetflix_cols[ri]
-                );
-            }
+        var track = HomeNetflix_track(HomeNetflix_focusRow);
+        var card = track && track.children[HomeNetflix_cols[HomeNetflix_focusRow]];
+        if (card) {
+            card.classList.add('home_focused');
+            HomeNetflix_lastCardEl = card;
         }
-        HomeNetflix_clampPan(ri);
+        HomeNetflix_clampPan(HomeNetflix_focusRow);
     }
+
     var firstRow = HomeNetflix_firstNonEmptyRow();
     var scrollEl = document.getElementById('home_scroll');
     var scrolled = HomeNetflix_focusRow > firstRow && !HomeNetflix_focusHero;
@@ -835,21 +882,7 @@ function HomeNetflix_jumpRow(dir) {
     HomeNetflix_render();
 }
 
-function HomeNetflix_openHero() {
-    var r = HomeNetflix_rows[HomeNetflix_heroRow].items.length ? HomeNetflix_heroRow : HomeNetflix_firstNonEmptyRow();
-    if (!HomeNetflix_rows[r].items.length) return;
-    HomeNetflix_focusHero = false;
-    HomeNetflix_focusRow = r;
-    HomeNetflix_cols[r] = HomeNetflix_rows[r].items[HomeNetflix_heroCol] ? HomeNetflix_heroCol : 0;
-    HomeNetflix_openFocused();
-}
-
 function HomeNetflix_openFocused() {
-    if (HomeNetflix_focusHero) {
-        HomeNetflix_openHero();
-        return;
-    }
-
     var ri = HomeNetflix_focusRow;
     var item = HomeNetflix_rows[ri].items[HomeNetflix_cols[ri]];
     if (!item) return;
