@@ -3319,11 +3319,22 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 395, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v395/SmartTV_twitch__395.apk',
-    WebVersion: 'September 21 2026',
-    WebTag: 742, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    publishVersionCode: 396, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v396/SmartTV_twitch__396.apk',
+    WebVersion: 'December 13 2026',
+    WebTag: 743, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 13 2026',
+            changes: [
+                'New Netflix-style Home with hero preview and mixed rows (live, games, videos, clips)',
+                'Added Following - Videos (most recent) and Populares rows',
+                'Player: Apple TV style control bar with new line icons and white seek bar',
+                'Unified dark glass theme for sidebar and dialogs',
+                'Removed dead code, duplicated bundles and unused assets',
+                'General performance improvements and bug fixes'
+            ]
+        },
         {
             title: 'September 21 2026',
             changes: [
