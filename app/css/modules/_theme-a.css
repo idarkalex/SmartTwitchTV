@@ -584,6 +584,17 @@
         border-radius: 50%;
     }
 
+    /* Single-theme overrides for colours SettingsColor injects at runtime */
+    .vod_watched {
+        background: var(--accent) !important;
+    }
+    .stream_thumbnail_focused_test {
+        border-color: var(--focus-border) !important;
+    }
+    .vod_watched_test {
+        background: var(--accent) !important;
+    }
+
     /* --- DIALOGS --- */
     .dialog_exit,
     .about_dialogs {
@@ -1149,15 +1160,23 @@
     #dialog_hist_setting,
     #dialog_accessibility,
     #dialog_end_stream {
-        background: rgba(20, 20, 30, 0.96) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: rgba(5, 5, 10, 0.55) !important;
+        border: none !important;
         border-image: none !important;
-        border-radius: 20px !important;
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82);
+        border-radius: 0 !important;
+        box-shadow: none !important;
         font-family: var(--font-sans) !important;
     }
-    #dialog_proxy_url {
-        background: rgba(20, 20, 30, 0.98) !important;
+    #dialog_proxy_url .input_text_box {
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: var(--radius-lg) !important;
+        box-shadow: var(--shadow-focus);
+        padding: 1.5em 2em !important;
+        box-sizing: border-box;
+    }
+    #dialog_end_stream {
+        background: var(--bg-glass) !important;
     }
 
     /* Chat & input areas — dark theme.
@@ -1182,7 +1201,10 @@
         background-color: #1a1a22 !important;
         color: #e0e0e0 !important;
     }
-    .button_chat_focused,
+    .button_chat_focused {
+        background-color: #ffffff !important;
+        color: #0b0b0f !important;
+    }
     .button_dialog_focused,
     .button_search_focused {
         background-color: rgba(255, 255, 255, 0.18) !important;
@@ -1255,7 +1277,9 @@
 
     /* Dialog close button / misc */
     .dialog_end_icons_focus {
-        background: rgba(255, 255, 255, 0.16) !important;
+        background: #ffffff !important;
+        color: #0b0b0f !important;
+        border-radius: var(--radius-md) !important;
     }
 
     /* Remove horizontal border lines from side panel items */
@@ -1367,8 +1391,6 @@
         transition: transform var(--dur-fast) var(--ease-apple), background-color var(--dur-fast) var(--ease-apple) !important;
     }
     .button_dialog_focused {
-        background-color: var(--accent) !important;
-        color: #ffffff !important;
         box-shadow: 0 0 0 2px var(--focus-border);
         border-radius: var(--radius-pill) !important;
     }
@@ -1390,8 +1412,8 @@
         transform: translateX(-50%) !important;
         border-radius: var(--radius-pill) !important;
         padding: 0.45em 1.4em !important;
-        background: rgba(14, 12, 22, 0.92) !important;
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
         text-align: center !important;
     }
     .settings_value {
@@ -1757,20 +1779,20 @@
 
     /* Dialogs as Apple TV dark glass cards (welcome / exit / retry / warnings). */
     .dialogs {
-        background-color: rgba(18, 18, 26, 0.94) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background-color: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
         border-image: none !important;
-        border-radius: 20px !important;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+        border-radius: var(--radius-lg) !important;
+        box-shadow: var(--shadow-focus);
     }
     .dialog_exit,
     .dialog_period,
     .about_dialogs {
-        background: rgba(18, 18, 26, 0.96) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-subtle) !important;
         border-image: none !important;
-        border-radius: 20px !important;
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82);
+        border-radius: var(--radius-lg) !important;
+        box-shadow: var(--shadow-focus);
         padding: 1.5em 2em !important;
         box-sizing: border-box;
     }
