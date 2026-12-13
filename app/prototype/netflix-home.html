@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="user-scalable=no, width=1920, height=1080">
+<title>SmartTwitchTV — Prototype Netflix Home</title>
+<style>
+  /* Prototype v1 (isolated, not shipped): validates the Netflix/Apple
+     navigation model (mixed rows + horizontal pan + focus scale) before
+     integrating it into Screens.js. Mock data shaped like Twitch items. */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#000; overflow:hidden; }
+  body { font-family: Roboto, Arial, sans-serif; color:#fff; }
+  #stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px;
+           transform-origin:center center; background:#0B0B0F; overflow:hidden; }
+
+  /* --- slim left rail (Apple style, expands with labels on focus later) --- */
+  #rail { position:absolute; left:0; top:0; width:88px; height:100%; z-index:20;
+          background:rgba(11,11,15,.92); border-right:1px solid rgba(255,255,255,.06);
+          display:flex; flex-direction:column; align-items:center; padding-top:28px; gap:10px; }
+  #rail .ricon { width:52px; height:52px; border-radius:14px; display:flex; align-items:center;
+                 justify-content:center; color:#A7A3B8; }
+  #rail .ricon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8;
+                     stroke-linecap:round; stroke-linejoin:round; }
+  #rail .ricon.active { background:rgba(145,70,255,.25); color:#fff; }
+  #rail .spacer { flex:1; }
+  #rail .avatar { width:40px; height:40px; border-radius:50%; background:#9146FF; margin-bottom:22px;
+                  display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:17px; }
+
+  /* --- hero (slim, non-focusable in v1) --- */
+  #hero { position:absolute; left:88px; top:0; right:0; height:330px; overflow:hidden; }
+  #hero img { width:100%; height:100%; object-fit:cover; }
+  #hero .shade { position:absolute; inset:0;
+                 background:linear-gradient(to right, rgba(11,11,15,.92) 0%, rgba(11,11,15,.55) 45%, rgba(11,11,15,.05) 75%),
+                              linear-gradient(to top, #0B0B0F 0%, transparent 45%); }
+  #hero .info { position:absolute; left:56px; bottom:34px; max-width:900px; }
+  .livebadge { display:inline-flex; align-items:center; gap:7px; background:#E91916; color:#fff;
+               font-size:14px; font-weight:bold; letter-spacing:.06em; padding:4px 10px; border-radius:5px; }
+  .livebadge i { width:8px; height:8px; border-radius:50%; background:#fff; display:block; }
+  #hero .channel { font-size:21px; color:#E4E4E7; margin-top:14px; font-weight:bold; }
+  #hero .title { font-size:40px; font-weight:bold; line-height:1.15; margin-top:6px;
+                 display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+  #hero .viewers { font-size:17px; color:#A7A3B8; margin-top:8px; }
+
+  /* --- rows --- */
+  #rows { position:absolute; left:88px; right:0; top:318px; bottom:0; overflow:hidden; }
+  #rowsInner { transition:transform 300ms cubic-bezier(.4,0,.2,1); will-change:transform; }
+  .row { padding:14px 0 10px 56px; }
+  .rowtitle { font-size:26px; font-weight:bold; margin:6px 0 14px 2px; }
+  .track { display:flex; gap:18px; transition:transform 250ms cubic-bezier(.4,0,.2,1); will-change:transform; }
+  .card { flex:0 0 auto; opacity:1; transition:transform 200ms cubic-bezier(.4,0,.2,1), opacity 200ms; }
+  .row.focused .card { opacity:.78; }
+  .row.focused .card.focused { opacity:1; transform:scale(1.12); z-index:5; }
+  .card .art { border-radius:10px; overflow:hidden; background:#1A1A22; position:relative;
+               box-shadow:0 0 0 2px rgba(255,255,255,.08); }
+  .card.focused .art { box-shadow:0 0 0 3px #9146FF, 0 18px 40px rgba(0,0,0,.55); }
+  .card img { width:100%; height:100%; object-fit:cover; display:block; }
+  .card .meta { display:flex; gap:12px; padding:12px 2px 0; align-items:flex-start; }
+  .card .avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:#2A2438; }
+  .card .name { font-size:19px; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .sub { font-size:16px; color:#A7A3B8; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card.stream { width:430px; }  .card.stream .art { height:242px; }
+  .card.game   { width:212px; }  .card.game .art { height:296px; }
+  .card .vbadge { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.75); color:#fff;
+                  font-size:14px; font-weight:bold; padding:3px 9px; border-radius:6px; }
+  .card .vbadge i { display:inline-block; width:7px; height:7px; border-radius:50%; background:#FF3B3B; margin-right:6px; }
+
+  /* --- simulated player overlay (Enter) --- */
+  #player { position:absolute; inset:0; z-index:40; display:none; background:#000; }
+  #player.open { display:block; }
+  #player img.bg { width:100%; height:100%; object-fit:cover; opacity:.92; }
+  #player .pinfo { position:absolute; left:120px; top:64px; }
+  #player .ptitle { font-size:34px; font-weight:bold; margin-top:12px; text-shadow:0 2px 12px rgba(0,0,0,.8); }
+  #player .pchan { font-size:20px; color:#E4E4E7; margin-top:6px; text-shadow:0 2px 10px rgba(0,0,0,.8); }
+  #player .pill { position:absolute; left:50%; bottom:56px; transform:translateX(-50%);
+                  display:flex; gap:10px; background:rgba(23,20,31,.88); border-radius:999px; padding:12px 16px; }
+  #player .pbtn { width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+                  color:#fff; }
+  #player .pbtn svg { width:26px; height:26px; fill:currentColor; }
+  #player .pbtn.focused { box-shadow:inset 0 0 0 3px #9146FF; background:rgba(145,70,255,.25); }
+  #player .hint { position:absolute; right:48px; bottom:34px; font-size:16px; color:#A7A3B8; }
+
+  #err { position:absolute; right:20px; top:14px; font-size:14px; color:#A7A3B8; z-index:30; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="rail"></div>
+  <div id="hero" class="hide"></div>
+  <div id="rows"><div id="rowsInner"></div></div>
+  <div id="player"></div>
+  <div id="err">prototype · ←↑↓→ + Enter</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* ---------- mock data (same shape as Twitch live/game/vod items) ---------- */
+  var STREAMS = [
+    ['zackrawrr', '[DROPS ON] UNBANNED POE 2 FULL RELEASE [2SUB=POE2 PET@1]', '34,4 mil espectadores'],
+    ['CallofDuty_Esports', '#CDL2027 Kickoff Classic', '16,2 mil espectadores'],
+    ['Leb1ga', '⚡🔥!!! КОХАННЯ НА ВИЖИВАННЯ!!!', '31,4 mil espectadores'],
+    ['Jynxzi', '[711/730] REACTS -> CHESS 700 ELO PUSH', '30,1 mil espectadores'],
+    ['HasanAbi', 'BACK IN LA — MOSQUE SHOOTING THWARTED', '27,1 mil espectadores'],
+    ['Kamet0', 'DEUX VIEILLARDS S\'ENFERMENT POUR TRYHARD', '23,5 mil espectadores'],
+    ['sodapoppin', '20 man raid day lets finish it please god', '15,2 mil espectadores'],
+    ['shroud', '[DROPS+2GIFTS=LEWT] I FINISH CAMPAIGN AS DUELIST', '6,5 mil espectadores']
+  ];
+  var GAMES = [
+    ['Path of Exile 2', '244,1 mil espectadores'],
+    ['Rocket League', '209,9 mil espectadores'],
+    ['League of Legends', '130,5 mil espectadores'],
+    ['World of Warcraft', '124,1 mil espectadores'],
+    ['Dota 2', '110,0 mil espectadores'],
+    ['Fortnite', '104,0 mil espectadores'],
+    ['Minecraft', '67,2 mil espectadores'],
+    ['Counter-Strike', '56,3 mil espectadores']
+  ];
+  var VODS = [
+    ['StRoGo', 'G2 0:0 NIP | PGL Major Singapore 2026 Playoffs', '2:41:08'],
+    ['TypicalGamer', 'WATCH 2 HOURS = FREE GOLD SKIN! DAY 10 MARATHON', '1:58:44'],
+    ['ramzes', '1w [2:1] OG | DreamLeague S30 Group Stage', '3:12:30'],
+    ['zackrawrr', '[DROPS ON] UNBANNED GAME AWARDS FOREVER WOW', '4:05:12'],
+    ['Lacy', 'ITS CHRISTMAS TIME — IRL ALL DAY GENTLE MONSTERS', '5:47:51'],
+    ['IlloJuan', 'TERCEROS DEL MUNDO — GRACIAS A TODOS', '2:20:37'],
+    ['PGL', 'PGL Major Singapore 2026 — Stage 3 Day 5', '6:33:09'],
+    ['KaiCenat', 'marvel announcement', '0:48:21']
+  ];
+
+  function pic(seed, w, h) { return 'https://picsum.photos/seed/' + seed + '/' + w + '/' + h; }
+  function avatar(seed) { return pic(seed + 'av', 96, 96); }
+
+  /* ---------- build DOM ---------- */
+  var ICONS = {
+    user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 19.5c1.2-3.2 4-4.8 7.5-4.8s6.3 1.6 7.5 4.8"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor" stroke="none"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><path d="M12 4.2l2.2 4.9 5.3.6-3.9 3.6 1 5.2-4.6-2.6-4.6 2.6 1-5.2L4.5 9.7l5.3-.6z"/></svg>',
+    pad:  '<svg viewBox="0 0 24 24"><path d="M7 8.5h10a4.5 4.5 0 0 1 4.4 5.4l-.8 2.5a2.4 2.4 0 0 1-4 .9L14.8 15H9.2l-1.8 2.3a2.4 2.4 0 0 1-4-.9l-.8-2.5A4.5 4.5 0 0 1 7 8.5z"/><path d="M8 12v3M6.5 13.5h3"/></svg>',
+    film: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M8 5v14M16 5v14"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="5.8"/><path d="M15.3 15.3 20 20"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>'
+  };
+  var rail = document.getElementById('rail');
+  ['user', 'search', 'home', 'play', 'star', 'pad', 'film'].forEach(function (k, i) {
+    var d = document.createElement('div');
+    d.className = 'ricon' + (k === 'play' ? ' active' : '');
+    d.innerHTML = ICONS[k];
+    rail.appendChild(d);
+    if (i === 1) { var s = document.createElement('div'); s.className = 'spacer'; rail.appendChild(s); }
+  });
+  rail.insertAdjacentHTML('beforeend', '<div class="spacer"></div><div class="avatar">K</div>');
+
+  var hero = document.getElementById('hero');
+  hero.innerHTML =
+    '<img src="' + pic('hero1', 1920, 640) + '">' +
+    '<div class="shade"></div><div class="info">' +
+    '<span class="livebadge"><i></i>EN DIRECTO</span>' +
+    '<div class="channel">' + STREAMS[0][0] + '</div>' +
+    '<div class="title">' + STREAMS[0][1] + '</div>' +
+    '<div class="viewers">' + STREAMS[0][2] + '</div></div>';
+
+  function cardStream(d, i) {
+    return '<div class="card stream" data-i="' + i + '"><div class="art">' +
+      '<img src="' + pic('s' + i, 640, 360) + '">' +
+      '<span class="vbadge"><i></i>' + d[2].split(' ')[0] + '</span></div>' +
+      '<div class="meta"><img class="avatar" src="' + avatar('s' + i) + '">' +
+      '<div><div class="name">' + d[0] + '</div><div class="sub">' + d[1] + '</div></div></div></div>';
+  }
+  function cardGame(d, i) {
+    return '<div class="card game" data-i="' + i + '"><div class="art">' +
+      '<img src="' + pic('g' + i, 340, 475) + '"></div>' +
+      '<div class="meta"><div><div class="name">' + d[0] + '</div><div class="sub">' + d[1] + '</div></div></div></div>';
+  }
+  function cardVod(d, i) {
+    return '<div class="card stream" data-i="' + i + '"><div class="art">' +
+      '<img src="' + pic('v' + i, 640, 360) + '">' +
+      '<span class="vbadge">' + d[2] + '</span></div>' +
+      '<div class="meta"><img class="avatar" src="' + avatar('v' + i) + '">' +
+      '<div><div class="name">' + d[0] + '</div><div class="sub">' + d[1] + '</div></div></div></div>';
+  }
+  var ROWS = [
+    { title: 'En directo', cls: 'stream', items: STREAMS, make: cardStream, pitch: 448, cardW: 430 },
+    { title: 'Juegos populares', cls: 'game', items: GAMES, make: cardGame, pitch: 230, cardW: 212 },
+    { title: 'VODs recientes', cls: 'stream', items: VODS, make: cardVod, pitch: 448, cardW: 430 }
+  ];
+  var inner = document.getElementById('rowsInner');
+  ROWS.forEach(function (r, ri) {
+    var row = document.createElement('div');
+    row.className = 'row'; row.id = 'row' + ri;
+    row.innerHTML = '<div class="rowtitle">' + r.title + '</div><div class="track">' +
+      r.items.map(r.make).join('') + '</div>';
+    inner.appendChild(row);
+  });
+
+  /* ---------- navigation state ---------- */
+  var CONTENT_LEFT = 144;          /* rail (88) + row padding (56) */
+  var VIEW_W = 1920 - CONTENT_LEFT;
+  var FOCUS_X = Math.round(VIEW_W * 0.30); /* focused card target from track start */
+  var focusRow = 0;
+  var cols = [0, 0, 0];            /* remembered column per row */
+  var pans = [0, 0, 0];            /* horizontal pan per row (px) */
+
+  function track(ri) { return document.querySelector('#row' + ri + ' .track'); }
+  function cards(ri) { return document.querySelectorAll('#row' + ri + ' .card'); }
+  function maxPan(ri) {
+    var r = ROWS[ri];
+    return Math.max(0, r.items.length * r.pitch - VIEW_W);
+  }
+  function clampPan(ri) {
+    pans[ri] = Math.max(0, Math.min(pans[ri], maxPan(ri)));
+    track(ri).style.transform = 'translateX(' + (-pans[ri]) + 'px)';
+  }
+  function ensureVisible(ri) {
+    var r = ROWS[ri], col = cols[ri];
+    var left = col * r.pitch - pans[ri];
+    if (left < 0) pans[ri] = col * r.pitch;
+    else if (left > FOCUS_X) pans[ri] = col * r.pitch - FOCUS_X;
+    clampPan(ri);
+  }
+  function ensureRowVisible() {
+    var rowEl = document.getElementById('row' + focusRow);
+    var rowsEl = document.getElementById('rows');
+    var top = rowEl.offsetTop, bottom = top + rowEl.offsetHeight;
+    var viewH = rowsEl.clientHeight;
+    var y = -parseFloat((inner.style.transform || 'translateY(0px)').match(/translateY\((-?\d+)px\)/)?.[1] || 0);
+    if (bottom - y > viewH) y = bottom - viewH + 30;
+    if (top - y < 0) y = top;
+    y = Math.max(0, Math.min(y, inner.scrollHeight - viewH + 40));
+    inner.style.transform = 'translateY(' + (-y) + 'px)';
+  }
+  function render() {
+    ROWS.forEach(function (r, ri) {
+      var rowEl = document.getElementById('row' + ri);
+      rowEl.classList.toggle('focused', ri === focusRow);
+      cards(ri).forEach(function (c, ci) {
+        c.classList.toggle('focused', ri === focusRow && ci === cols[ri]);
+      });
+      clampPan(ri);
+    });
+    ensureRowVisible();
+  }
+  function move(dx) {
+    var r = ROWS[focusRow];
+    var col = Math.max(0, Math.min(r.items.length - 1, cols[focusRow] + dx));
+    cols[focusRow] = col;
+    var left = col * r.pitch - pans[focusRow];
+    if (dx > 0 && left > FOCUS_X) pans[focusRow] = col * r.pitch - FOCUS_X;
+    if (dx < 0 && left < 0) pans[focusRow] = col * r.pitch;
+    clampPan(focusRow);
+    render();
+  }
+  function moveRow(dy) {
+    var nr = Math.max(0, Math.min(ROWS.length - 1, focusRow + dy));
+    if (nr === focusRow) return;
+    focusRow = nr;
+    ensureVisible(focusRow);
+    render();
+  }
+
+  /* ---------- simulated player ---------- */
+  var player = document.getElementById('player');
+  var PICONS = {
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+    vol: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'
+  };
+  function itemOf(ri, ci) {
+    var r = ROWS[ri], d = r.items[ci];
+    if (r.cls === 'game') return { img: pic('g' + ci, 1920, 1080), line1: d[1], line2: d[0] };
+    return { img: pic((ri === 0 ? 's' : 'v') + ci, 1920, 1080), line1: d[0], line2: d[1] };
+  }
+  function openPlayer() {
+    var it = itemOf(focusRow, cols[focusRow]);
+    player.innerHTML =
+      '<img class="bg" src="' + it.img + '">' +
+      '<div class="pinfo"><div class="livebadge"><i></i>EN DIRECTO</div>' +
+      '<div class="ptitle">' + it.line2 + '</div><div class="pchan">' + it.line1 + '</div></div>' +
+      '<div class="pill">' +
+      ['pause', 'vol', 'gear', 'chat', 'full'].map(function (k, i) {
+        return '<div class="pbtn' + (i === 0 ? ' focused' : '') + '">' + PICONS[k] + '</div>';
+      }).join('') +
+      '</div><div class="hint">Enter / Esc para volver</div>';
+    player.classList.add('open');
+  }
+  function closePlayer() { player.classList.remove('open'); }
+
+  document.addEventListener('keydown', function (e) {
+    if (player.classList.contains('open')) {
+      if (e.key === 'Enter' || e.key === 'Escape') { closePlayer(); e.preventDefault(); }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowRight': move(1); e.preventDefault(); break;
+      case 'ArrowLeft': move(-1); e.preventDefault(); break;
+      case 'ArrowDown': moveRow(1); e.preventDefault(); break;
+      case 'ArrowUp': moveRow(-1); e.preventDefault(); break;
+      case 'Enter': openPlayer(); e.preventDefault(); break;
+    }
+  });
+  document.querySelectorAll('.card').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var ri = parseInt(c.parentElement.parentElement.id.replace('row', ''), 10);
+      var ci = parseInt(c.getAttribute('data-i'), 10);
+      focusRow = ri; cols[ri] = ci;
+      ensureVisible(ri); render(); openPlayer();
+    });
+  });
+
+  /* ---------- scale 1920x1080 stage to window ---------- */
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.getElementById('stage').style.transform =
+      'translate(-50%,-50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  render();
+})();
+</script>
+</body>
+</html>

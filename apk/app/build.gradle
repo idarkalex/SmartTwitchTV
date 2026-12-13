@@ -17,6 +17,13 @@ android {
             keyAlias 'smarttwitch'
             keyPassword System.getenv("KEY_PASSWORD") ?: 'smarttwitch123'
         }
+        // Throwaway test key: lets a test APK coexist with the release one.
+        beta {
+            storeFile file('test-key.jks')
+            storePassword 'testtest123'
+            keyAlias 'smarttwitchtest'
+            keyPassword 'testtest123'
+        }
     }
 
     buildFeatures {
@@ -48,6 +55,16 @@ android {
         debug {
             signingConfig signingConfigs.release
             applicationIdSuffix ".debug"
+        }
+        // Test build: different applicationId + different signing key so it
+        // can be installed alongside the normal app on the same TV.
+        beta {
+            signingConfig signingConfigs.beta
+            applicationIdSuffix ".test"
+            minifyEnabled false
+            shrinkResources false
+            // Library projects (media3) only ship debug/release variants.
+            matchingFallbacks = ['debug', 'release']
         }
     }
 

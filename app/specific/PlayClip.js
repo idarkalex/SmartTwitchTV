@@ -634,6 +634,7 @@ function PlayClip_SetHtmlQuality(element) {
 }
 
 function PlayClip_setHidePanel() {
+    if (Play_isPaused()) return; // keep the panel visible while paused
     Play_PanelHideID = Main_setTimeout(PlayClip_hidePanel, 5000 + PlayVod_ProgressBaroffset, Play_PanelHideID); // time in ms
 }
 

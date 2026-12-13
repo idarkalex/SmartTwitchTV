@@ -2,6 +2,7 @@
 /* All styles are loaded from modules/ directory */
 /* IMPORTANT: module order = original cascade order, do not reorder */
 
+@import url('modules/_tokens.css');
 @import url('modules/_base.css');
 @import url('modules/_thumbnails.css');
 @import url('modules/_thumb-info.css');
@@ -16,3 +17,5 @@
 @import url('modules/_progress-bar.css');
 @import url('modules/_chat-multi.css');
 @import url('modules/_notifications.css');
+@import url('modules/_theme-a.css');
+@import url('modules/_home.css');

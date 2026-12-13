@@ -1,16 +1,32 @@
 const express = require('express');
 const path = require('path');
 const https = require('https');
+const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
 
-app.use('/githubio', express.static(path.join(__dirname, 'release', 'githubio')));
-app.use('/app/githubio', express.static(path.join(__dirname, 'release', 'githubio')));
-app.use(express.static(path.join(__dirname, 'app'), { index: false }));
-app.use('/release', express.static(path.join(__dirname, 'release')));
+// Local dev only: never let the browser keep a stale build cached.
+const noCache = res => res.setHeader('Cache-Control', 'no-cache');
+const staticOpts = { setHeaders: noCache };
+
+app.use('/githubio', express.static(path.join(__dirname, 'release', 'githubio'), staticOpts));
+app.use('/app/githubio', express.static(path.join(__dirname, 'release', 'githubio'), staticOpts));
+app.use(express.static(path.join(__dirname, 'app'), { index: false, setHeaders: noCache }));
+app.use('/release', express.static(path.join(__dirname, 'release'), staticOpts));
 
 app.get('/', (req, res) => {
+  noCache(res);
+  // Dev shortcut: /?home=1 boots straight into the Home screen
+  // (start_screen stored value 5) without touching Settings.
+  if (req.query.home !== undefined) {
+    fs.readFile(path.join(__dirname, 'release', 'index.html'), 'utf8', (err, data) => {
+      if (err) return res.status(500).send('read error');
+      data = data.replace(/<!doctype[^>]*>/i, m => m + "<script>try{localStorage.setItem('start_screen','5')}catch(e){}</script>");
+      res.send(data);
+    });
+    return;
+  }
   res.sendFile(path.join(__dirname, 'release', 'index.html'));
 });
 

@@ -284,8 +284,8 @@ var Settings_value = {
         defaultValue: 2
     },
     start_screen: {
-        values: ['Live', 'Feed', 'User', 'Restore'],
-        defaultValue: 1
+        values: ['Live', 'Feed', 'User', 'Restore', 'Home'],
+        defaultValue: 5
     },
     vod_dialog: {
         values: ['last', 'ask', 'start'],
@@ -904,6 +904,10 @@ function Settings_GetBitrates(values) {
 
 var Settings_value_keys = [];
 var Settings_positions_length = 0;
+// Two-pane settings: panes are contiguous ranges of Settings_value_keys.
+var Settings_PaneStarts = [];
+var Settings_Pane = 0;
+var Settings_PaneFocusNav = true;
 //Variable initialization end
 
 function Settings_init() {
@@ -912,13 +916,54 @@ function Settings_init() {
     Main_ShowElement('settings_holder');
     Main_IconLoad('label_thumb', 'icon-return', STR_GOBACK);
     Main_HideElement('label_refresh');
-    Settings_cursorY = 0;
-    Settings_inputFocus(Settings_cursorY);
+    Settings_PaneFocusNav = true;
+    Settings_PaneShow(0);
     Main_EventScreen('Settings');
+}
+
+function Settings_PaneLast() {
+    return Settings_Pane + 1 < Settings_PaneStarts.length ? Settings_PaneStarts[Settings_Pane + 1] - 1 : Settings_positions_length - 1;
+}
+
+function Settings_NavFocus() {
+    for (var i = 0; i < Settings_PaneStarts.length; i++) {
+        if (i === Settings_Pane) Main_AddClass('settings_nav_' + i, 'settings_nav_selected');
+        else Main_RemoveClass('settings_nav_' + i, 'settings_nav_selected');
+
+        if (i === Settings_Pane && Settings_PaneFocusNav) Main_AddClass('settings_nav_' + i, 'settings_nav_focus');
+        else Main_RemoveClass('settings_nav_' + i, 'settings_nav_focus');
+    }
+}
+
+function Settings_PaneShow(pane) {
+    Settings_Pane = pane;
+
+    for (var i = 0; i < Settings_PaneStarts.length; i++) {
+        if (i === pane) Main_ShowElement('settings_pane_' + i);
+        else Main_HideElement('settings_pane_' + i);
+    }
+
+    Settings_cursorY = Settings_PaneStarts[pane];
+    Settings_CurY = 0;
+
+    var main = Main_getElementById('settings_main');
+    if (main) main.scrollTop = 0;
+
+    Settings_NavFocus();
+}
+
+function Settings_GoNav() {
+    Settings_PaneFocusNav = true;
+    Settings_RemoveInputFocus();
+    Settings_NavFocus();
 }
 
 function Settings_exit() {
     Settings_ScrollTableReset();
+    for (var i = 0; i < Settings_PaneStarts.length; i++) {
+        Main_RemoveClass('settings_nav_' + i, 'settings_nav_focus');
+        Main_RemoveClass('settings_nav_' + i, 'settings_nav_selected');
+    }
     Main_removeEventListener('keydown', Settings_handleKeyDown);
     Main_IconLoad('label_thumb', 'icon-options', STR_THUMB_OPTIONS_TOP);
     Main_ShowElement('label_refresh');
@@ -939,75 +984,107 @@ function Settings_SetSettings() {
 
     Settings_value_keys = [];
 
-    //Individual settings
+    // Two-pane layout: options are grouped into three contiguous panes
+    // (General / Player / More). Settings_PaneStarts[i] is the index in
+    // Settings_value_keys where each pane begins.
+    var divA = '',
+        divB = '',
+        divC = '';
+
+    Settings_PaneStarts = [];
+
+    //Individual settings (pane: general)
+    Settings_PaneStarts.push(Settings_value_keys.length);
     Settings_value.content_lang.values[0] = STR_LANG_ALL;
     key = 'content_lang';
-    div += Settings_Content(key, Settings_value[key].values, STR_CONTENT_LANG, STR_CONTENT_LANG_SUMMARY);
+    divA += Settings_Content(key, Settings_value[key].values, STR_CONTENT_LANG, STR_CONTENT_LANG_SUMMARY);
 
     key = 'loadAll_lang';
-    div += Settings_Content(key, array_no_yes, STR_LOAD_ALL_LANG, STR_LOAD_ALL_LANG_SUMMARY);
+    divA += Settings_Content(key, array_no_yes, STR_LOAD_ALL_LANG, STR_LOAD_ALL_LANG_SUMMARY);
 
-    key = 'app_lang';
-    div += Settings_Content(key, Settings_value[key].values, STR_APP_LANG, STR_APP_LANG_SUMMARY);
-
-    //Dialog settings
-    div += Settings_Content('backup_sync', [STR_ENTER_TO_OPEN], STR_BACKUP_SYNC, null);
-    div += Settings_Content('chat_opt', [STR_ENTER_TO_OPEN], STR_CHAT_OPTIONS, null);
-    div += Settings_Content('ui_opt', [STR_ENTER_TO_OPEN], STR_UI_SETTINGS, null);
-    div += Settings_Content('custom_opt', [STR_ENTER_TO_OPEN], STR_GENERAL_CUSTOM, null);
-    div += Settings_Content('livenotification_opt', [STR_ENTER_TO_OPEN], STR_NOTIFICATION_OPT, null);
-    div += Settings_Content('update_settings', [STR_ENTER_TO_OPEN], STR_UPDATE_OPT, null);
-    div += Settings_Content('warnings_opt', [STR_ENTER_TO_OPEN], STR_WARNINGS, null);
-
-    if (!Main_isTV || !Main_IsOn_OSInterface) {
-        div += Settings_Content('dpad_opt', [STR_ENTER_TO_OPEN], STR_DPAD_OPT, null);
-    }
-
-    div += Settings_Content('enable_mature', dis_ena, STR_ENABLE_MATURE, STR_ENABLE_MATURE_SUMMARY);
+    divA += Settings_Content('enable_mature', dis_ena, STR_ENABLE_MATURE, STR_ENABLE_MATURE_SUMMARY);
 
     if (!Main_IsOn_OSInterface) {
-        div += Settings_Content('enable_embed', array_no_yes, STR_DISABLE_EMBED, STR_DISABLE_EMBED_SUMMARY);
+        divA += Settings_Content('enable_embed', array_no_yes, STR_DISABLE_EMBED, STR_DISABLE_EMBED_SUMMARY);
     }
 
-    //Individual settings
-    div += Settings_Content('start_screen', ['Live', 'Feed', 'User', 'Restore'], STR_START_SCREEN, STR_START_SCREEN_SUMMARY);
+    divA += Settings_Content('start_screen', ['Directo', 'Feed', 'Usuario', 'Restaurar', 'Inicio'], STR_START_SCREEN, STR_START_SCREEN_SUMMARY);
 
-    // Player settings title
-    div += Settings_DivTitle('play', STR_SETTINGS_PLAYER);
+    // Player settings (pane: player)
+    Settings_PaneStarts.push(Settings_value_keys.length);
+    divB += Settings_DivTitle('play', STR_SETTINGS_PLAYER);
 
-    div += Settings_Content('single_clickExit', array_no_yes, STR_SINGLE_EXIT, STR_SINGLE_EXIT_SUMMARY);
+    divB += Settings_Content('single_clickExit', array_no_yes, STR_SINGLE_EXIT, STR_SINGLE_EXIT_SUMMARY);
 
-    div += Settings_Content('PP_workaround', dis_ena, STR_PP_WORKAROUND, STR_PP_WORKAROUND_SUMMARY);
+    divB += Settings_Content('PP_workaround', dis_ena, STR_PP_WORKAROUND, STR_PP_WORKAROUND_SUMMARY);
 
-    div += Settings_Content('vod_dialog', [STR_VOD_DIALOG_LAST, STR_VOD_DIALOG_SHOW, STR_VOD_DIALOG_START], STR_VOD_DIALOG, STR_VOD_DIALOG_SUMMARY);
+    divB += Settings_Content('vod_dialog', [STR_VOD_DIALOG_LAST, STR_VOD_DIALOG_SHOW, STR_VOD_DIALOG_START], STR_VOD_DIALOG, STR_VOD_DIALOG_SUMMARY);
 
-    div += Settings_Content('check_source', array_no_yes, STR_SOURCE_CHECK, STR_SOURCE_CHECK_SUMMARY);
+    divB += Settings_Content('check_source', array_no_yes, STR_SOURCE_CHECK, STR_SOURCE_CHECK_SUMMARY);
 
-    div += Settings_Content('seek_preview', SEEK_PREVIEW_ARRAY, SEEK_PREVIEW, SEEK_PREVIEW_SUMMARY);
+    divB += Settings_Content('seek_preview', SEEK_PREVIEW_ARRAY, SEEK_PREVIEW, SEEK_PREVIEW_SUMMARY);
 
     key = 'default_quality';
     Settings_value[key].values[0] = STR_AUTO;
     Settings_value[key].values[1] = STR_SOURCE;
-    div += Settings_Content('default_quality', Settings_value[key].values, STR_DEF_QUALITY, STR_DEF_QUALITY_SUMMARY);
+    divB += Settings_Content('default_quality', Settings_value[key].values, STR_DEF_QUALITY, STR_DEF_QUALITY_SUMMARY);
 
     key = 'speed_adjust';
     Settings_value[key].values[0] = STR_AUTO;
     Settings_value[key].values[1] = STR_SOURCE;
-    div += Settings_Content('speed_adjust', dis_ena, STR_SPEED_ADJUST, STR_SPEED_ADJUST_SUMMARY);
+    divB += Settings_Content('speed_adjust', dis_ena, STR_SPEED_ADJUST, STR_SPEED_ADJUST_SUMMARY);
 
-    //Dialog settings
-    div += Settings_Content('proxy_settings', [STR_ENTER_TO_OPEN], PROXY_SETTINGS, null);
-    div += Settings_Content('player_extracodecs', [STR_ENTER_TO_OPEN], STR_PLAYER_EXTRA_CODEC, STR_PLAYER_EXTRA_CODEC_SUMMARY);
-    div += Settings_Content('blocked_codecs', [STR_ENTER_TO_OPEN], STR_BLOCKED_CODEC, STR_BLOCKED_CODEC_SUMMARY);
+    //Dialog settings (pane: more)
+    Settings_PaneStarts.push(Settings_value_keys.length);
+    divC += Settings_Content('backup_sync', [STR_ENTER_TO_OPEN], STR_BACKUP_SYNC, null);
+    divC += Settings_Content('chat_opt', [STR_ENTER_TO_OPEN], STR_CHAT_OPTIONS, null);
+    divC += Settings_Content('ui_opt', [STR_ENTER_TO_OPEN], STR_UI_SETTINGS, null);
+    divC += Settings_Content('custom_opt', [STR_ENTER_TO_OPEN], STR_GENERAL_CUSTOM, null);
+    divC += Settings_Content('livenotification_opt', [STR_ENTER_TO_OPEN], STR_NOTIFICATION_OPT, null);
+    divC += Settings_Content('update_settings', [STR_ENTER_TO_OPEN], STR_UPDATE_OPT, null);
+    divC += Settings_Content('warnings_opt', [STR_ENTER_TO_OPEN], STR_WARNINGS, null);
 
-    div += Settings_Content('block_qualities', [STR_ENTER_TO_OPEN], STR_BLOCK_RES, STR_BLOCK_RES_SHORT_SUMMARY);
-    div += Settings_Content('player_bitrate', [STR_ENTER_TO_OPEN], STR_PLAYER_BITRATE, STR_PLAYER_BITRATE_SHORT_SUMMARY);
+    if (!Main_isTV || !Main_IsOn_OSInterface) {
+        divC += Settings_Content('dpad_opt', [STR_ENTER_TO_OPEN], STR_DPAD_OPT, null);
+    }
 
-    div += Settings_Content('preview_settings', [STR_ENTER_TO_OPEN], STR_SIDE_PANEL_PLAYER, null);
-    div += Settings_Content('vod_seek', [STR_ENTER_TO_OPEN], STR_VOD_SEEK, null);
-    div += Settings_Content('playerend_opt', [STR_ENTER_TO_OPEN], STR_END_DIALOG_OPT, null);
+    divC += Settings_Content('proxy_settings', [STR_ENTER_TO_OPEN], PROXY_SETTINGS, null);
+    divC += Settings_Content('player_extracodecs', [STR_ENTER_TO_OPEN], STR_PLAYER_EXTRA_CODEC, STR_PLAYER_EXTRA_CODEC_SUMMARY);
+    divC += Settings_Content('blocked_codecs', [STR_ENTER_TO_OPEN], STR_BLOCKED_CODEC, STR_BLOCKED_CODEC_SUMMARY);
+
+    divC += Settings_Content('block_qualities', [STR_ENTER_TO_OPEN], STR_BLOCK_RES, STR_BLOCK_RES_SHORT_SUMMARY);
+    divC += Settings_Content('player_bitrate', [STR_ENTER_TO_OPEN], STR_PLAYER_BITRATE, STR_PLAYER_BITRATE_SHORT_SUMMARY);
+
+    divC += Settings_Content('preview_settings', [STR_ENTER_TO_OPEN], STR_SIDE_PANEL_PLAYER, null);
+    divC += Settings_Content('vod_seek', [STR_ENTER_TO_OPEN], STR_VOD_SEEK, null);
+    divC += Settings_Content('playerend_opt', [STR_ENTER_TO_OPEN], STR_END_DIALOG_OPT, null);
+
+    div =
+        '<div class="settings_pane" id="settings_pane_0">' +
+        Settings_DivTitle('general', STR_SET_GENERAL) +
+        divA +
+        '</div>' +
+        '<div class="settings_pane" id="settings_pane_1">' +
+        divB +
+        '</div>' +
+        '<div class="settings_pane" id="settings_pane_2">' +
+        Settings_DivTitle('more', STR_SET_MORE) +
+        divC +
+        '</div>';
 
     Main_innerHTML('settings_main', div);
+    Main_innerHTML(
+        'settings_nav',
+        '<div class="settings_nav_item" id="settings_nav_0">' +
+            STR_SET_GENERAL +
+            '</div>' +
+            '<div class="settings_nav_item" id="settings_nav_1">' +
+            STR_SETTINGS_PLAYER +
+            '</div>' +
+            '<div class="settings_nav_item" id="settings_nav_2">' +
+            STR_SET_MORE +
+            '</div>'
+    );
     Settings_positions_length = Settings_value_keys.length;
 
     //Update array that are base on strings
@@ -1229,19 +1306,9 @@ function Settings_RestoreAppLang() {
 
 var Settings_AppLang = '';
 function Settings_SetAppLang() {
-    // Language is set as (LANGUAGE)_(REGION) in (ISO 639-1)_(ISO 3166-1 alpha-2) eg.; pt_BR Brazil, en_US USA
-    // https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes
-    // https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
+    var app_lang = 'es_ES';
 
-    var app_lang = Settings_value.app_lang.apply_values[Settings_Obj_default('app_lang')];
-
-    if (!Main_values.WasLangChanged) {
-        app_lang = Settings_CheckPageLang(app_lang);
-    }
-
-    en_USLang();
-
-    if (Main_A_includes_B(app_lang, 'es_')) es_ESLang();
+    es_ESLang();
 
     OSInterface_SetLanguage(app_lang);
 
@@ -2024,11 +2091,11 @@ function Settings_HideElem(elem, hide) {
 var Settings_CurY = 0;
 
 function Settings_ScrollDown() {
-    Settings_Do_ScrollDown('settings_scroll');
+    Settings_Do_ScrollDown('settings_main');
 }
 
 function Settings_ScrollUp() {
-    Settings_Do_ScrollUp('settings_scroll');
+    Settings_Do_ScrollUp('settings_main');
 }
 
 function Settings_Do_ScrollDown(docId) {
@@ -2049,19 +2116,20 @@ function Settings_Do_ScrollUp(docId) {
 
 function Settings_ScrollTable() {
     var scrolPos = 14,
-        offset = 1; //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
+        offset = 1, //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
+        localPos = Settings_cursorY - Settings_PaneStarts[Settings_Pane];
 
-    if (Settings_CurY < Settings_cursorY && Settings_cursorY === scrolPos + offset) {
+    if (Settings_CurY < localPos && localPos === scrolPos + offset) {
         Settings_ScrollDown();
-    } else if (Settings_CurY > Settings_cursorY && Settings_cursorY === scrolPos - 1 + offset) {
+    } else if (Settings_CurY > localPos && localPos === scrolPos - 1 + offset) {
         Settings_ScrollUp();
     }
 
-    Settings_CurY = Settings_cursorY;
+    Settings_CurY = localPos;
 }
 
 function Settings_ScrollTableReset() {
-    Main_getElementById('settings_scroll').scrollTop = 0;
+    Main_getElementById('settings_main').scrollTop = 0;
     Settings_CurY = 0;
 }
 
@@ -2108,31 +2176,61 @@ function Settings_handleKeyRight(key) {
 }
 
 function Settings_handleKeyDown(event) {
+    // Nav pane focused: Up/Down changes category, Right/Enter enters it.
+    if (Settings_PaneFocusNav) {
+        switch (event.keyCode) {
+            case KEY_KEYBOARD_BACKSPACE:
+            case KEY_RETURN:
+                if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
+                else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
+                else {
+                    Settings_exit();
+                    Main_SwitchScreen();
+                }
+                break;
+            case KEY_UP:
+                if (Settings_Pane > 0) Settings_PaneShow(Settings_Pane - 1);
+                break;
+            case KEY_DOWN:
+                if (Settings_Pane < Settings_PaneStarts.length - 1) Settings_PaneShow(Settings_Pane + 1);
+                break;
+            case KEY_RIGHT:
+            case KEY_ENTER:
+                Settings_PaneFocusNav = false;
+                Settings_NavFocus();
+                Settings_inputFocus(Settings_cursorY);
+                break;
+        }
+        return;
+    }
+
+    // Content pane focused.
     switch (event.keyCode) {
         case KEY_KEYBOARD_BACKSPACE:
         case KEY_RETURN:
             if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
             else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
-            else {
-                Settings_exit();
-                Main_SwitchScreen();
-            }
+            else Settings_GoNav();
             break;
         case KEY_LEFT:
-            Settings_handleKeyLeft(Settings_value_keys[Settings_cursorY]);
+            if (Settings_Obj_default(Settings_value_keys[Settings_cursorY]) > 0) {
+                Settings_handleKeyLeft(Settings_value_keys[Settings_cursorY]);
+            } else {
+                Settings_GoNav();
+            }
             break;
         case KEY_RIGHT:
             Settings_handleKeyRight(Settings_value_keys[Settings_cursorY]);
             break;
         case KEY_UP:
-            if (Settings_cursorY > 0) {
+            if (Settings_cursorY > Settings_PaneStarts[Settings_Pane]) {
                 Settings_RemoveInputFocus();
                 Settings_cursorY--;
                 Settings_inputFocus(Settings_cursorY);
             }
             break;
         case KEY_DOWN:
-            if (Settings_cursorY < Settings_positions_length - 1) {
+            if (Settings_cursorY < Settings_PaneLast()) {
                 Settings_RemoveInputFocus();
                 Settings_cursorY++;
                 Settings_inputFocus(Settings_cursorY);

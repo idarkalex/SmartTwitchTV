@@ -63,6 +63,7 @@
         Play_MultiResult: Play_MultiResult,
         Screens_LoadPreviewResult: Screens_LoadPreviewResult,
         ChannelContent_LoadPreviewResult: ChannelContent_LoadPreviewResult,
+        HomeNetflix_onPreviewResult: HomeNetflix_onPreviewResult,
         Play_StayCheckLiveResult: Play_StayCheckLiveResult,
         Play_CheckIfIsLiveResult: Play_CheckIfIsLiveResult,
         Play_ClipCheckIfIsLiveEnd: Play_ClipCheckIfIsLiveEnd,

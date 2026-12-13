@@ -921,6 +921,10 @@ function OSInterface_ClearSidePanelPlayer() {
     Android.ClearSidePanelPlayer();
 }
 
+function OSInterface_BringWebViewToFront() {
+    if (Main_IsOn_OSInterface) Android.BringWebViewToFront();
+}
+
 //public void SidePanelPlayerRestore()
 //Android specific: true
 //restores the main player as side panel player

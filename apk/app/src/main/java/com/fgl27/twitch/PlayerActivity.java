@@ -3227,6 +3227,11 @@ public class PlayerActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void BringWebViewToFront() {
+            runOnUiThread(() -> VideoWebHolder.bringChildToFront(mWebView));
+        }
+
+        @JavascriptInterface
         public void mSetlatency(int LowLatency) {
             mLowLatency = LowLatency;
         }

@@ -743,6 +743,7 @@ function PlayVod_UpdateRemaining(current_time_seconds, duration_seconds) {
 }
 
 function PlayVod_setHidePanel() {
+    if (Play_isPaused()) return; // keep the panel visible while paused
     Play_PanelHideID = Main_setTimeout(PlayVod_hidePanel, 5000 + PlayVod_ProgressBaroffset, Play_PanelHideID); // time in ms
 }
 

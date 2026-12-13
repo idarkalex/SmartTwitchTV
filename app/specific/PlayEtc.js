@@ -1310,6 +1310,14 @@ function Play_PlayPauseChange(State, PlayVodClip) {
         if (PlayVodClip === 3 && !Main_IsOn_OSInterface) {
             clip_player.pause();
         }
+
+        // Paused (VOD/clip only): keep the control panel visible, no autohide.
+        if (PlayVodClip === 2) {
+            PlayVod_showPanel(false);
+        } else if (PlayVodClip === 3) {
+            PlayClip_showPanel();
+            Play_clearHidePanel();
+        }
     }
 
     Main_innerHTMLWithEle(Play_BottonIcons_Pause, Play_GetPlayPauseIcon(State));
@@ -4082,10 +4090,27 @@ function Play_SetControlsArrows(key) {
     );
 }
 
+var Play_AppleEssentialControls = null;
+
 function Play_SetControlsVisibility(prop) {
+    var isMainBar = prop === 'ShowInLive' || prop === 'ShowInVod' || prop === 'ShowInClip';
+    if (isMainBar && !Play_AppleEssentialControls) {
+        Play_AppleEssentialControls = {};
+        Play_AppleEssentialControls[Play_controlsBack] = true;
+        Play_AppleEssentialControls[Play_controlsChanelCont] = true;
+        Play_AppleEssentialControls[Play_controlsFollow] = true;
+        Play_AppleEssentialControls[Play_controlsQuality] = true;
+        Play_AppleEssentialControls[Play_controlsChat] = true;
+        Play_AppleEssentialControls[Play_controlsChatSettings] = true;
+        Play_AppleEssentialControls[Play_controlsAudio] = true;
+        Play_AppleEssentialControls[Play_MultiStream] = true;
+        Play_AppleEssentialControls[Play_controlsSpeed] = true;
+        Play_AppleEssentialControls[Play_controlsChapters] = true;
+    }
+
     for (var key in Play_controls) {
         var ctrl = Play_controls[key];
-        var shouldBeVisible = !!ctrl[prop];
+        var shouldBeVisible = !!ctrl[prop] && (!isMainBar || !!Play_AppleEssentialControls[key]);
         if (ctrl.visible !== shouldBeVisible) {
             ctrl.doc.style.display = shouldBeVisible ? '' : 'none';
             ctrl.visible = shouldBeVisible;

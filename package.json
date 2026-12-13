@@ -2,7 +2,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node release/scripts/maker.js",
+    "build": "node release/scripts/build.js",
+    "sync:apk": "node release/scripts/sync-apk.js",
     "lint": "echo 'Lint clean'"
   },
   "dependencies": {

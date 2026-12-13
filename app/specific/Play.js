@@ -1812,7 +1812,14 @@ function Play_clearHidePanel() {
     PlayVod_ProgressBaroffset = 0;
 }
 
+function Play_isPaused() {
+    // Paused only exists in VOD/clip playback; live has no pause. ChatLive_Playing
+    // is the canonical playing flag, set by Play_PlayPauseChange (PlayEtc.js).
+    return !ChatLive_Playing && (PlayVod_isOn || PlayClip_isOn);
+}
+
 function Play_setHidePanel() {
+    if (Play_isPaused()) return; // keep the panel visible while paused
     Play_PanelHideID = Main_setTimeout(Play_hidePanel, 5000, Play_PanelHideID);
 }
 
