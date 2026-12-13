@@ -34,9 +34,9 @@ body,
                 background-color: rgba(0, 0, 0, 0);
             }
 .feed_end_name_focus {
-                transform: translate(0, 29%) scale(1.25);
-                background-color: rgba(168, 85, 247, 0.2);
-                border-color: #a855f7;
+                transform: translate(0, 29%) scale(1.12);
+                background-color: #ffffff; color: #0b0b0f;
+                border-color: #ffffff;
                 z-index: 999;
                 position: relative;
             }

@@ -163,7 +163,7 @@ function AGame_setFollow() {
     if (AGame_following) {
         Main_innerHTML(
             ScreenObj[Main_aGame].ids[2] + '-1_2',
-            '<i class="icon-heart" style="color: #6441a4; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE + STR_FOLLOWING
+            '<i class="icon-heart" style="color: #9146FF; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE + STR_FOLLOWING
         );
     } else {
         Main_innerHTML(

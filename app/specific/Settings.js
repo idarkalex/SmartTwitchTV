@@ -115,19 +115,6 @@ var Settings_value = {
         ],
         defaultValue: 1
     },
-    app_lang: {
-        values: [
-            'English [EN]',
-            'Español - Spanish [ES]',
-            'Français - French [FR]',
-            'Português - Portuguese [PT-BR]',
-            'Русский - Russian [RU]',
-            'Türkçe - Turkish [TR]',
-            'Українська - Ukrainian [UK-UA]'
-        ],
-        apply_values: ['en_US', 'es_Us'],
-        defaultValue: 1
-    },
     loadAll_lang: {
         values: ['no', 'yes'],
         defaultValue: 2
@@ -840,6 +827,7 @@ var Settings_PaneFocusNav = true;
 //Variable initialization end
 
 function Settings_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_addEventListener('keydown', Settings_handleKeyDown);
     ScreensObj_SetTopLable(STR_SETTINGS);
     Main_ShowElement('settings_holder');
@@ -1215,21 +1203,6 @@ function Settings_SetLang() {
 }
 
 function Settings_RestoreAppLang() {
-    var lang = Main_getItemString('app_lang_string', Settings_value.app_lang.apply_values[Settings_Obj_default('app_lang')]),
-        i = 0,
-        array = Settings_value.app_lang.apply_values,
-        len = array.length;
-
-    for (i; i < len; i++) {
-        if (Main_A_equals_B(array[i], lang)) {
-            var key = 'app_lang';
-            Settings_value[key].defaultValue = i;
-            Main_setItem(key, Settings_Obj_default(key) + 1);
-
-            break;
-        }
-    }
-
     Settings_SetAppLang();
 }
 
@@ -1265,29 +1238,8 @@ function Settings_UpdateString() {
     Main_SaveValues();
 }
 
-function Settings_CheckPageLang(app_lang) {
-    var device_lang = app_lang;
-
-    device_lang = window.navigator.userLanguage || window.navigator.language;
-
-    if (device_lang) device_lang = device_lang.replace('-', '_');
-    else return device_lang;
-
-    if (Main_A_includes_B(Settings_value.app_lang.apply_values, device_lang)) {
-        var index = 0,
-            len = Settings_value.app_lang.apply_values.length;
-
-        for (index; index < len; index++) {
-            if (Settings_value.app_lang.apply_values[index] === device_lang) break;
-        }
-
-        Settings_value.app_lang.defaultValue = index;
-        Main_setItem('app_lang', Settings_Obj_default('app_lang') + 1);
-
-        device_lang = device_lang;
-    }
-
-    return device_lang;
+function Settings_CheckPageLang() {
+    return 'es_ES';
 }
 
 var Settings_burn_in_protectionId;

@@ -1626,4 +1626,29 @@ function es_ESLang() {
 
     STR_EXPORT_LOGS = 'Exportar logs de la app';
     STR_PROXY_LOGS_EMPTY = 'No hay logs para exportar';
+
+    // Traducciones finales unificadas (sin fallbacks en inglés visibles)
+    STR_VIEW = 'reproducción';
+    STR_VIEWERS = 'espectadores';
+    STR_VIWES = ', más vistos';
+    STR_SETTINGS_PLAYER = 'Reproductor';
+    STR_SET_GENERAL = 'General';
+    STR_SET_MORE = 'Más opciones';
+    STR_START_SCREEN = 'Pantalla de inicio';
+    STR_START_SCREEN_SUMMARY = 'Elige qué pantalla mostrar al abrir la app: Directo, Feed, Usuario, Restaurar o Inicio.';
+    STR_ENABLE_MATURE = 'Contenido para adultos';
+    STR_ENABLE_MATURE_SUMMARY = 'Si está desactivado, bloqueará todo el contenido marcado para adultos.';
+    STR_CHAT_OPTIONS = 'Opciones del chat';
+    STR_ALWAYS_STAY = 'Mantener el reproductor abierto al finalizar un directo';
+    STR_AUTO_PLAY_NEXT = 'Reproducir siguiente clip automáticamente';
+    STR_PLAY_NEXT = 'Reproducir siguiente';
+    STR_PLAY_NEXT_IN = 'Siguiente en ';
+    STR_AVG = 'prom';
+    PROXY_SERVICE_OFF = 'Desactivado en ajustes';
+    STR_AUDIO_SOURCE = 'Fuente de audio';
+    STR_SIDE_PANEL = 'Menú lateral: pulsa izquierda o atrás';
+    STR_LIVE_FEED = 'En directo';
+    STR_CH_IS_OFFLINE = 'Está desconectado';
+    STR_NO_GAME = 'Sin juego';
+    STR_EMPTY = 'Vacío';
 }

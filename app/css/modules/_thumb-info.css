@@ -52,8 +52,8 @@
                 transition: color 200ms, border-color 200ms;
             }
 .section_tab_active {
-                color: #9146FF;
-                border-bottom-color: #9146FF;
+                color: var(--text-primary);
+                border-bottom-color: var(--focus-border);
             }
 .stream_thumbnail_user_icon_holder,
             .stream_thumbnail_blocked_channel_holder,

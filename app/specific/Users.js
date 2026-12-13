@@ -37,6 +37,7 @@ var Users_Lang = '';
 //Variable initialization end
 
 function Users_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     if (!Users_ids) {
         Users_ids = [
             Main_Users + '_thumbdiv_', //0

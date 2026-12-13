@@ -303,10 +303,14 @@ function Screens_first_init() {
 }
 
 function Screens_SyncSwitchRows(activeKey) {
+    var targetKey = activeKey === null || activeKey === undefined ? null : parseInt(activeKey, 10);
     for (var k in ScreenObj) {
         if (ScreenObj[k] && ScreenObj[k].switchRow) {
-            if (k === activeKey) Main_ShowElementWithEle(ScreenObj[k].switchRow);
-            else Main_HideElementWithEle(ScreenObj[k].switchRow);
+            if (targetKey !== null && parseInt(k, 10) === targetKey) {
+                Main_ShowElementWithEle(ScreenObj[k].switchRow);
+            } else {
+                Main_HideElementWithEle(ScreenObj[k].switchRow);
+            }
         }
     }
 }

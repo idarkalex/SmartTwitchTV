@@ -3007,6 +3007,31 @@ function es_ESLang() {
 
     STR_EXPORT_LOGS = 'Exportar logs de la app';
     STR_PROXY_LOGS_EMPTY = 'No hay logs para exportar';
+
+    // Traducciones finales unificadas (sin fallbacks en inglés visibles)
+    STR_VIEW = 'reproducción';
+    STR_VIEWERS = 'espectadores';
+    STR_VIWES = ', más vistos';
+    STR_SETTINGS_PLAYER = 'Reproductor';
+    STR_SET_GENERAL = 'General';
+    STR_SET_MORE = 'Más opciones';
+    STR_START_SCREEN = 'Pantalla de inicio';
+    STR_START_SCREEN_SUMMARY = 'Elige qué pantalla mostrar al abrir la app: Directo, Feed, Usuario, Restaurar o Inicio.';
+    STR_ENABLE_MATURE = 'Contenido para adultos';
+    STR_ENABLE_MATURE_SUMMARY = 'Si está desactivado, bloqueará todo el contenido marcado para adultos.';
+    STR_CHAT_OPTIONS = 'Opciones del chat';
+    STR_ALWAYS_STAY = 'Mantener el reproductor abierto al finalizar un directo';
+    STR_AUTO_PLAY_NEXT = 'Reproducir siguiente clip automáticamente';
+    STR_PLAY_NEXT = 'Reproducir siguiente';
+    STR_PLAY_NEXT_IN = 'Siguiente en ';
+    STR_AVG = 'prom';
+    PROXY_SERVICE_OFF = 'Desactivado en ajustes';
+    STR_AUDIO_SOURCE = 'Fuente de audio';
+    STR_SIDE_PANEL = 'Menú lateral: pulsa izquierda o atrás';
+    STR_LIVE_FEED = 'En directo';
+    STR_CH_IS_OFFLINE = 'Está desconectado';
+    STR_NO_GAME = 'Sin juego';
+    STR_EMPTY = 'Vacío';
 }
 
 /*
@@ -7027,6 +7052,7 @@ var ChannelContent_allowMature;
 //Variable initialization end
 
 function ChannelContent_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_values.Main_CenterLablesVectorPos = 1;
     Main_values.Main_Go = Main_ChannelContent;
 
@@ -7192,7 +7218,7 @@ function ChannelContent_setFollow() {
     if (AddCode_IsFollowing) {
         Main_innerHTML(
             'channel_content_titley_2',
-            '<i class="icon-heart" style="color: #6441a4; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOWING
+            '<i class="icon-heart" style="color: #9146FF; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOWING
         );
     } else {
         Main_innerHTML(
@@ -11966,17 +11992,18 @@ function Chat_getHighlightsValue() {
 // with horizontal pan per row and focus scale. Own controller (like Users),
 // reusing the existing data converters and Main_Open* player entry points.
 
-var HomeNetflix_focusRow = 1;
-var HomeNetflix_cols = [0, 0, 0, 0, 0]; // remembered column per row
-var HomeNetflix_pans = [0, 0, 0, 0, 0]; // horizontal pan per row (px)
+var HomeNetflix_focusRow = 3;
+var HomeNetflix_cols = [0, 0, 0, 0, 0, 0]; // remembered column per row
+var HomeNetflix_pans = [0, 0, 0, 0, 0, 0]; // horizontal pan per row (px)
 var HomeNetflix_rows = [
     { type: 'live', pitch: 448, items: [] }, // 0: Following Live (optional)
-    { type: 'live', pitch: 448, items: [] }, // 1: Top Live
-    { type: 'game', pitch: 230, items: [] }, // 2: Top Games
-    { type: 'vod', pitch: 448, items: [] },  // 3: Top VODs
-    { type: 'clip', pitch: 448, items: [] }  // 4: Top Clips
+    { type: 'vod', pitch: 448, items: [] },  // 1: Following VODs - most recent (optional)
+    { type: 'vod', pitch: 448, items: [] },  // 2: Popular VODs (top by views)
+    { type: 'live', pitch: 448, items: [] }, // 3: Top Live
+    { type: 'game', pitch: 230, items: [] }, // 4: Top Games
+    { type: 'clip', pitch: 448, items: [] }  // 5: Top Clips
 ];
-var HomeNetflix_heroRow = 1;
+var HomeNetflix_heroRow = 3;
 var HomeNetflix_heroCol = 0;
 var HomeNetflix_heroKey = '';
 var HomeNetflix_previewTimer = null;
@@ -11989,6 +12016,9 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_lastCardEl = null;
+var HomeNetflix_lastRowEl = null;
+var HomeNetflix_scrollH = 0;
 var HomeNetflix_ids = ['home_thumb_', 'home_thumb_', 'home_thumb_'];
 
 function HomeNetflix_Init() {
@@ -12054,14 +12084,16 @@ function HomeNetflix_init_fun() {
 
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_ShowElementWithEle(ScreenObj[Main_Home].ScrollDoc);
     document.body.classList.add('home_active');
 
     var titles = [
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_LIVE,
+        (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_VIDEOS,
+        typeof STR_POPULAR !== 'undefined' ? STR_POPULAR : 'Populares',
         STR_LIVE,
         STR_GAMES,
-        STR_VIDEOS,
         STR_CLIPS
     ];
     for (var t = 0; t < titles.length; t++) {
@@ -12121,6 +12153,23 @@ function HomeNetflix_loadAll() {
         HomeNetflix_rows[0].items = [];
         var r0 = document.getElementById('home_row_0');
         if (r0) r0.style.display = 'none';
+    }
+
+    if (AddUser_UserHasToken() && typeof userVodQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Main_OAuth_User_Headers,
+            HomeNetflix_onFollowingVod,
+            HomeNetflix_onFollowingVodError,
+            'home_following_vod',
+            null,
+            'POST',
+            userVodQuery.replace('%x', 'ARCHIVE').replace('%t', 'TIME').replace('%y', '')
+        );
+    } else {
+        HomeNetflix_rows[1].items = [];
+        var r1 = document.getElementById('home_row_1');
+        if (r1) r1.style.display = 'none';
     }
 
     // GraphQL with the backup Client-Id headers — the exact path the stock
@@ -12188,7 +12237,7 @@ function HomeNetflix_firstNonEmptyRow() {
     for (var i = 0; i < HomeNetflix_rows.length; i++) {
         if (HomeNetflix_rows[i].items.length) return i;
     }
-    return 1;
+    return 3;
 }
 
 function HomeNetflix_finishRow(ri) {
@@ -12210,17 +12259,18 @@ function HomeNetflix_finishRow(ri) {
         HomeNetflix_heroRow = 0;
         HomeNetflix_heroCol = 0;
         HomeNetflix_buildHero(HomeNetflix_rows[0].items[0], 'live', '0_0');
-    } else if (ri === 1 && HomeNetflix_rows[1].items.length && !HomeNetflix_rows[0].items.length) {
-        HomeNetflix_heroRow = 1;
+    } else if (ri === 3 && HomeNetflix_rows[3].items.length && !HomeNetflix_rows[0].items.length) {
+        HomeNetflix_heroRow = 3;
         HomeNetflix_heroCol = 0;
-        HomeNetflix_buildHero(HomeNetflix_rows[1].items[0], 'live', '1_0');
+        HomeNetflix_buildHero(HomeNetflix_rows[3].items[0], 'live', '3_0');
     }
     if (!HomeNetflix_rows[HomeNetflix_focusRow].items.length && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = ri;
     }
-    if (!HomeNetflix_userMoved && (ri === 0 || ri === 1) && HomeNetflix_rows[ri].items.length) {
+    if (!HomeNetflix_userMoved && (ri === 0 || ri === 3) && HomeNetflix_rows[ri].items.length) {
         HomeNetflix_focusRow = HomeNetflix_firstNonEmptyRow();
     }
+    HomeNetflix_scrollH = 0;
     HomeNetflix_render();
 }
 
@@ -12265,6 +12315,34 @@ function HomeNetflix_onFollowingParsed(res) {
     HomeNetflix_renderFollowingSummary();
 }
 
+function HomeNetflix_onFollowingVodError() {
+    HomeNetflix_rows[1].items = [];
+    var r1 = document.getElementById('home_row_1');
+    if (r1) r1.style.display = 'none';
+}
+
+function HomeNetflix_onFollowingVod(res) {
+    var d = HomeNetflix_parseResponse(res);
+    var items = [];
+    if (d && d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
+        var edges = d.data.currentUser.followedVideos.edges;
+        for (var i = 0; i < edges.length && items.length < 24; i++) {
+            if (!edges[i].node || !edges[i].node.game) continue;
+            var arr = ScreensObj_VodCellArray(edges[i].node, true, edges[i].node.game.id, edges[i].node.game.displayName);
+            items.push({
+                data: arr,
+                thumb: arr[0],
+                name: arr[10],
+                title: arr[1],
+                sub: arr[3],
+                badge: HomeNetflix_formatDuration(arr[11])
+            });
+        }
+    }
+    HomeNetflix_rows[1].items = items;
+    HomeNetflix_finishRow(1);
+}
+
 function HomeNetflix_onLiveParsed(responseObj) {
     var streams = [];
 
@@ -12307,11 +12385,11 @@ function HomeNetflix_onLiveParsed(responseObj) {
         return;
     }
 
-    HomeNetflix_rows[1].items = items;
+    HomeNetflix_rows[3].items = items;
     HomeNetflix_loaded = true;
     HomeNetflix_loadedAt = Date.now();
     HomeNetflix_onError();
-    HomeNetflix_finishRow(1);
+    HomeNetflix_finishRow(3);
 }
 
 function HomeNetflix_onGames(res) {
@@ -12332,9 +12410,9 @@ function HomeNetflix_onGames(res) {
             });
         }
     }
-    HomeNetflix_rows[2].items = items;
+    HomeNetflix_rows[4].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(2);
+    HomeNetflix_finishRow(4);
 }
 
 function HomeNetflix_onVod(res) {
@@ -12354,9 +12432,9 @@ function HomeNetflix_onVod(res) {
             });
         }
     }
-    HomeNetflix_rows[3].items = items;
+    HomeNetflix_rows[2].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(3);
+    HomeNetflix_finishRow(2);
 }
 
 function HomeNetflix_onClips(res) {
@@ -12376,9 +12454,9 @@ function HomeNetflix_onClips(res) {
             });
         }
     }
-    HomeNetflix_rows[4].items = items;
+    HomeNetflix_rows[5].items = items;
     HomeNetflix_onError();
-    HomeNetflix_finishRow(4);
+    HomeNetflix_finishRow(5);
 }
 
 /* ---------------- DOM ---------------- */
@@ -12556,13 +12634,6 @@ function HomeNetflix_onPreviewResult(StreamData, x, y) {
 
     var left = Rect.left;
     var right = Rect.right;
-    if (Settings_Obj_default('preview_screen_sizes') === 1) {
-        // BasePreviewLayout scales width by 1.26x around center when bigger=true
-        var cx = (left + right) / 2;
-        var half = ((right - left) / 1.26) / 2;
-        left = cx - half;
-        right = cx + half;
-    }
 
     Play_PreviewURL = StreamDataObj.url || '';
     Play_PreviewResponseText = StreamDataObj.responseText;
@@ -12576,7 +12647,8 @@ function HomeNetflix_onPreviewResult(StreamData, x, y) {
         right,
         left,
         window.innerHeight,
-        HomeNetflix_previewType === 'live' ? 1 : 2
+        HomeNetflix_previewType === 'live' ? 1 : 2,
+        false
     );
     videoBox.classList.add('home_hero_playing');
 }
@@ -12635,7 +12707,8 @@ function HomeNetflix_ensureRowVisible() {
     }
     // Use expanded viewport height so CSS transition on #home_rows never clips scroll bounds
     var viewH = Math.max(rowsEl.clientHeight, 920);
-    var maxY = Math.max(0, inner.scrollHeight - viewH + 40);
+    if (!HomeNetflix_scrollH) HomeNetflix_scrollH = inner.scrollHeight;
+    var maxY = Math.max(0, HomeNetflix_scrollH - viewH + 40);
     var y = Math.max(0, Math.min(rowEl.offsetTop - 16, maxY));
     inner.style.transform = 'translateY(' + -y + 'px)';
 }
@@ -12649,26 +12722,26 @@ function HomeNetflix_render() {
     var heroBtn = document.getElementById('home_hero_btn');
     if (heroBtn) heroBtn.classList.toggle('home_hero_focused', HomeNetflix_focusHero);
 
-    for (var ri = 0; ri < HomeNetflix_rows.length; ri++) {
-        var rowEl = document.getElementById('home_row_' + ri);
+    if (HomeNetflix_lastCardEl && HomeNetflix_lastCardEl.isConnected) HomeNetflix_lastCardEl.classList.remove('home_focused');
+    if (HomeNetflix_lastRowEl && HomeNetflix_lastRowEl.isConnected) HomeNetflix_lastRowEl.classList.remove('home_row_focused');
+    HomeNetflix_lastCardEl = null;
+    HomeNetflix_lastRowEl = null;
+
+    if (!HomeNetflix_focusHero) {
+        var rowEl = document.getElementById('home_row_' + HomeNetflix_focusRow);
         if (rowEl) {
-            rowEl.classList.toggle(
-                'home_row_focused',
-                ri === HomeNetflix_focusRow && !HomeNetflix_focusHero
-            );
+            rowEl.classList.add('home_row_focused');
+            HomeNetflix_lastRowEl = rowEl;
         }
-        var track = HomeNetflix_track(ri);
-        if (track) {
-            var cards = track.children;
-            for (var i = 0; i < cards.length; i++) {
-                cards[i].classList.toggle(
-                    'home_focused',
-                    ri === HomeNetflix_focusRow && !HomeNetflix_focusHero && i === HomeNetflix_cols[ri]
-                );
-            }
+        var track = HomeNetflix_track(HomeNetflix_focusRow);
+        var card = track && track.children[HomeNetflix_cols[HomeNetflix_focusRow]];
+        if (card) {
+            card.classList.add('home_focused');
+            HomeNetflix_lastCardEl = card;
         }
-        HomeNetflix_clampPan(ri);
+        HomeNetflix_clampPan(HomeNetflix_focusRow);
     }
+
     var firstRow = HomeNetflix_firstNonEmptyRow();
     var scrollEl = document.getElementById('home_scroll');
     var scrolled = HomeNetflix_focusRow > firstRow && !HomeNetflix_focusHero;
@@ -12779,21 +12852,7 @@ function HomeNetflix_jumpRow(dir) {
     HomeNetflix_render();
 }
 
-function HomeNetflix_openHero() {
-    var r = HomeNetflix_rows[HomeNetflix_heroRow].items.length ? HomeNetflix_heroRow : HomeNetflix_firstNonEmptyRow();
-    if (!HomeNetflix_rows[r].items.length) return;
-    HomeNetflix_focusHero = false;
-    HomeNetflix_focusRow = r;
-    HomeNetflix_cols[r] = HomeNetflix_rows[r].items[HomeNetflix_heroCol] ? HomeNetflix_heroCol : 0;
-    HomeNetflix_openFocused();
-}
-
 function HomeNetflix_openFocused() {
-    if (HomeNetflix_focusHero) {
-        HomeNetflix_openHero();
-        return;
-    }
-
     var ri = HomeNetflix_focusRow;
     var item = HomeNetflix_rows[ri].items[HomeNetflix_cols[ri]];
     if (!item) return;
@@ -17583,7 +17642,7 @@ function OSInterface_SetPlayerViewSidePanel(bottom, right, left, web_height) {
 //who_called 1 live 2 vod 3 clip
 //Android specific: true
 //Start MultiStream at position
-function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition, bottom, right, left, web_height, who_called) {
+function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition, bottom, right, left, web_height, who_called, biggerOverride) {
     if (who_called === 1 || who_called === 2) {
         mainPlaylistString = Play_FixQualities(mainPlaylistString);
     }
@@ -17601,7 +17660,7 @@ function OSInterface_StartScreensPlayer(uri, mainPlaylistString, ResumePosition,
         left,
         parseInt(web_height),
         who_called,
-        Settings_Obj_default('preview_screen_sizes') === 1
+        biggerOverride !== undefined ? biggerOverride : Settings_Obj_default('preview_screen_sizes') === 1
     );
 }
 
@@ -18368,22 +18427,6 @@ var Play_ChatFontObj = [];
 //     }
 // }
 
-function Play_SetQuality() {
-    Play_SetPlayQuality(Settings_Obj_values('default_quality').replace(STR_SOURCE, 'source'));
-
-    PlayVod_quality = Play_data.quality;
-    PlayVod_qualityPlaying = Play_data.quality;
-}
-
-function Play_SetPlayQuality(quality) {
-    Play_data.quality = quality;
-
-    Play_data.qualityPlaying = Play_data.quality;
-
-    Play_data_base.quality = Play_data.quality;
-    Play_data_base.qualityPlaying = Play_data.qualityPlaying;
-}
-
 function Play_Start(offline_chat) {
     //Main_Log('Play_Start');
 
@@ -18472,58 +18515,6 @@ function Play_Start(offline_chat) {
 //    Play_showWarningMiddleDialog(text);
 //}
 
-//When update this check PlayClip_CheckIfIsLiveResult
-function Play_CheckIfIsLiveResult(response) {
-    Play_CheckIfIsLiveResultEnd(response, Play_isOn, Play_OpenLiveFeed);
-}
-
-function Play_CheckIfIsLiveResultEnd(response, isOn, callback, callbackError) {
-    if (isOn && response) {
-        var responseObj = JSON.parse(response);
-
-        if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX) && responseObj.checkResult > 0 && responseObj.checkResult === Play_PreviewCheckId) {
-            var StreamInfo = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
-                isVod = UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos,
-                error = StreamInfo[6] + STR_SPACE_HTML;
-
-            Play_PreviewId = StreamInfo[7];
-
-            Play_CheckIfIsLiveResultCheck(response, responseObj, error, isVod, callback, callbackError);
-        }
-    }
-}
-
-function Play_CheckIfIsLiveResultCheck(response, responseObj, error, isVod, callback, callbackError) {
-    if (responseObj.status === 200) {
-        Play_PreviewURL = responseObj.url;
-        Play_PreviewResponseText = responseObj.responseText;
-        callback();
-        return;
-    } else {
-        error += Play_CheckIfIsLiveGetError(response, isVod);
-    }
-
-    Play_CheckIfIsLiveStartFail(error, 2000, callbackError);
-}
-
-function Play_CheckIfIsLiveGetError(response, isVod) {
-    var error;
-
-    if (response.status === 1) {
-        error = (isVod ? 'VOD' : STR_LIVE) + STR_SPACE_HTML + STR_IS_SUB_ONLY_ERROR;
-    } else if (response.status === 403) {
-        error = (isVod ? 'VOD' : STR_LIVE) + STR_BR + STR_FORBIDDEN;
-    } else {
-        if (isVod) {
-            error = STR_PREVIEW_ERROR_LOAD + STR_SPACE_HTML + 'VOD' + STR_PREVIEW_ERROR_LINK + STR_PREVIEW_VOD_DELETED;
-        } else {
-            error = STR_LIVE + STR_SPACE_HTML + STR_IS_OFFLINE;
-        }
-    }
-
-    return error;
-}
-
 var Play_PreviewURL = '';
 var Play_PreviewId = null;
 var Play_PreviewOffset = 0;
@@ -18531,959 +18522,26 @@ var Play_PreviewResponseText = '';
 var Play_PreviewCheckId = 0;
 var Play_PreviewVideoEnded = false;
 
-function Play_CheckIfIsLiveStart(callback) {
-    if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX)) {
-        Play_showBufferDialog();
-
-        var obj = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
-            id,
-            isLive = false;
-
-        if (UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos) {
-            //vod
-
-            id = obj[7];
-        } else {
-            //live
-
-            isLive = true;
-            id = obj[6];
-        }
-
-        Play_PreviewCheckId = new Date().getTime();
-
-        PlayHLS_GetPlayListAsync(isLive, id, Play_PreviewCheckId, null, callback);
-    }
-}
-
-function Play_CheckIfIsLiveStartFail(text, time, callbackError) {
-    Play_HideBufferDialog();
-    Play_CheckIfIsLiveCleanEnd();
-
-    Play_showWarningMiddleDialog(text, time);
-
-    if (callbackError) callbackError();
-}
-
-function Play_CheckIfIsLiveClean(fail_type, errorCode) {
-    //called from java
-
-    var reason = STR_PREVIEW_END;
-    if (fail_type === 1) reason = STR_PLAYER_ERROR;
-    if (fail_type === 2) reason = STR_PLAYER_LAG_ERRO;
-
-    if (Sidepannel_isShowingUserLive()) {
-        Sidepannel_CheckIfIsLiveWarn(reason + Play_GetErrorCode(errorCode), 0);
-    } else if (Main_isScene1DocVisible() && ScreenObj[Main_values.Main_Go]) {
-        if (ScreenObj[Main_values.Main_Go].screenType === 2 && Settings_Obj_default('auto_clip_preview')) {
-            var id = ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX;
-
-            if (!ScreenObj[Main_HistoryClip].histPosX[1]) {
-                //Save as we have watched it all
-                var data = Screens_GetObj(Main_values.Main_Go);
-
-                Main_SetStyleById(ScreenObj[Main_values.Main_Go].ids[7] + id, 'width', '100%');
-
-                Main_Set_history('clip', data);
-                Main_history_UpdateVodClip(data[7], data[1], 'clip');
-            }
-
-            if (PlayClip_getIdNext(1, 0)) {
-                //Use OSInterface_keyEvent to prevent odd screen scroll visual behavior
-                OSInterface_keyEvent(3, 0);
-                //send a key up with a minor delay to simulate a click
-                Main_setTimeout(function () {
-                    OSInterface_keyEvent(3, 1);
-                }, 25);
-            } else {
-                Play_CheckIfIsLiveCleanEnd();
-
-                Main_RemoveClass(ScreenObj[Main_values.Main_Go].ids[1] + id, 'opacity_zero');
-            }
-        } else {
-            OSInterface_ClearSidePanelPlayer();
-
-            Screens_LoadPreviewWarn(reason + Play_GetErrorCode(errorCode), Main_values.Main_Go, fail_type ? 5000 : 2000);
-        }
-    } else {
-        Play_CheckIfIsLiveStartFail(reason + Play_GetErrorCode(errorCode), fail_type ? 5000 : 2000);
-    }
-}
-
-function Play_CheckIfIsLiveCleanEnd() {
-    Play_PreviewURL = '';
-    Play_PreviewId = null;
-    Play_PreviewResponseText = '';
-    Play_PreviewOffset = 0;
-}
-
-function Play_CheckResume() {
-    if (Play_isOn) Play_Resume();
-    else if (PlayVod_isOn) PlayVod_Resume();
-    else if (PlayClip_isOn) PlayClip_Resume();
-    else if (Sidepannel_isShowingUserLive()) {
-        Sidepannel_UpdateThumbDiv();
-        Play_CheckIfIsLiveCleanEnd();
-        Sidepannel_ShowFeed();
-    }
-}
-
-function Play_Resume() {
-    UserLiveFeed_Hide();
-
-    ChatLive_Playing = true;
-    Main_innerHTMLWithEle(
-        Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i></div>'
-    );
-    Play_showBufferDialog();
-    Play_ResumeAfterOnlineCounter = 0;
-
-    if (navigator.onLine) {
-        Play_ResumeAfterOnline();
-    } else {
-        Play_ResumeAfterOnlineId = Main_setInterval(Play_ResumeAfterOnline, 100, Play_ResumeAfterOnlineId);
-    }
-
-    Play_ShowPanelStatus(1);
-}
-
-function Play_ResumeAfterOnlineMulti(pos) {
-    //delay it call as some slow end device will not be able to handle all at once
-    Main_setTimeout(function () {
-        if (Play_MultiArray[pos].data.length > 0 && !Main_isStopped && Play_isOn && Play_MultiEnable) Play_MultiStart(pos);
-    }, 25 * pos);
-}
-
-function Play_ResumeAfterOnline() {
-    if (navigator.onLine || Play_ResumeAfterOnlineCounter > 200) {
-        Main_clearInterval(Play_ResumeAfterOnlineId);
-        Play_CheckIfIsLiveCleanEnd();
-
-        if (Play_MultiEnable) {
-            Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
-            Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
-            Play_data.watching_time = new Date().getTime();
-
-            var i = 0;
-
-            for (i; i < Play_MultiArray_length; i++) {
-                Play_ResumeAfterOnlineMulti(i);
-            }
-
-            Main_setTimeout(function () {
-                if (!Main_isStopped && Play_isOn) ChatLive_Init(0);
-            }, 200);
-        } else {
-            Play_data.watching_time = new Date().getTime();
-            Play_SetControlsVisibility('ShowInStay');
-            // TO test a if a stream has ended during a resume process force change this
-            //PlayExtra_data.data[6] = 'testtt';
-            //PlayExtra_data.data[14] = 1234;
-            //Play_data.data[6] = 'testtt';
-            //Play_data.data[14] = 1234;
-            if (PlayExtra_PicturePicture) {
-                PlayExtra_Resume(true);
-            }
-            Play_loadData();
-        }
-    }
-    Play_ResumeAfterOnlineCounter++;
-}
-
-function Play_getStreamData(channel_name) {
-    return PlayHLS_GetPlayListSync(true, channel_name);
-}
-
 var streamTitle;
 var streamGame;
 var streamViewers;
 var Play_twemojiCache = {};
 
-function Play_UpdateMainStreamDiv() {
-    if (!Play_data.data.length) {
-        return;
-    }
-
-    if (streamTitle !== Play_data.data[2]) {
-        var title = Play_data.data[2];
-        if (!Play_twemojiCache[title]) {
-            Play_twemojiCache[title] = twemoji.parse(title, false, true);
-        }
-        Main_innerHTML('stream_info_title', Play_twemojiCache[title]);
-    }
-    streamTitle = Play_data.data[2];
-
-    if (streamGame !== Play_data.data[3]) {
-        Main_textContent('stream_info_game', Play_data.data[3] !== '' ? STR_PLAYING + Play_data.data[3] : '');
-    }
-    streamGame = Play_data.data[3];
-
-    if (streamViewers !== Play_data.data[13]) {
-        Main_innerHTML(
-            'stream_live_viewers',
-            STR_SPACE_HTML + STR_FOR + Main_formatNumber(Play_data.data[13]) + STR_SPACE_HTML + Main_GetViewerStrings(Play_data.data[13])
-        );
-    }
-    streamViewers = Play_data.data[13];
-
-    if (Play_data.data[9]) {
-        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
-    }
-    Play_updateStreamLogo();
-
-    Play_controls[Play_controlsChanelCont].setLabel(Play_data.data[1]);
-    Play_controls[Play_controlsGameCont].setLabel(Play_data.data[3]);
-    Main_innerHTML('chat_container_name_text0', STR_SPACE_HTML + Play_data.data[1] + STR_SPACE_HTML);
-
-    Play_SetAudioIcon();
-}
-
-function Play_UpdateMainStream(startChat, refreshInfo) {
-    if (startChat) {
-        ChatLive_Init(0);
-    }
-
-    Play_CheckFollow(Play_data.data[14]);
-    Play_UpdateMainStreamDiv();
-
-    if (refreshInfo) {
-        Play_updateStreamInfoStart();
-    }
-}
-
 var Play_updateStreamInfoStartId;
-function Play_updateStreamInfoStart() {
-    if (!Play_data.data[14]) return;
-
-    var theUrl = Main_helix_api + 'streams?user_id=' + Play_data.data[14];
-
-    Play_updateStreamInfoStartId = new Date().getTime();
-
-    BaseXmlHttpGet(theUrl, Play_updateStreamInfoStartValues, Play_updateStreamInfoStartError, 0, Play_updateStreamInfoStartId, true);
-}
-
-function Play_updateStreamInfoStartValues(response, key, ID) {
-    var obj = JSON.parse(response);
-
-    if (Play_isOn && obj.data && obj.data.length && Play_updateStreamInfoStartId === ID) {
-        Play_updateStreamInfoEnd(obj.data[0]);
-
-        Play_updateVodInfo(obj.data[0].user_id, obj.data[0].id);
-
-        if (!Main_IsOn_OSInterface && obj.data[0]) {
-            Play_SetSceneBackground(obj.data[0].thumbnail_url.replace('{width}x{height}', '1280x720') + Main_randomImg);
-        }
-    }
-}
-
-function Play_updateStreamInfoEnd(response) {
-    var tempData = ScreensObj_LiveCellArray(response);
-
-    //Prevent save the wrong stream data this can happen when switching right after enable PP mode
-    if (Play_data.data.length > 0 && Main_A_equals_B(tempData[14], Play_data.data[14])) {
-        Play_data.data = tempData;
-
-        Play_UpdateMainStreamDiv();
-
-        Main_Set_history('live', Play_data.data, !Play_isPlaying());
-    }
-}
-
-function Play_updateStreamInfoStartError() {
-    Main_Set_history('live', Play_data.data, !Play_isPlaying());
-}
-
-function Play_isPlaying() {
-    return Play_isOn && Play_data.data.length > 0 && !Play_isEndDialogVisible() && !Play_StayDialogVisible() && OSInterface_getPlaybackState();
-}
-
-function Play_CheckFollow(id) {
-    if (AddUser_UserIsSet() && id) {
-        AddCode_PlayRequest = true;
-        AddCode_Channel_id = id;
-        AddCode_CheckFollow();
-    } else Play_hideFollow();
-}
-
-function Play_hideFollow() {
-    Play_controls[Play_controlsFollow].setLabel(STR_NOKEY);
-    AddCode_IsFollowing = false;
-}
-
-function Play_setFollow() {
-    Play_controls[Play_controlsFollow].setLabel(
-        (AddCode_IsFollowing ? STR_FOLLOWING : STR_FOLLOW) + ' - ' + (Play_isOn ? Play_data.data[1] : Main_values.Main_selectedChannelDisplayname),
-        AddCode_IsFollowing
-    );
-}
-
-function Play_updateVodInfo(Channel_id, BroadcastID) {
-    var theUrl = Main_helix_api + 'videos?first=1' + '&user_id=' + Channel_id + '&type=archive&sort=time';
-
-    BaseXmlHttpGet(theUrl, Play_updateVodInfoSuccess, noop_fun, parseInt(BroadcastID), null, true);
-}
-
-function Play_updateVodInfoSuccess(response, BroadcastID) {
-    response = JSON.parse(response);
-
-    if (response.data && response.data.length) {
-        var firstVod = response.data[0];
-
-        if (firstVod.stream_id.toString() === BroadcastID.toString()) {
-            Main_history_UpdateLiveVod(BroadcastID, firstVod.id, null);
-            Play_RewindId[BroadcastID] = firstVod.id;
-        }
-    }
-}
-
-function Play_updateStreamInfo() {
-    if (Play_MultiEnable) {
-        var i = 0;
-
-        for (i; i < Play_MultiArray_length; i++) {
-            Play_updateStreamInfoMulti(i);
-        }
-    } else {
-        //When update this also update PlayExtra_updateStreamInfo
-        Play_updateStreamInfoGet(Main_helix_api + 'streams?user_id=' + Play_data.data[14], 1);
-    }
-}
-
 var Play_updateStreamLogoValuesId;
-function Play_updateStreamLogo() {
-    if (Play_data.data && Play_data.data.length && Play_data.data[10] !== null && Play_data.data[9] !== null) {
-        Play_updateStreamLogoEnd();
-    }
-
-    Play_updateStreamLogoValuesId = new Date().getTime();
-    var theUrl = Main_helix_api + 'users?id=' + Play_data.data[14];
-
-    BaseXmlHttpGet(theUrl, Play_updateStreamLogoValues, noop_fun, null, Play_updateStreamLogoValuesId, true);
-}
-
-function Play_updateStreamLogoValues(responseText, key, id) {
-    if (!Play_data || !Play_data.data || !Play_data.data.length) {
-        return;
-    }
-
-    var response = JSON.parse(responseText);
-    if (response.data && response.data.length && Play_updateStreamLogoValuesId === id) {
-        //TODO update this with a API that provides logo and is partner
-        var objData = response.data[0];
-
-        if (Main_A_equals_B(objData.id, Play_data.data[14])) {
-            Play_data.data[10] = objData.broadcaster_type === 'partner';
-            Play_data.data[9] = objData.profile_image_url;
-
-            Play_updateStreamLogoEnd();
-        }
-    }
-}
 var updateStreamLogoValue;
 var updateStreamDivValue;
-function Play_updateStreamLogoEnd() {
-    var div = Play_partnerIcon(
-        Play_data.isHost ? Play_data.DisplayNameHost : Play_data.data[1],
-        Play_data.data[10],
-        0,
-        Play_data.data[5] ? '[' + Play_data.data[5].split('[')[1] : '',
-        Play_data.data[8]
-    );
-
-    if (updateStreamDivValue !== div) {
-        Main_innerHTML('stream_info_name', div);
-    }
-    updateStreamDivValue = div;
-
-    if (updateStreamLogoValue !== Play_data.data[9]) {
-        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
-    }
-    updateStreamLogoValue = Play_data.data[9];
-}
-
-function Play_ResetStreamInfo() {
-    updateStreamDivValue = null;
-    updateStreamLogoValue = null;
-    streamTitle = null;
-    streamGame = null;
-    streamViewers = null;
-
-    updateLogoMainDiv = null;
-    updateLogoMainLogo = null;
-
-    updateLogoPPDiv = null;
-    updateLogoPPLogo = null;
-
-    streamTitle1 = null;
-    streamGame1 = null;
-    streamViewers1 = null;
-    streamTitle2 = null;
-    streamGame2 = null;
-    streamViewers2 = null;
-
-    for (var i = 0; i < 4; i++) {
-        streamTitleMulti[i] = null;
-        streamGameMulti[i] = null;
-        streamViewersMulti[i] = null;
-        streamAudioMulti[i] = null;
-        streamExtraMulti[i] = null;
-
-        updateStreamLogoMultiValue[i] = null;
-        updateStreamDivMultiValue[i] = null;
-        updateStreamExtraValue[i] = null;
-    }
-}
-
 var Play_updateStreamInfoGetId;
-function Play_updateStreamInfoGet(theUrl, Is_play) {
-    Play_updateStreamInfoGetId = new Date().getTime();
-
-    BaseXmlHttpGet(theUrl, Play_updateStreamInfoValues, Play_updateStreamInfoGetError, Is_play, Play_updateStreamInfoGetId, true);
-}
-
-function Play_updateStreamInfoValues(response, Is_play, ID) {
-    var obj = JSON.parse(response);
-
-    if (Play_isOn && obj.data && obj.data.length && Play_updateStreamInfoGetId === ID) {
-        if (Is_play) {
-            Play_updateStreamInfoEnd(obj.data[0]);
-
-            if (PlayExtra_PicturePicture) {
-                PlayExtra_updateStreamInfo();
-            }
-        } else {
-            var tempData = ScreensObj_LiveCellArray(obj.data[0]);
-
-            Main_Set_history('live', tempData, !Play_isPlaying());
-
-            //if ... Player is playing ... else... was closed by Play_CloseSmall just Main_history_UpdateLive
-            if (PlayExtra_data.data.length > 0 && Main_A_equals_B(tempData[14], PlayExtra_data.data[14])) {
-                PlayExtra_data.data = tempData;
-
-                PlayExtra_UpdatePanel();
-            }
-        }
-    }
-}
-
-function Play_updateStreamInfoGetError(Is_play) {
-    if (Play_StayDialogVisible()) return;
-
-    //we fail but we still watching so update the time
-    if (Is_play && Play_data.data.length > 0) {
-        Main_Set_history('live', Play_data.data, !Play_isPlaying());
-    } else if (!Is_play && PlayExtra_data.data.length > 0) {
-        Main_Set_history('live', PlayExtra_data.data, !Play_isPlaying());
-    }
-}
-
-function Play_LoadLogo(ImgObjet, link) {
-    ImgObjet.onerror = function () {
-        this.onerror = null;
-        this.src = IMG_404_BANNER; //img fail to load a predefined logo
-    };
-    ImgObjet.src = link;
-}
-
 var Play_loadDataId = 0;
-function Play_loadData(synchronous) {
-    //Main_Log('Play_loadData');
-
-    if (Main_IsOn_OSInterface) {
-        Play_loadDataId = new Date().getTime();
-
-        //On resume to avoid out of sync resumes we run PP synchronous
-        if (synchronous) {
-            var StreamData = Play_getStreamData(Play_data.data[6]);
-
-            if (StreamData) Play_loadDataResultEnd(JSON.parse(StreamData));
-            else Play_loadDataErrorFinish();
-        } else {
-            PlayHLS_GetPlayListAsync(true, Play_data.data[6], Play_loadDataId, null, Play_loadDataResult);
-        }
-    } else Play_loadDataSuccessFake();
-}
-
-function Play_loadDataResult(response) {
-    if (Play_isOn) {
-        if (response) {
-            var responseObj = JSON.parse(response);
-
-            if (responseObj.checkResult > 0 && responseObj.checkResult === Play_loadDataId) {
-                Play_loadDataResultEnd(responseObj);
-            }
-        } else {
-            Play_loadDataErrorFinish();
-        }
-    }
-}
-
-function Play_loadDataResultEnd(responseObj) {
-    if (responseObj.status === 200) {
-        Play_data.AutoUrl = responseObj.url;
-        Play_loadDataSuccessEnd(responseObj.responseText, true);
-        return;
-    } else if (responseObj.status === 1 || responseObj.status === 403 || responseObj.status === 404 || responseObj.status === 410) {
-        //404 = off line
-        //403 = forbidden access
-        //410 = api v3 is gone use v5 bug
-        Play_loadDataErrorFinish(responseObj.status === 410, responseObj.status === 403 || responseObj.status === 1);
-        return;
-    }
-
-    Play_loadDataErrorFinish();
-}
-
-function Play_loadDataSuccessEnd(playlist, startChat, SkipSaveHistory) {
-    if (Play_EndDialogEnter === 2) {
-        PlayVod_PreshutdownStream(true);
-    } else if (Play_EndDialogEnter === 3) {
-        PlayClip_PreshutdownStream(false);
-        PlayClip_isOn = false;
-    }
-
-    Play_EndDialogEnter = 0;
-
-    Play_HideEndDialog();
-    ChatLive_Playing = true;
-
-    if (Play_OlddataSet()) {
-        //reset channel logo to prevent another channel logo
-        Play_LoadLogo(Main_getElementById('stream_info_icon'), IMG_404_BANNER);
-        Play_UpdateMainStreamDiv();
-    }
-    Play_UpdateMainStream(startChat, true);
-
-    Play_data.playlist = playlist;
-    if (Play_isOn) Play_onPlayer();
-
-    Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
-    UserLiveFeed_PreventHide = false;
-
-    UserLiveFeed_SetFeedPicText();
-
-    if (!Play_data.isHost && !SkipSaveHistory) Main_Set_history('live', Play_data.data);
-
-    Main_Log('Play_data.playlist\n' + Play_data.playlist);
-}
-
-function Play_loadDataErrorFinish(error_410, Isforbiden) {
-    if (Play_EndDialogEnter) {
-        Play_EndDialogEnter = 0;
-        Play_HideBufferDialog();
-
-        Main_removeEventListener('keydown', Play_handleKeyDown);
-        Main_addEventListener('keydown', Play_EndUpclearCalback);
-
-        Play_showWarningMiddleDialog(error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_IS_OFFLINE, 2000);
-
-        Play_RestorePlayDataValues();
-        Main_values.Play_WasPlaying = 0;
-        Main_SaveValues();
-    } else if (Play_OlddataSet()) {
-        Play_RestorePlayData(error_410, Isforbiden);
-    } else if (!PlayExtra_PicturePicture) {
-        if (Isforbiden) {
-            Play_ForbiddenLive();
-        } else {
-            Play_EndErrorStart(error_410);
-        }
-    } else {
-        Play_CloseBigAndSwich(error_410);
-    }
-}
-
-function Play_OlddataSet() {
-    return Play_data_old.data.length > 0;
-}
-
-function Play_ForbiddenLive() {
-    Play_HideBufferDialog();
-    Play_showWarningMiddleDialog(STR_FORBIDDEN, 3000);
-
-    Main_setTimeout(function () {
-        if (Play_isOn) Play_EndErrorStart();
-    }, 4000);
-}
-
-//Browsers crash trying to get the streams link
-function Play_loadDataSuccessFake() {
-    Play_data.qualities = [
-        {
-            id: STR_AUTO,
-            band: 0,
-            codec: 'avc'
-        },
-        {
-            id: '1080p60 | source ',
-            band: '| 10.00Mbps',
-            codec: ' | avc'
-        },
-        {
-            id: '720p60',
-            band: ' | 5.00Mbps',
-            codec: ' | avc'
-        },
-        {
-            id: '720p',
-            band: ' | 2.50Mbps',
-            codec: ' | avc'
-        },
-        {
-            id: '480p',
-            band: ' | 2.50Mbps',
-            codec: ' | avc'
-        },
-        {
-            id: '320p',
-            band: ' | 2.50Mbps',
-            codec: ' | avc'
-        }
-    ];
-    Play_SetExternalQualities(Play_data.qualities, 1);
-    Play_qualityReset();
-    if (Play_isOn) Play_qualityChanged();
-
-    if (!Play_data.isHost) Main_Set_history('live', Play_data.data);
-
-    Main_setTimeout(Play_HideBufferDialog, 1000);
-}
-
-function Play_qualityChanged() {
-    Play_data.qualityIndex = 1;
-
-    for (var i = 0; i < Play_getQualitiesCount(); i++) {
-        if (Play_data.qualities[i].id === Play_data.quality) {
-            Play_data.qualityIndex = i;
-            break;
-        } else if (Main_A_includes_B(Play_data.qualities[i].id, Play_data.quality)) {
-            //make shore to set a value before break out
-            Play_data.qualityIndex = i;
-        }
-    }
-
-    Play_SetPlayQuality(Play_data.qualities[Play_data.qualityIndex].id);
-
-    Play_SetHtmlQuality(Play_info_quality);
-
-    if (Main_IsOn_OSInterface) {
-        OSInterface_SetQuality(Play_data.qualities[Play_data.qualityIndex].position);
-    } else {
-        Play_onPlayer();
-    }
-    //Play_PannelEndStart(1);
-}
-
 var Play_getQualitiesFail = false;
-function Play_getQualities(Who_Called, skipchange) {
-    if (!Main_IsOn_OSInterface) return;
-
-    var baseQualities = OSInterface_getQualities();
-
-    var result;
-
-    if (baseQualities) {
-        Play_getQualitiesFail = false;
-        result = JSON.parse(baseQualities);
-
-        var i = 0,
-            len = result.length;
-
-        //add the position to the obj, as we may change the order and need the position to use in Play_controls[Play_controlsQuality]
-        for (i; i < len; i++) {
-            result[i].position = i - 1;
-        }
-
-        //sort by resolution
-        result.sort(function (a, b) {
-            if (!a || !b) {
-                return 0;
-            }
-            return parseInt(b.id.split('p')[0]) - parseInt(a.id.split('p')[0]);
-        });
-
-        if (result.length > 1) {
-            result[1].id += ' | source';
-        }
-
-        if (Who_Called === 1) {
-            Play_data.qualities = result;
-
-            if (!skipchange && !PlayExtra_PicturePicture && !Play_MultiEnable) {
-                if (!Main_A_includes_B(Play_data.quality, 'Auto')) {
-                    Play_qualityChanged();
-                }
-            }
-
-            if (Play_data.playlist) {
-                Play_SetExternalQualities(Play_extractQualities(Play_data.playlist), 0, Play_data.data[1]);
-                Main_Log('Play_data.playlist\n' + Play_data.playlist);
-            }
-
-            Play_qualityReset();
-        } else {
-            PlayVod_qualities = result;
-
-            if (!skipchange) {
-                if (!Main_A_includes_B(PlayVod_quality, 'Auto')) PlayVod_qualityChanged();
-            }
-
-            if (PlayVod_playlist) {
-                Play_SetExternalQualities(Play_extractQualities(PlayVod_playlist), 0);
-                Main_Log('PlayVod_playlist\n' + PlayVod_playlist);
-            }
-            PlayVod_qualityReset();
-        }
-    } else {
-        Play_getQualitiesFail = true;
-    }
-}
-
 var Play_ExternalUrls = [];
-function Play_SetExternalQualities(array, startPos, name) {
-    var i;
-
-    Play_controls[Play_controlsExternal].values = [];
-    Play_ExternalUrls = [];
-
-    for (i = array.length - 1; i >= startPos; i--) {
-        Play_ExternalUrls.push(array[i].url);
-        Play_controls[Play_controlsExternal].values.push(array[i].id);
-    }
-
-    Play_controls[Play_controlsExternal].defaultValue = Play_controls[Play_controlsExternal].values.length - 1;
-    Play_controls[Play_controlsExternal].setLabel();
-
-    Main_innerHTML('controls_text_title_' + Play_controlsExternal, STR_OPEN_EXTERNAL_PLAYER + (name ? STR_SPACE_HTML + '(' + name + ')' : ''));
-
-    Main_Log('Play_SetExternalQualities ' + JSON.stringify(array) + ' name ' + name);
-}
-
-function Play_FixQualities(input) {
-    var qualities = Play_extractQualities(input);
-
-    if (qualities.length && qualities[0].truebitrate) {
-        input = input.replace(qualities[0].bitrate, qualities[0].truebitrate);
-    }
-
-    return input;
-}
-
-
-function Play_extractQualities(input) {
-    var result = [],
-        addedResolution = {},
-        marray,
-        marray2,
-        Regexp = /#EXT-X-MEDIA:(.)*\n#EXT-X-STREAM-INF:(.)*\n(.)*/g,
-        Regexp2 = /NAME="(.+?)".*BANDWIDTH=(\d+).*CODECS="(.+?)".*FRAME-RATE=(\d+).*(http(.*))/g,
-        id,
-        res,
-        frame;
-
-    while ((marray = Regexp.exec(input))) {
-        while ((marray2 = Regexp2.exec(marray[0].replace(/(\r\n|\n|\r)/gm, '')))) {
-            id = marray2[1];
-
-            if (!result.length) {
-                //Live stream may have source word in it
-                if (Main_A_includes_B(marray2[1], 'ource')) {
-                    marray2[1] = marray2[1].replace('(', '| ').replace(')', '').replace('source', STR_SOURCE);
-                }
-            }
-
-            //Prevent duplicated resolution 720p60 source and 720p60
-            if (!addedResolution[id]) {
-                res = parseInt(id.split('p')[0]);
-                frame = Math.ceil(parseInt(marray2[4]) / 10) * 10;
-
-                result.push({
-                    id: res + 'p' + frame,
-                    url: marray2[5],
-                    bitrate: parseInt(marray2[2]),
-                    resolution: res,
-                    band: Play_extractBand(marray2[2]),
-                    codec: Play_extractCodec(marray2[3]),
-                    frame: frame
-                });
-
-                addedResolution[id] = 1;
-            }
-        }
-    }
-
-    //sort base on resolution as it may not come sorted
-    result.sort(function (a, b) {
-        if (!a || !b) {
-            return 0;
-        }
-        return b.resolution - a.resolution;
-    });
-
-    //some vods don't have the source option
-    if (result && result[0] && !Main_A_includes_B(result[0].id, 'ource')) {
-        result[0].id += ' | ' + STR_SOURCE;
-    }
-
-    var i = 0,
-        len = result.length;
-
-    //remove not needed info from ID
-    for (i; i < len; i++) {
-        result[i].id = result[i].id.replace('av1', '');
-        result[i].id = result[i].id + result[i].band + result[i].codec;
-    }
-
-    //Some stream have the wrong bitrate set what causes issue when selecting the best quality on auto playback
-    if (result && result.length > 1 && result[0].bitrate < result[1].bitrate) {
-        result[0].truebitrate = result[0].bitrate + result[1].bitrate;
-    }
-
-    return result;
-}
-
-function Play_extractBand(input) {
-    input = parseInt(input);
-    return input > 0 ? ' | ' + parseFloat(input / 1000000).toFixed(2) + 'Mbps' : '';
-}
-
-function Play_extractCodec(input) {
-    if (Main_A_includes_B(input, 'avc')) return ' | AVC';
-    else if (Main_A_includes_B(input, 'vp9')) return ' | VP9';
-    else if (Main_A_includes_B(input, 'hvc') || Main_A_includes_B(input, 'hev')) return ' | HEVC';
-    else if (Main_A_includes_B(input, 'av01')) return ' | AV1';
-    else if (Main_A_includes_B(input, 'mp4')) return ' | MP4';
-
-    return '';
-}
-
-function Play_onPlayer() {
-    //Main_Log('Play_onPlayer');
-
-    if (Main_IsOn_OSInterface && Play_isOn) {
-        if (Play_SkipStartAuto) {
-            OSInterface_FixViewPosition(0, 1);
-        } else {
-            OSInterface_StartAuto(Play_data.AutoUrl, Play_data.playlist, 1, 0, 0);
-        }
-    }
-
-    if (Play_ChatEnable && !Play_isChatShown()) {
-        Play_showChat();
-    }
-
-    Play_SetFullScreen(Play_isFullScreen);
-    Play_Playing = true;
-    Play_SkipStartAuto = false;
-
-    Play_SetControlsVisibilityPlayer(1);
-}
-
-function Play_SetHtmlQuality(element) {
-    var result = PlayUtils.setHtmlQuality(Play_data.qualities, Play_data.qualityIndex, element, Play_info_quality);
-    if (!result) return;
-
-    Play_data.quality = result.quality;
-    Play_data_base.quality = result.quality;
-    Main_innerHTMLWithEle(element, result.display);
-}
-
-function Play_PlayerCheck(mwhocall, errorCode) {
-    // Called only by JAVA
-    if (mwhocall === 1) {
-        Play_SetPlayQuality('Auto');
-
-        OSInterface_SetQuality(-1);
-        OSInterface_RestartPlayer(1, 0, 0);
-        Play_qualityDisplay(Play_getQualitiesCount, 0, Play_SetHtmlQuality, Play_controls[Play_controlsQuality]);
-        Play_showWarningMiddleDialog(STR_PLAYER_LAG + Play_GetErrorCode(errorCode), 2000);
-    } else if (mwhocall === 2) {
-        PlayVod_quality = 'Auto';
-        PlayVod_qualityPlaying = PlayVod_quality;
-        OSInterface_SetQuality(-1);
-        OSInterface_RestartPlayer(2, OSInterface_gettime(), 0);
-        Play_qualityDisplay(PlayVod_getQualitiesCount, 0, PlayVod_SetHtmlQuality, Play_controls[Play_controlsQuality]);
-        Play_showWarningMiddleDialog(STR_PLAYER_LAG + Play_GetErrorCode(errorCode), 2000);
-    } else if (mwhocall === 3) {
-        if (!navigator.onLine) Play_EndStart(false, mwhocall);
-        else if (PlayClip_qualityIndex < PlayClip_getQualitiesCount() - 1) {
-            PlayClip_qualityIndex++;
-            Play_qualityDisplay(PlayClip_getQualitiesCount, PlayClip_qualityIndex, PlayClip_SetHtmlQuality, Play_controls[Play_controlsQuality]);
-            PlayClip_qualityChanged();
-
-            Play_showWarningMiddleDialog(STR_PLAYER_SOURCE + Play_GetErrorCode(errorCode), 2000);
-        } else Play_EndStart(false, 3);
-    }
-}
 
 function Play_GetErrorCode(errorCode) {
     return errorCode ? STR_BR + 'Error Code:' + errorCode : '';
 }
 
-function Play_EndStart(hosting, PlayVodClip) {
-    Main_values.Play_isHost = hosting;
-    Play_EndSet(PlayVodClip);
-    Play_PlayEndStart(PlayVodClip);
-}
-
 function Play_lessthanten(time) {
     return time < 10 ? '0' + time : time;
-}
-
-function Play_timeS(time) {
-    var seconds, minutes, hours;
-    time = Math.round(Math.max(0, time));
-
-    seconds = Play_lessthanten(parseInt(time) % 60);
-
-    time = Math.floor(time / 60);
-    minutes = Play_lessthanten(time % 60);
-
-    time = Math.floor(time / 60);
-    hours = Play_lessthanten(time);
-
-    //final time 00:00 or 00:00:00
-    return !time ? minutes + ':' + seconds : hours + ':' + minutes + ':' + seconds;
-}
-
-function Play_timeMs(time) {
-    return Play_timeS(parseInt(time / 1000));
-}
-
-function Play_streamLiveAt(time) {
-    //time in '2017-10-27T13:27:27Z'
-    return Play_timeMs(Main_date_Ms - new Date(time).getTime());
-}
-
-function Play_streamLiveAtWitDate(dateNow, time) {
-    //time in '2017-10-27T13:27:27Z'
-    return Play_timeMs(dateNow - new Date(time).getTime());
-}
-
-function Play_MinFromSec(seconds) {
-    var min = Math.floor(seconds / 60);
-    var sec = seconds % 60;
-    return min + ':' + Play_lessthanten(sec);
-}
-
-function Play_didSignChange(prev, current) {
-    return prev * current < 0;
-}
-
-function Play_timeDay(time) {
-    var minutes, hours, days;
-
-    time = Math.floor(parseInt(time / 1000) / 60);
-    minutes = time % 60;
-
-    time = Math.floor(time / 60);
-    hours = time % 24;
-
-    days = Math.floor(time / 24);
-
-    //final time 0m or 23h 59m or 1d 23h 59m
-    return (days ? days + 'd ' : '') + (hours ? hours + 'h ' : '') + minutes + 'm';
 }
 
 function Play_shutdownStream() {
@@ -19585,441 +18643,245 @@ function Play_ClearPlay(clearChat) {
     Play_ResetStreamInfo();
 }
 
-function Play_showBufferDialog() {
-    if (Main_IsOn_OSInterface) OSInterface_mshowLoading(true);
-    else Main_ShowElement('dialog_loading_play');
-}
-
-function Play_HideBufferDialog() {
-    if (Main_IsOn_OSInterface) OSInterface_mshowLoading(false);
-    else Main_HideElement('dialog_loading_play');
-}
-
 var Play_showWarningDialogId;
-function Play_showWarningDialog(text, timeout) {
-    Main_innerHTMLWithEle(Play_dialog_warning_play_text, text);
-    Main_ShowElementWithEle(Play_dialog_warning_play);
-
-    if (timeout) {
-        Play_showWarningDialogId = Main_setTimeout(
-            function () {
-                Play_IsWarning = false;
-                Play_HideWarningDialog();
-            },
-            timeout,
-            Play_showWarningDialogId
-        );
-    } else Main_clearTimeout(Play_showWarningDialogId);
-}
-
-function Play_HideWarningDialog() {
-    Main_HideElementWithEle(Play_dialog_warning_play);
-}
-
-function Play_WarningDialogVisible() {
-    return Main_isElementShowingWithEle(Play_dialog_warning_play);
-}
-
 var Play_showWarningMiddleDialogId;
-function Play_showWarningMiddleDialog(text, timeout, IsLiveWarning) {
-    Main_innerHTMLWithEle(Play_dialog_warning_play_middle_text, text);
-    Play_dialog_warning_play_middle.style.width = '';
-
-    if (UserLiveFeed_isPreviewShowing()) {
-        Play_dialog_warning_play_middle.style.top = '90vh';
-    } else if (IsLiveWarning) {
-        Play_dialog_warning_play_middle.style.top = '81.5vh';
-        if (PlayClip_isOn) {
-            Play_dialog_warning_play_middle.style.width = PlayClip_HasVOD ? '44%' : '50%';
-        } else {
-            Play_dialog_warning_play_middle.style.width = '49%';
-        }
-    } else Play_dialog_warning_play_middle.style.top = '50vh';
-
-    Main_ShowElementWithEle(Play_dialog_warning_play_middle);
-
-    if (timeout) {
-        Play_showWarningMiddleDialogId = Main_setTimeout(
-            function () {
-                Play_HideWarningMidleDialog();
-            },
-            timeout,
-            Play_showWarningMiddleDialogId
-        );
-    } else {
-        Main_clearTimeout(Play_showWarningMiddleDialogId);
-    }
-}
-
-function Play_HideWarningMidleDialog() {
-    Main_HideElementWithEle(Play_dialog_warning_play_middle);
-    Main_clearTimeout(Play_showWarningMiddleDialogId);
-}
-
-function Play_WarningMidleDialogVisible() {
-    return Main_isElementShowingWithEle(Play_dialog_warning_play_middle);
-}
-
-function Play_showExitDialog() {
-    if (!Play_ExitDialogVisible()) {
-        Main_ShowElement('play_dialog_exit');
-        Play_exitID = Main_setTimeout(Play_showExitDialog, 3000, Play_exitID);
-    } else {
-        Play_CleanHideExit();
-    }
-}
-
-function Play_CleanHideExit() {
-    Main_clearTimeout(Play_exitID);
-    Main_HideElement('play_dialog_exit');
-}
-
-function Play_ExitDialogVisible() {
-    return Main_isElementShowing('play_dialog_exit');
-}
-
 var Play_ShowPanelStatusId;
-function Play_ShowPanelStatus(mwhocall) {
-    if (Play_Status_Visible === 1 && !Play_StayDialogVisible()) {
-        if (Main_IsOn_OSInterface) {
-            Play_ShowPanelStatusId = Main_setInterval(
-                function () {
-                    Play_UpdateStatus(mwhocall);
-                },
-                1000,
-                Play_ShowPanelStatusId
-            );
-        } else {
-            Play_VideoStatusTest();
-        }
-
-        Main_ShowElementWithEle(Play_side_info_div);
-        Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
-    } else {
-        Main_clearTimeout(Play_ShowPanelStatusId);
-        Main_HideElementWithEle(Play_side_info_div);
-        Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
-    }
-}
-
-function Play_UpdateStatus(who_called) {
-    var isLive = who_called === 1;
-
-    if (isLive && Main_A_includes_B(Play_data.qualityPlaying, 'Auto')) OSInterface_getVideoQuality(0);
-    else if (who_called === 2 && Main_A_includes_B(PlayVod_qualityPlaying, 'Auto')) OSInterface_getVideoQuality(1);
-
-    OSInterface_getVideoStatus(isLive, who_called);
-}
-
-function Play_isPanelShowing() {
-    return Play_PanneInfoDoclId ? parseInt(Play_PanneInfoDoclId.style.opacity) : 0;
-}
-
-function Play_ForceShowPannel() {
-    if (!Play_PanneInfoDoclId) return;
-    Play_PanneInfoDoclId.style.opacity = 1;
-
-    if (!Play_StayDialogVisible()) {
-        if (!Play_Status_Visible) {
-            Main_ShowElementWithEle(Play_side_info_div);
-        } else if (Play_Status_Visible === 1) {
-            Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
-        }
-    }
-
-    Play_PanneInfoDoclId.style.pointerEvents = '';
-}
-
-function Play_ForceHidePannel() {
-    if (!Play_PanneInfoDoclId) return;
-    Play_PanneInfoDoclId.style.opacity = 0;
-
-    if (!Play_Status_Visible) Main_HideElementWithEle(Play_side_info_div);
-    else if (Play_Status_Visible === 1) Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
-
-    Play_PanneInfoDoclId.style.pointerEvents = 'none';
-}
-
-function Play_hidePanelFull(PlayVodClip) {
-    if (PlayVodClip === 1) Play_hidePanel();
-    else if (PlayVodClip === 2) PlayVod_hidePanel();
-    else if (PlayVodClip === 3) PlayClip_hidePanel();
-}
-
-function Play_hidePanel() {
-    //return;//return;
-    Play_ForceHidePannel();
-
-    //Reset values
-    Play_qualityReset();
-    Play_ResetSpeed();
-    //Play_ResetProxy();
-    Play_ResetLowlatency();
-    Play_controls[Play_controlsBack].enterKey(1, true);
-    Play_BottonIconsResetFocus(true);
-
-    if (Play_MultiEnable || PlayExtra_PicturePicture) Play_ResetQualityControls();
-
-    Play_clearHidePanel();
-    PlayVod_ClearProgressJumptime(0);
-}
-
-function Play_qualityReset() {
-    Play_data.quality = Play_data.qualityPlaying;
-    Play_data_base.quality = Play_data.quality;
-    Play_qualityIndexReset();
-    Play_qualityDisplay(Play_getQualitiesCount, Play_data.qualityIndex, Play_SetHtmlQuality, Play_controls[Play_controlsQuality]);
-
-    if (!Main_A_includes_B(Play_data.qualityPlaying, 'Auto')) Play_SetHtmlQuality(Play_info_quality);
-}
-
-function Play_showPanel() {
-    Play_CleanHideExit();
-    Play_ForceShowPannel();
-    Play_ResetPanel(1);
-
-    if (!Play_StayDialogVisible()) {
-        PlayVod_RefreshProgressBarrStart(true, 0);
-    } else {
-        PlayVod_PanelY = 2;
-        Play_BottomIconsFocus();
-        Play_RefreshWatchingTime();
-        PlayVod_RefreshProgressBarrID = Main_setInterval(Play_RefreshWatchingTime, 1000, PlayVod_RefreshProgressBarrID);
-    }
-
-    Main_setTimeout(function () {
-        Play_updateStreamInfo();
-    }, 0);
-
-    if (Play_getQualitiesFail) {
-        Play_getQualities(1, true);
-    }
-}
-
-function Play_RefreshWatchingTime() {
-    var dateNow = new Date().getTime();
-
-    if (Play_MultiEnable) {
-        var extraText = Play_Multi_MainBig ? 'big' : 'small',
-            i;
-
-        for (i = 0; i < 4; i++) {
-            if (Play_MultiArray[i].data.length > 0) {
-                Main_textContentWithEle(
-                    Play_infoMultiWatchingTime[i][extraText],
-                    STR_WATCHING + Play_timeMs(dateNow - Play_MultiArray[i].watching_time)
-                );
-                Main_textContentWithEle(
-                    Play_infoMultiLiveTime[i][extraText],
-                    Play_GetLiveTime(dateNow, Play_MultiArray[i].data[12], Play_MultiArray[i].watching_time)
-                );
-            } else {
-                Main_innerHTMLWithEle(Play_infoMultiWatchingTime[i][extraText], STR_SPACE_HTML);
-                Main_innerHTMLWithEle(Play_infoMultiLiveTime[i][extraText], STR_SPACE_HTML);
-            }
-        }
-    } else if (PlayExtra_PicturePicture) {
-        Main_textContentWithEle(Play_infoPPWatchingTime[0], STR_WATCHING + Play_timeMs(dateNow - Play_data.watching_time));
-        Main_textContentWithEle(Play_infoPPLiveTime[0], Play_GetLiveTime(dateNow, Play_data.data[12], Play_data.watching_time));
-
-        Main_textContentWithEle(Play_infoPPWatchingTime[1], STR_WATCHING + Play_timeMs(dateNow - PlayExtra_data.watching_time));
-        Main_textContentWithEle(Play_infoPPLiveTime[1], Play_GetLiveTime(dateNow, PlayExtra_data.data[12], Play_data.watching_time));
-    } else if (Play_StayDialogVisible()) {
-        Main_textContentWithEle(Play_infoLiveTime, STR_WAITING + Play_timeMs(dateNow - Play_data.watching_time));
-        Main_textContentWithEle(Play_infoWatchingTime, '');
-        Main_textContent('stream_live_viewers', '');
-
-        return;
-    } else {
-        Main_textContentWithEle(Play_infoWatchingTime, ', ' + STR_WATCHING + Play_timeMs(dateNow - Play_data.watching_time));
-        Main_textContentWithEle(Play_infoLiveTime, Play_GetLiveTime(dateNow, Play_data.data[12], Play_data.watching_time));
-    }
-}
-
-//Server time info may be wrong resulting in too big time
-function Play_GetLiveTime(dateNow, Time, watching_time) {
-    return STR_SINCE + Play_streamLiveAtWitDate(dateNow, Time && parseInt(Time) ? Time : watching_time);
-}
-
-function Play_VideoStatusTest() {
-    Play_UpdateVideoStatus(
-        STR_SPACE_HTML + Play_getMbps(101 * 1000000) + ' | 150.00',
-        Play_getMbps(115 * 1000000) + ' | 150.00 ',
-        STR_SPACE_HTML + STR_SPACE_HTML + '0 | 27',
-        '14.27',
-        Play_isOn ? (Play_LowLatency ? 2.05 : 13.13) : null,
-        ' 15.05 | 16.50'
-    );
-}
-
-function Play_UpdateVideoStatus(net_speed, net_act, dropped_frames, buffer_size, latency, ping) {
-    Main_innerHTMLWithEle(
-        Play_StreamStatus,
-        STR_NET_SPEED +
-            STR_SPACE_HTML +
-            STR_SPACE_HTML +
-            net_speed +
-            STR_AVG +
-            STR_BR +
-            STR_NET_ACT +
-            STR_SPACE_HTML +
-            net_act +
-            STR_AVG +
-            STR_BR +
-            STR_DROOPED_FRAMES +
-            dropped_frames +
-            STR_TODAY +
-            STR_BR +
-            STR_BUFFER_HEALT +
-            buffer_size +
-            STR_BR +
-            (latency !== null ? STR_LATENCY + latency + STR_BR : '') +
-            STR_PING +
-            ping +
-            STR_AVG +
-            Play_UpdateVideoStatusGetProxy()
-    );
-}
-
-function Play_UpdateVideoStatusGetProxy() {
-    if (!Play_isOn) {
-        return '';
-    }
-    var str = STR_BR + PROXY_SERVICE;
-
-    if (!use_proxy) {
-        str += PROXY_SERVICE_OFF;
-    } else if (proxy_fail_counter > proxy_fail_counter_checker) {
-        str += PROXY_SERVICE_FAIL.replace('%x', proxy_fail_counter);
-    } else {
-        str += PROXY_SERVICE_STATUS;
-    }
-
-    var len = Main_LogBuffer.length;
-    if (len > 0) {
-        var start = Math.max(0, len - 6);
-        for (var i = start; i < len; i++) {
-            var logLine = Main_LogBuffer[i];
-            var lastSpace = logLine.lastIndexOf(' ');
-            if (lastSpace > 40) logLine = logLine.substring(0, lastSpace);
-            if (logLine.length > 55) logLine = logLine.substring(0, 55) + '…';
-            str += STR_BR + '<span style="color:#CCC;font-size:85%">' + logLine + '</span>';
-        }
-    }
-
-    return str;
-}
-
-function Play_ExportProxyLogs() {
-    if (!Main_LogBuffer.length) {
-        OSInterface_showToast(STR_PROXY_LOGS_EMPTY);
-        return;
-    }
-    var now = new Date();
-    var fileName =
-        'SmartTwitchTV_logs_' +
-        now.getFullYear() +
-        ('0' + (now.getMonth() + 1)).slice(-2) +
-        ('0' + now.getDate()).slice(-2) +
-        '_' +
-        ('0' + now.getHours()).slice(-2) +
-        ('0' + now.getMinutes()).slice(-2) +
-        '.txt';
-    var content =
-        'SmartTwitchTV App Log Export\nDate: ' +
-        now.toLocaleString() +
-        '\nVersion: ' + version.WebVersion + ' (WebTag ' + version.WebTag + ', APK ' + version.publishVersionCode + ')' +
-        '\n========================================\n\n' +
-        Main_LogBuffer.join('\n') +
-        '\n';
-    OSInterface_SaveFile(fileName, content);
-    OSInterface_showToast(STR_EXPORT_LOGS + ': ' + fileName);
-}
-
 var Play_BufferSize = 0;
-function Play_ShowVideoStatus(showLatency, Who_Called, valueString) {
-    if (!valueString) return;
-
-    var value = JSON.parse(valueString);
-
-    if (Play_Status_Visible !== 2) {
-        Play_UpdateVideoStatus(
-            value[0],
-            value[1],
-            value[2] + ' | ' + (value[3] < 10 ? STR_SPACE_HTML + STR_SPACE_HTML : '') + value[3],
-            value[4],
-            showLatency ? value[5] : null,
-            value[6]
-        );
-    }
-
-    //Remove the check after some app updates
-    var timeMs = value[9] ? value[9] : OSInterface_gettime();
-
-    Play_BufferSize = parseFloat(value[7]);
-
-    if (Who_Called !== 2) {
-        Play_BufferSize = Math.ceil(Play_BufferSize);
-    }
-
-    if (Who_Called === 1) {
-        PlayVod_ChaptersSetGame(timeMs);
-    }
-
-    if (value[8] > 0) {
-        Play_UpdateDurationDiv(value[8]);
-    }
-
-    var current_time_seconds = timeMs / 1000,
-        duration = Play_DurationSeconds;
-
-    if (current_time_seconds < 0) {
-        //playback was paused, buffer is bigger then duration
-        duration = Play_DurationSeconds + Math.abs(current_time_seconds);
-        if (duration !== Play_DurationSeconds) {
-            Play_DurationSeconds = duration;
-            Main_textContentWithEle(Play_BottonIcons_Progress_Duration, Play_timeS(Play_DurationSeconds));
-        }
-
-        current_time_seconds = 1;
-    }
-
-    PlayVod_ProgressBarrUpdate(current_time_seconds, duration, !PlayVod_IsJumping || PlayVod_PanelY);
-}
-
-function Play_getMbps(value) {
-    value = (parseInt(value) / 1000000).toFixed(2);
-
-    return parseInt(value) < 10 ? STR_SPACE_HTML + STR_SPACE_HTML + value : value;
-}
-
-function Play_ShowVideoQuality(who_called, value) {
-    if (!value) {
-        if (!who_called) {
-            Play_SetHtmlQuality(Play_info_quality);
-        } else {
-            PlayVod_SetHtmlQuality(Play_info_quality);
-        }
-    } else {
-        Main_innerHTML('stream_quality', value);
-    }
-}
-
-function Play_clearHidePanel() {
-    Main_clearTimeout(Play_PanelHideID);
-    PlayVod_ProgressBaroffset = 0;
-}
-
 function Play_isPaused() {
     // Paused only exists in VOD/clip playback; live has no pause. ChatLive_Playing
     // is the canonical playing flag, set by Play_PlayPauseChange (PlayEtc.js).
     return !ChatLive_Playing && (PlayVod_isOn || PlayClip_isOn);
 }
 
-function Play_setHidePanel() {
-    if (Play_isPaused()) return; // keep the panel visible while paused
-    Play_PanelHideID = Main_setTimeout(Play_hidePanel, 5000, Play_PanelHideID);
+function Play_handleKeyUpClear() {
+    Main_clearTimeout(PlayExtra_KeyEnterID);
+    Main_PlayHandleKeyDown();
 }
+
+function Play_Exit() {
+    Play_CleanHideExit();
+    Play_hideChat();
+    PlayExtra_ClearExtra();
+    Play_shutdownStream();
+}
+
+var Play_StoreChatPosValue = {
+    height: '',
+    marginTop: '',
+    top: '',
+    left: ''
+};
+
+function Play_FastBackForward(position) {
+    PlayUtils.fastBackForward(position, Play_showPanel, Play_setHidePanel);
+}
+
+/*
+ * SmartTwitchTV - Player audio tracks and volume controls
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_AudioCheckCloseMulti() {
+    if ((!Play_audio_enable[0] && Play_audio_enable[1]) || (!Play_volumes[0] && Play_volumes[1])) Play_AudioReset(0);
+}
+
+function Play_AudioReset(pos, preview) {
+    Play_audio_enable[pos] = 1;
+    Play_volumes[pos] = preview ? Settings_Obj_default('screen_preview_volume') * Settings_VolumeScale : 100;
+
+    OSInterface_SetVolumes();
+    OSInterface_SetAudioEnabled();
+    OSInterface_ApplyAudio();
+}
+
+function Play_controlsAudioUpdateicons() {
+    var i, len;
+
+    if (Play_MultiEnable) {
+        for (i = Play_controlsAudioEna0, len = Play_controlsAudioVol3 + 1; i < len; i++) {
+            Play_controls[i].bottomArrows();
+            Play_controls[i].setLabel();
+        }
+
+        Play_SetControlsVisibility('ShowInAudioMulti');
+
+        //Disable icons that the stream is not set
+        for (i = 0; i < 4; i++) {
+            if (!Play_MultiArray[i].data.length) {
+                Play_BottomHide(i * 2 + Play_controlsAudioEna0);
+                Play_BottomHide(i * 2 + Play_controlsAudioVol0);
+            }
+        }
+    } else if (PlayExtra_PicturePicture) {
+        for (i = Play_controlsAudioEna0, len = Play_controlsAudioVol1 + 1; i < len; i++) {
+            Play_controls[i].bottomArrows();
+            Play_controls[i].setLabel();
+        }
+
+        Play_SetControlsVisibility('ShowInAudioPP');
+    } else {
+        Play_controls[Play_controlsAudioEna0].bottomArrows();
+        Play_controls[Play_controlsAudioEna0].setLabel();
+        Play_controls[Play_controlsAudioVol0].bottomArrows();
+        Play_controls[Play_controlsAudioVol0].setLabel();
+        Play_SetControlsVisibility('ShowInAudio');
+    }
+}
+
+function Play_controlsAudioEnaupdown(pos, adder, obj) {
+    if ((adder > 0 && Play_audio_enable[pos]) || (adder < 0 && !Play_audio_enable[pos])) return;
+
+    Play_audio_enable[pos] = Play_audio_enable[pos] ^ 1;
+    obj.defaultValue = Play_audio_enable[pos];
+
+    obj.bottomArrows();
+    obj.setLabel();
+
+    OSInterface_SetAudioEnabled();
+    OSInterface_ApplyAudio();
+
+    Play_SetAudioIcon();
+}
+
+function Play_controlsAudioEnasetLabel(pos, data, obj) {
+    obj.defaultValue = Play_audio_enable[pos];
+
+    Main_textContentWithEle(obj.doc_title, STR_AUDIO + data);
+
+    Main_textContentWithEle(obj.doc_name, obj.values[obj.defaultValue]);
+
+    Main_innerHTML(
+        'controls_button_icon_holder_' + obj.position,
+        Play_IconHtml(Play_audio_enable[pos] ? 'volume' : 'mute', 'controls_button_icon_' + obj.position)
+    );
+}
+
+function Play_controlsAudioVolupdown(pos, adder, obj) {
+    Play_volumes[pos] += adder * Settings_VolumeScale;
+
+    if (Play_volumes[pos] < 0) {
+        Play_volumes[pos] = 0;
+        return;
+    } else if (Play_volumes[pos] > 100) {
+        Play_volumes[pos] = 100;
+        return;
+    }
+
+    obj.defaultValue = Play_volumes[pos];
+
+    obj.bottomArrows();
+    obj.setLabel();
+
+    OSInterface_SetVolumes();
+    OSInterface_ApplyAudio();
+
+    Play_SetAudioIcon();
+}
+
+function Play_controlsAudioVolupsetLabel(pos, data, obj) {
+    obj.defaultValue = Play_volumes[pos];
+
+    Main_textContentWithEle(Play_controls[obj.position].doc_title, STR_VOLUME + data);
+
+    Main_textContentWithEle(obj.doc_name, Play_volumes[pos] + ' %');
+
+    Main_innerHTML(
+        'controls_button_icon_holder_' + obj.position,
+        Play_IconHtml(Play_GetVolLevel(pos), 'controls_button_icon_' + obj.position)
+    );
+}
+
+function Play_GetVolLevel(pos) {
+    var icon = 'vol-level-4'; // 100%
+
+    if (!Play_volumes[pos])
+        icon = 'vol-level-0'; // 0%
+    else if (Play_volumes[pos] && Play_volumes[pos] < 30)
+        icon = 'vol-level-1'; // 0% - 29%
+    else if (Play_volumes[pos] && Play_volumes[pos] < 60)
+        icon = 'vol-level-2'; // 30% - 59%
+    else if (Play_volumes[pos] && Play_volumes[pos] < 100) icon = 'vol-level-3'; // 60% - 99%
+
+    return icon;
+}
+
+function Play_GetAudioIcon(pos) {
+    var icon = Play_audio_enable[pos] ? Play_GetVolLevel(pos) : 'vol-level-0';
+
+    return STR_SPACE_HTML + Play_IconHtml(icon, '', '', 'strokicon_title title_icon_svg');
+}
+
+function Play_SetAudioIcon() {
+    var i = 0,
+        icon;
+
+    if (Play_MultiEnable) {
+        var extraText = Play_Multi_MainBig ? 'big' : '';
+
+        for (i; i < 4; i++) {
+            icon = Play_MultiArray[i].data.length > 0 ? Play_GetAudioIcon(i) : '';
+
+            Main_innerHTML('stream_info_multi_audio_' + extraText + i, STR_SPACE_HTML + icon);
+        }
+    } else if (PlayExtra_PicturePicture) {
+        for (i; i < 2; i++) {
+            icon = Play_GetAudioIcon(i);
+
+            Main_innerHTML('chat_container_sound_icon' + i, icon);
+
+            Main_innerHTML('stream_info_pp_audio_' + i, icon);
+        }
+    } else {
+        Main_innerHTML('stream_info_audio', Play_GetAudioIcon(0));
+    }
+}
+
+function Play_AudioGetFirst() {
+    var i = 0,
+        len = 4;
+
+    for (i; i < len; i++) {
+        if (Play_audio_enable[i]) return i;
+    }
+
+    return 0;
+}
+
+function Play_IsAllAudioEnabled(len) {
+    var i = 0,
+        ret = 0;
+
+    for (i; i < len; i++) {
+        if (Play_audio_enable[i]) ret++;
+    }
+
+    return ret === len;
+}
+
+function Play_AudioChangeLeftRight() {
+    if (Play_audio_enable_Before.length) {
+        Play_audio_enable = Main_Slice(Play_audio_enable_Before);
+        Play_audio_enable_Before = [];
+    }
+
+    Play_audio_enable[0] = Play_audio_enable[0] ^ 1;
+    Play_audio_enable[1] = Play_audio_enable[1] ^ 1;
+
+    if (Play_audio_enable[0] && Play_audio_enable[1]) Play_audio_enable[1] = 0;
+    else if (!Play_audio_enable[0] && !Play_audio_enable[1]) Play_audio_enable[0] = 1;
+
+    OSInterface_SetAudioEnabled();
+    OSInterface_ApplyAudio();
+
+    Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + (Play_audio_enable[0] ? Play_data.data[1] : PlayExtra_data.data[1]), 2000);
+
+    Play_SetAudioIcon();
+}
+
+/*
+ * SmartTwitchTV - Player chat visibility, position, size and background
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
 
 function Play_showChat() {
     Play_ChatPosition();
@@ -20051,10 +18913,6 @@ function Play_hideChat() {
 
 function Play_isChatShown() {
     return Play_chat_container && !Main_A_includes_B(Play_chat_container.className, 'hide');
-}
-
-function Play_getQualitiesCount() {
-    return Play_data.qualities.length;
 }
 
 function Play_ChatSize(showDialog) {
@@ -20118,293 +18976,6 @@ function Play_hideChatBackgroundDialog() {
     Main_HideElement('play_chat_dialog');
 }
 
-function Play_qualityDisplay(getQualitiesCount, qualityIndex, callback, obj) {
-    var doc_up = obj.doc_up,
-        doc_down = obj.doc_down,
-        total = getQualitiesCount();
-
-    if (total === 1) {
-        doc_up.classList.add('hide');
-        doc_down.classList.add('hide');
-    } else if (!qualityIndex) {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
-
-        doc_up.style.opacity = '0.2';
-        doc_down.style.opacity = '1';
-    } else if (qualityIndex === total - 1) {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
-
-        doc_up.style.opacity = '1';
-        doc_down.style.opacity = '0.2';
-    } else {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
-
-        doc_up.style.opacity = '1';
-        doc_down.style.opacity = '1';
-    }
-
-    callback(obj.doc_name);
-}
-
-function Play_qualityIndexReset() {
-    if (PlayExtra_PicturePicture || Play_MultiEnable) return;
-
-    Play_data.qualityIndex = PlayUtils.qualityIndexReset(Play_data.qualities, Play_data.quality, Play_getQualitiesCount);
-
-    if (Play_data.qualities[Play_data.qualityIndex]) {
-        Play_qualityTitleReset(Play_data.qualities[Play_data.qualityIndex].id);
-    }
-}
-
-function Play_qualityTitleReset(title) {
-    Main_textContent('controls_text_title_' + Play_controlsQuality, STR_QUALITY + ' - ' + title);
-}
-
-//called by android PlayerActivity
-function Play_PannelEndStart(PlayVodClip, fail_type, errorCode) {
-    // Called only by JAVA
-    //Stop all players to make sure no more end call happen
-    if (Main_IsOn_OSInterface && fail_type) {
-        OSInterface_stopVideo();
-        Play_showWarningDialog((fail_type === 1 ? STR_PLAYER_ERROR : STR_PLAYER_LAG_ERRO) + Play_GetErrorCode(errorCode), 2000);
-    }
-
-    Main_setTimeout(
-        function () {
-            if (PlayVodClip === 1) {
-                //live
-                PlayExtra_ClearExtra();
-                Play_EndErrorStart();
-            } else {
-                Play_PlayEndStart(PlayVodClip);
-            }
-        },
-        PlayVodClip === 1 ? 2000 : 0 //Allow a delay before check the host, to make sure the server has updated
-    );
-}
-
-function Play_PlayEndStart(PlayVodClip) {
-    if (PlayVodClip === 1 && Settings_value.play_stay.defaultValue) {
-        Play_StartStay();
-        return;
-    }
-    Play_PrepareshowEndDialog(PlayVodClip);
-    Play_EndTextCounter = !Play_EndSettingsCounter ? -2 : Play_EndSettingsCounter;
-
-    Play_EndText(PlayVodClip);
-    Play_showEndDialog(PlayVodClip);
-}
-
-function Play_EndErrorStart(error_410) {
-    if (error_410) {
-        Play_IsWarning = true;
-        Play_showWarningDialog(STR_410_ERROR);
-    }
-
-    Play_SetControlsVisibility('ShowInStay');
-
-    ChatLive_Clear(0);
-    ChatLive_Clear(1);
-
-    Play_EndSet(1);
-    Play_PlayEndStart(1);
-}
-
-function Play_UpdateDuration(duration) {
-    // Called only by JAVA
-
-    if (Main_isScene1DocVisible()) {
-        if (!Sidepannel_isShowingUserLive()) {
-            Screens_LoadPreviewRestore(Main_values.Main_Go); //fix position after animation has endede after Player.STATE_READY
-        }
-    } else if (duration > 0) {
-        Play_UpdateDurationDiv(duration);
-
-        if (PlayVod_isOn) {
-            //duration may have changed update the positions
-            PlayVod_muted_segments(PlayVod_muted_segments_value, true);
-        }
-    }
-}
-
-function Play_UpdateDurationDiv(duration) {
-    Play_DurationSeconds = duration / 1000;
-
-    Main_textContentWithEle(Play_BottonIcons_Progress_Duration, Play_timeS(Play_DurationSeconds));
-}
-
-function Play_CloseBigAndSwich(error_410) {
-    Play_HideBufferDialog();
-
-    Play_showWarningMiddleDialog(error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_IS_OFFLINE, 2500);
-
-    if (PlayExtra_data.data.length > 0) {
-        if (Main_IsOn_OSInterface) OSInterface_mSwitchPlayer();
-        PlayExtra_SwitchPlayer();
-        Play_CloseSmall();
-    } else {
-        if (Main_IsOn_OSInterface) OSInterface_mClearSmallPlayer();
-        Play_EndErrorStart(error_410);
-    }
-    PlayExtra_UnSetPanel();
-}
-
-function Play_CloseSmall() {
-    PlayExtra_updateStreamInfo();
-    PlayExtra_PicturePicture = false;
-
-    if (Main_IsOn_OSInterface) {
-        OSInterface_mClearSmallPlayer();
-        Play_SetFullScreen(Play_isFullScreen);
-    }
-
-    PlayExtra_UnSetPanel();
-    Play_CleanHideExit();
-    Play_getQualities(1, false);
-}
-
-function Play_EndDialogUpDown(adder) {
-    Play_EndTextClear();
-    if (UserLiveFeed_loadingData[UserLiveFeed_FeedPosX]) return;
-
-    if (Play_EndFocus) {
-        Play_EndFocus = false;
-        Play_EndIconsRemoveFocus();
-        UserLiveFeed_FeedAddFocus(false, UserLiveFeed_FeedPosX);
-        Play_CleanHideExit();
-    } else UserLiveFeed_KeyUpDown(adder);
-}
-
-function Play_OpenLiveFeedCheck() {
-    if (Play_PreviewId || Play_CheckLiveThumb()) Play_OpenLiveFeed();
-}
-
-function Play_OpenLiveFeed() {
-    Play_SavePlayData();
-    Main_values.Play_isHost = false;
-
-    Play_OpenFeed(Play_handleKeyDown);
-}
-
-function Play_OpenFeed(keyfun) {
-    if (!Main_IsOn_OSInterface) {
-        if (PlayClip_isOn || PlayVod_isOn) {
-            PlayClip_isOn = false;
-            PlayVod_isOn = false;
-            BrowserTestStopClip();
-            Chat_Clear();
-        }
-    }
-
-    if (UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos) {
-        if (Play_MultiEnable || PlayExtra_PicturePicture) {
-            Play_showWarningMiddleDialog(STR_PP_VOD_ERROR, 2500);
-            return;
-        }
-
-        Play_PreviewOffset = OSInterface_gettimepreview();
-
-        if (Play_PreviewId && Main_IsOn_OSInterface) {
-            OSInterface_ReuseFeedPlayer(Play_PreviewURL, Play_PreviewResponseText, 2, Play_PreviewOffset, 0);
-        }
-
-        UserLiveFeed_Hide(Play_PreviewId);
-
-        Play_data = JSON.parse(JSON.stringify(Play_data_base));
-        Play_PreviewOffset = Play_PreviewOffset / 1000;
-        Main_clearInterval(Play_ShowPanelStatusId);
-        Main_values.Play_WasPlaying = 0;
-        Play_ClearPlay(true);
-        Play_isOn = false;
-
-        if (!Play_PreviewOffset) Play_PreviewOffset = UserLiveFeed_PreviewOffset;
-
-        Main_OpenVodStart(
-            UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
-            UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX],
-            UserLiveFeed_ids,
-            keyfun,
-            UserLiveFeed_obj[UserLiveFeed_FeedPosX].Screen
-        );
-    } else {
-        if (Play_PreviewId && Main_IsOn_OSInterface) {
-            OSInterface_ReuseFeedPlayer(Play_PreviewURL, Play_PreviewResponseText, 1, 0, 0);
-        }
-
-        UserLiveFeed_Hide(Play_PreviewId);
-        Play_OpenLiveStream(keyfun);
-    }
-
-    Play_StopStay();
-}
-
-function Play_OpenLiveStream(keyfun) {
-    Main_OpenLiveStream(
-        UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
-        UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX],
-        UserLiveFeed_ids,
-        keyfun,
-        !UserLiveFeed_CheckVod(),
-        UserLiveFeed_obj[UserLiveFeed_FeedPosX].Screen
-    );
-}
-
-function Play_RestorePlayData(error_410, Isforbiden) {
-    Play_HideBufferDialog();
-
-    Play_showWarningMiddleDialog(
-        error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_BR + (Isforbiden ? STR_FORBIDDEN : STR_IS_OFFLINE),
-        2000
-    );
-
-    Play_RestorePlayDataValues();
-
-    Main_SaveValues(true);
-}
-
-function Play_SavePlayData() {
-    if (Play_data.data && Play_data.data.length > 0) {
-        Play_data_old = JSON.parse(JSON.stringify(Play_data));
-
-        if (Play_isPlaying()) {
-            Main_Set_history('live', Play_data.data);
-        }
-    }
-}
-
-function Play_RestorePlayDataValues() {
-    Play_data = JSON.parse(JSON.stringify(Play_data_old));
-    Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
-    if (Play_data.data[9]) {
-        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
-    } else {
-        Play_updateStreamLogo();
-    }
-    Play_SetControlsVisibilityPlayer(1);
-}
-
-function Play_handleKeyUpClear() {
-    Main_clearTimeout(PlayExtra_KeyEnterID);
-    Main_PlayHandleKeyDown();
-}
-
-function Play_Exit() {
-    Play_CleanHideExit();
-    Play_hideChat();
-    PlayExtra_ClearExtra();
-    Play_shutdownStream();
-}
-
-var Play_StoreChatPosValue = {
-    height: '',
-    marginTop: '',
-    top: '',
-    left: ''
-};
-
 function Play_StoreChatPos() {
     Play_StoreChatPosValue = PlayUtils.storeChatPos(Play_chat_container, Play_chat_dialog);
 }
@@ -20413,8 +18984,136 @@ function Play_ResStoreChatPos() {
     PlayUtils.restoreChatPos(Play_chat_container, Play_chat_dialog, Play_StoreChatPosValue, Play_ChatEnable);
 }
 
-function Play_FastBackForward(position) {
-    PlayUtils.fastBackForward(position, Play_showPanel, Play_setHidePanel);
+/*
+ * SmartTwitchTV - Player chat layout: side-by-side, fullscreen and font size
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_SetChatSideBySide() {
+    var sizes = PlayExtra_PicturePicture ? Play_ChatFullScreenSizes[1][3] : Play_ChatFullScreenSizes[Play_FullScreenPosition][Play_FullScreenSize];
+    var dialogTop = Play_ChatSizeVal[3].dialogTop;
+
+    Play_chat_container.style.cssText = 'width:' + sizes.width + ';left:' + sizes.left + ';height:99.6%;top:0.2%';
+    Play_chat_dialog.style.marginTop = dialogTop + '%';
+
+    if (!PlayExtra_PicturePicture) {
+        if (Main_IsOn_OSInterface) OSInterface_mupdatesize(Play_isFullScreen);
+
+        Play_controls[Play_controlsChatPos].values = STR_CHAT_SIDE_ARRAY;
+        Play_controls[Play_controlsChatSize].values = ['10%', '15%', '20%', '25%', '30%', '35%', '40%'];
+        Play_controls[Play_controlsChatPos].defaultValue = Play_FullScreenPosition;
+        Play_controls[Play_controlsChatSize].defaultValue = Play_FullScreenSize;
+
+        Play_controls[Play_controlsChatPos].setLabel();
+        Play_controls[Play_controlsChatPos].bottomArrows();
+        Play_controls[Play_controlsChatSize].setLabel();
+        Play_BottomArrows(Play_controlsChatSize);
+    }
+
+    Play_ChatEnable = true;
+    Play_chat_container.classList.remove('hide');
+
+    if (!Main_IsOn_OSInterface) {
+        BrowserTestSetVideoSize();
+    }
+
+    if (Settings_value.show_chatters.defaultValue) {
+        ChatLive_loadChattersCheckTypeRun(0, 0);
+    }
+}
+
+function Play_StoreChatFullScreen() {
+    Play_ChatFullScreenObj.controlsPos = Play_controls[Play_controlsChatSize].values;
+    Play_ChatFullScreenObj.controlsPosDefault = Play_controls[Play_controlsChatSize].defaultValue;
+    Play_ChatFullScreenObj.controlsSizeDefault = Play_controls[Play_controlsChatPos].defaultValue;
+
+    Play_ChatFullScreenObj.WasEnable = Play_ChatEnable;
+
+    var pos = PlayUtils.storeChatPos(Play_chat_container, Play_chat_dialog);
+    Play_ChatFullScreenObj.height = pos.height;
+    Play_ChatFullScreenObj.marginTop = pos.marginTop;
+    Play_ChatFullScreenObj.top = pos.top;
+    Play_ChatFullScreenObj.left = pos.left;
+
+    Play_ResetQualityControls();
+}
+
+function Play_ResStoreChatFullScreen() {
+    if (Play_ChatFullScreenObj.controlsPos.length) {
+        Play_controls[Play_controlsChatSize].values = Play_ChatFullScreenObj.controlsPos;
+        Play_controls[Play_controlsChatSize].defaultValue = Play_ChatFullScreenObj.controlsPosDefault;
+        Play_SetChatPosString();
+        Play_controls[Play_controlsChatPos].defaultValue = Play_ChatFullScreenObj.controlsSizeDefault;
+        Play_controls[Play_controlsChatPos].setLabel();
+        Play_controls[Play_controlsChatPos].bottomArrows();
+        Play_controls[Play_controlsChatSize].setLabel();
+        Play_BottomArrows(Play_controlsChatSize);
+
+        Play_ChatEnable = Play_ChatFullScreenObj.WasEnable;
+        PlayUtils.restoreChatPos(
+            Play_chat_container,
+            Play_chat_dialog,
+            {height: Play_ChatFullScreenObj.height, marginTop: Play_ChatFullScreenObj.marginTop, top: Play_ChatFullScreenObj.top, left: Play_ChatFullScreenObj.left},
+            Play_ChatEnable
+        );
+
+        Play_ResetQualityControls();
+    }
+    BrowserTestSetVideoSize();
+}
+
+function Play_ChatFullScreenKeyLeft() {
+    Play_FullScreenSize++;
+    if (Play_FullScreenSize > 6) Play_FullScreenSize = 0;
+
+    Play_SetChatFullScreenKeyLeft();
+}
+
+function Play_SetChatFullScreenKeyLeft() {
+    OSInterface_SetFullScreenSize(Play_FullScreenSize);
+
+    Play_SetChatSideBySide();
+
+    Main_setItem('Play_FullScreenSize', Play_FullScreenSize);
+}
+
+function Play_ChatFullScreenKeyRight() {
+    Play_FullScreenPosition = Play_FullScreenPosition ^ 1;
+
+    Play_SetChatFullScreenKeyRight();
+}
+
+function Play_SetChatFullScreenKeyRight() {
+    OSInterface_SetFullScreenPosition(Play_FullScreenPosition);
+    Play_SetChatSideBySide();
+
+    Main_setItem('Play_FullScreenPosition', Play_FullScreenPosition);
+}
+
+function Play_SetChatFont() {
+    var fontsize = Play_ChatFontObj[Main_values.Chat_font_size_new] * 0.76 + '%';
+
+    Main_SetStyleById('chat_inner_container1', 'fontSize', fontsize);
+    Main_SetStyleById('chat_inner_container0', 'fontSize', fontsize);
+}
+
+function Play_KeyChatSizeChage() {
+    Play_ChatSizeValue++;
+    if (Play_ChatSizeValue > Play_MaxChatSizeValue) {
+        Play_ChatSizeValue = 0;
+        Play_ChatPositionConvert(false);
+    } else if (Play_ChatSizeValue === Play_MaxChatSizeValue) Play_ChatPositionConvert(true);
+    Play_ChatSize(true);
+    Play_controls[Play_controlsChatSize].defaultValue = Play_ChatSizeValue;
+    Play_controls[Play_controlsChatSize].bottomArrows();
+    Play_controls[Play_controlsChatSize].setLabel();
+}
+
+function Play_KeyChatPosChage() {
+    Play_ChatPositions++;
+    Play_ChatPosition();
+    Play_controls[Play_controlsChatPos].defaultValue = Play_ChatPositions;
+    Play_controls[Play_controlsChatPos].setLabel();
 }
 
 /*
@@ -20514,7 +19213,7 @@ function PlayClip_Start() {
 
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     Main_ShowElementWithEle(Play_Controls_Holder);
 
@@ -21505,2038 +20204,479 @@ function PlayClip_ClipCheckIfIsLiveOpen() {
 }
 
 /*
- * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
- *
- * This file is part of SmartTwitchTV <https://github.com/fgl27/SmartTwitchTV>
- *
- * SmartTwitchTV is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * SmartTwitchTV is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with SmartTwitchTV.  If not, see <https://github.com/fgl27/SmartTwitchTV/blob/master/LICENSE>.
- *
+ * SmartTwitchTV - Player bottom controls bar: DOM, focus and visibility
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
  */
 
-//Etc player fun and controls
-var Play_MultiChatBeffore;
-var Play_isFullScreenOld = null;
-var Play_FullScreenSize = 3;
-var Play_FullScreenPosition = 1;
-var Play_ScreeIsOff = false;
-
-function Play_screeOn() {
-    if (!Play_ScreeIsOff) {
-        return;
-    }
-
-    Play_ScreeIsOff = false;
-    Settings_ScreenOn();
-}
-
-function Play_SetControlsVisibilityPlayer(PlayVodClip) {
-    if (PlayVodClip === 1) {
-        if (Play_StayDialogVisible()) Play_SetControlsVisibility('ShowInStay');
-        else if (Play_MultiEnable) Play_SetControlsVisibility('ShowInMulti');
-        else if (PlayExtra_PicturePicture) Play_SetControlsVisibility('ShowInPP');
-        else Play_SetControlsVisibility('ShowInLive');
-    } else if (PlayVodClip === 2) {
-        Play_SetControlsVisibility('ShowInVod');
-        if (PlayVod_ChaptersArray.length) Play_BottomShow(Play_controlsChapters);
-        if (Play_HasLive) Play_BottomShow(Play_controlsOpenLive);
-    } else if (PlayVodClip === 3) {
-        Play_SetControlsVisibility('ShowInClip');
-        if (PlayClip_HasVOD) Play_BottomShow(Play_controlsOpenVod);
-        if (Play_HasLive) Play_BottomShow(Play_controlsOpenLive);
-    }
-}
-
-function Play_PreviewUpDown(key, obj, adder) {
-    obj.defaultValue += adder;
-
-    if (obj.defaultValue < 0) obj.defaultValue = 0;
-    else if (obj.defaultValue > obj.values.length - 1) obj.defaultValue = obj.values.length - 1;
-
-    obj.bottomArrows();
-
-    Settings_value[key].defaultValue = obj.defaultValue;
-    Main_setItem(key, obj.defaultValue + 1);
-}
-
-function Play_AudioCheckCloseMulti() {
-    if ((!Play_audio_enable[0] && Play_audio_enable[1]) || (!Play_volumes[0] && Play_volumes[1])) Play_AudioReset(0);
-}
-
-function Play_AudioReset(pos, preview) {
-    Play_audio_enable[pos] = 1;
-    Play_volumes[pos] = preview ? Settings_Obj_default('screen_preview_volume') * Settings_VolumeScale : 100;
-
-    OSInterface_SetVolumes();
-    OSInterface_SetAudioEnabled();
-    OSInterface_ApplyAudio();
-}
-
-function Play_controlsAudioUpdateicons() {
-    var i, len;
-
-    if (Play_MultiEnable) {
-        for (i = Play_controlsAudioEna0, len = Play_controlsAudioVol3 + 1; i < len; i++) {
-            Play_controls[i].bottomArrows();
-            Play_controls[i].setLabel();
-        }
-
-        Play_SetControlsVisibility('ShowInAudioMulti');
-
-        //Disable icons that the stream is not set
-        for (i = 0; i < 4; i++) {
-            if (!Play_MultiArray[i].data.length) {
-                Play_BottomHide(i * 2 + Play_controlsAudioEna0);
-                Play_BottomHide(i * 2 + Play_controlsAudioVol0);
-            }
-        }
-    } else if (PlayExtra_PicturePicture) {
-        for (i = Play_controlsAudioEna0, len = Play_controlsAudioVol1 + 1; i < len; i++) {
-            Play_controls[i].bottomArrows();
-            Play_controls[i].setLabel();
-        }
-
-        Play_SetControlsVisibility('ShowInAudioPP');
-    } else {
-        Play_controls[Play_controlsAudioEna0].bottomArrows();
-        Play_controls[Play_controlsAudioEna0].setLabel();
-        Play_controls[Play_controlsAudioVol0].bottomArrows();
-        Play_controls[Play_controlsAudioVol0].setLabel();
-        Play_SetControlsVisibility('ShowInAudio');
-    }
-}
-
-function Play_controlsAudioEnaupdown(pos, adder, obj) {
-    if ((adder > 0 && Play_audio_enable[pos]) || (adder < 0 && !Play_audio_enable[pos])) return;
-
-    Play_audio_enable[pos] = Play_audio_enable[pos] ^ 1;
-    obj.defaultValue = Play_audio_enable[pos];
-
-    obj.bottomArrows();
-    obj.setLabel();
-
-    OSInterface_SetAudioEnabled();
-    OSInterface_ApplyAudio();
-
-    Play_SetAudioIcon();
-}
-
-function Play_controlsAudioEnasetLabel(pos, data, obj) {
-    obj.defaultValue = Play_audio_enable[pos];
-
-    Main_textContentWithEle(obj.doc_title, STR_AUDIO + data);
-
-    Main_textContentWithEle(obj.doc_name, obj.values[obj.defaultValue]);
-
-    Main_innerHTML(
-        'controls_button_icon_holder_' + obj.position,
-        '<i id="controls_button_icon_' + obj.position + '" class="pause_button3d icon-' + (Play_audio_enable[pos] ? 'volume' : 'mute') + '" ></i > '
-    );
-}
-
-function Play_controlsAudioVolupdown(pos, adder, obj) {
-    Play_volumes[pos] += adder * Settings_VolumeScale;
-
-    if (Play_volumes[pos] < 0) {
-        Play_volumes[pos] = 0;
-        return;
-    } else if (Play_volumes[pos] > 100) {
-        Play_volumes[pos] = 100;
-        return;
-    }
-
-    obj.defaultValue = Play_volumes[pos];
-
-    obj.bottomArrows();
-    obj.setLabel();
-
-    OSInterface_SetVolumes();
-    OSInterface_ApplyAudio();
-
-    Play_SetAudioIcon();
-}
-
-function Play_controlsAudioVolupsetLabel(pos, data, obj) {
-    obj.defaultValue = Play_volumes[pos];
-
-    Main_textContentWithEle(Play_controls[obj.position].doc_title, STR_VOLUME + data);
-
-    Main_textContentWithEle(obj.doc_name, Play_volumes[pos] + ' %');
-
-    Main_innerHTML(
-        'controls_button_icon_holder_' + obj.position,
-        '<i id="controls_button_icon_' + obj.position + '" class="pause_button3d icon-' + Play_GetVolLevel(pos) + '" ></i > '
-    );
-}
-
-function Play_GetVolLevel(pos) {
-    var icon = 'vol-level-4'; // 100%
-
-    if (!Play_volumes[pos])
-        icon = 'vol-level-0'; // 0%
-    else if (Play_volumes[pos] && Play_volumes[pos] < 30)
-        icon = 'vol-level-1'; // 0% - 29%
-    else if (Play_volumes[pos] && Play_volumes[pos] < 60)
-        icon = 'vol-level-2'; // 30% - 59%
-    else if (Play_volumes[pos] && Play_volumes[pos] < 100) icon = 'vol-level-3'; // 60% - 99%
-
-    return icon;
-}
-
-function Play_ResetLowlatency() {
-    Play_A_Control(Play_LowLatency, Play_controlsLowLatency);
-    Main_textContentWithEle(
-        Play_controls[Play_controlsLowLatency].doc_title,
-        STR_LOWLATENCY_ENABLE_ARRAY[Play_controls[Play_controlsLowLatency].defaultValue]
-    );
-}
-
-function Play_ResetSpeed() {
-    Play_A_Control(Play_CurrentSpeed, Play_controlsSpeed);
-    Main_textContentWithEle(
-        Play_controls[Play_controlsSpeed].doc_title,
-        STR_SPEED + ' - ' + Play_controls[Play_controlsSpeed].values[Play_controls[Play_controlsSpeed].defaultValue] + 'x'
-    );
-}
-
-function Play_ResetProxy() {
-    Play_A_Control(Settings_get_enabled_Proxy(), Play_controlsProxy);
-}
-
-function Play_ResetQualityControls() {
-    if (Play_MultiEnable) {
-        Play_A_Control(0, Play_controlsQualityMulti);
-    } else {
-        Play_A_Control(2, Play_controlsQualityMini);
-    }
-}
-
-function Play_A_Control(value, control) {
-    //After setting we only reset this if the app is close/re opened
-    Play_controls[control].defaultValue = value;
-    if (Play_controls[control].bottomArrows) Play_controls[control].bottomArrows();
-    Play_controls[control].setLabel();
-}
-
-function Play_SetFullScreen(isFull) {
-    var changed = Play_isFullScreenOld !== Play_isFullScreen;
-    Play_isFullScreenOld = Play_isFullScreen;
-
-    if (isFull) {
-        if (changed) {
-            Play_ResStoreChatFullScreen();
-        }
-    } else {
-        if (changed) {
-            Play_StoreChatFullScreen();
-        }
-
-        Play_SetChatSideBySide();
-    }
-
-    if (Main_IsOn_OSInterface) {
-        if (PlayExtra_PicturePicture) {
-            OSInterface_mupdatesizePP(Play_isFullScreen);
-        } else {
-            OSInterface_mupdatesize(Play_isFullScreen);
-        }
-    }
-
-    Main_setItem('Play_isFullScreen', Play_isFullScreen);
-}
-
-var Play_ChatFullScreenSizes = [
-    [
-        //video on the rigth
-        {
-            width: '9.7%',
-            left: '0.2%'
-        },
-        {
-            width: '14.7%',
-            left: '0.2%'
-        },
-        {
-            width: '19.7%',
-            left: '0.2%'
-        },
-        {
-            width: '24.7%',
-            left: '0.2%'
-        },
-        {
-            width: '29.7%',
-            left: '0.2%'
-        },
-        {
-            width: '34.7%',
-            left: '0.2%'
-        },
-        {
-            width: '39.7%',
-            left: '0.2%'
-        }
-    ],
-    [
-        //video on the left
-        {
-            width: '9.7%',
-            left: '90.1%'
-        },
-        {
-            width: '14.7%',
-            left: '85.1%'
-        },
-        {
-            width: '19.7%',
-            left: '80.1%'
-        },
-        {
-            width: '24.7%',
-            left: '75.1%'
-        },
-        {
-            width: '29.7%',
-            left: '70.1%'
-        },
-        {
-            width: '34.7%',
-            left: '65.1%'
-        },
-        {
-            width: '39.7%',
-            left: '60.1%'
-        }
-    ]
-];
-
-function Play_SetChatSideBySide() {
-    var sizes = PlayExtra_PicturePicture ? Play_ChatFullScreenSizes[1][3] : Play_ChatFullScreenSizes[Play_FullScreenPosition][Play_FullScreenSize];
-    var dialogTop = Play_ChatSizeVal[3].dialogTop;
-
-    Play_chat_container.style.cssText = 'width:' + sizes.width + ';left:' + sizes.left + ';height:99.6%;top:0.2%';
-    Play_chat_dialog.style.marginTop = dialogTop + '%';
-
-    if (!PlayExtra_PicturePicture) {
-        if (Main_IsOn_OSInterface) OSInterface_mupdatesize(Play_isFullScreen);
-
-        Play_controls[Play_controlsChatPos].values = STR_CHAT_SIDE_ARRAY;
-        Play_controls[Play_controlsChatSize].values = ['10%', '15%', '20%', '25%', '30%', '35%', '40%'];
-        Play_controls[Play_controlsChatPos].defaultValue = Play_FullScreenPosition;
-        Play_controls[Play_controlsChatSize].defaultValue = Play_FullScreenSize;
-
-        Play_controls[Play_controlsChatPos].setLabel();
-        Play_controls[Play_controlsChatPos].bottomArrows();
-        Play_controls[Play_controlsChatSize].setLabel();
-        Play_BottomArrows(Play_controlsChatSize);
-    }
-
-    Play_ChatEnable = true;
-    Play_chat_container.classList.remove('hide');
-
-    if (!Main_IsOn_OSInterface) {
-        BrowserTestSetVideoSize();
-    }
-
-    if (Settings_value.show_chatters.defaultValue) {
-        ChatLive_loadChattersCheckTypeRun(0, 0);
-    }
-}
-
-var Play_ChatFullScreenObj = {
-    height: '',
-    marginTop: '',
-    top: '',
-    left: '',
-    WasEnable: false,
-    controlsPos: [],
-    controlsPosDefault: 0,
-    controlsSizeDefault: 0
+/*
+ * Player bar line icons (Apple TV style): inline SVGs keyed by the icon
+ * names used in Play_controls definitions. Falls back to the legacy icon
+ * font for names not in the map.
+ */
+var Play_IconSVGs = {
+    play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+    'play-1': '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="6.5" y="5" width="3.6" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+    heart: '<path d="M12 20.5C7 16.9 3.5 13.4 3.5 9.9 3.5 7.3 5.4 5.2 7.9 5.2c1.6 0 3.1.8 4.1 2.1 1-1.3 2.5-2.1 4.1-2.1 2.5 0 4.4 2.1 4.4 4.7 0 3.5-3.5 7-8.5 10.6z" fill="currentColor" stroke="none"/>',
+    'heart-o': '<path d="M12 20.5C7 16.9 3.5 13.4 3.5 9.9 3.5 7.3 5.4 5.2 7.9 5.2c1.6 0 3.1.8 4.1 2.1 1-1.3 2.5-2.1 4.1-2.1 2.5 0 4.4 2.1 4.4 4.7 0 3.5-3.5 7-8.5 10.6z"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    filmstrip: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 4v16M16.5 4v16M3 8.5h4.5M3 15.5h4.5M16.5 8.5H21M16.5 15.5H21"/>',
+    gamepad: '<rect x="2.5" y="7" width="19" height="10.5" rx="5.25"/><path d="M8.5 10.3v4M6.5 12.3h4"/><circle cx="15.8" cy="10.8" r="1" fill="currentColor" stroke="none"/><circle cx="18.2" cy="13.2" r="1" fill="currentColor" stroke="none"/>',
+    'movie-play': '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>',
+    movie: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>',
+    speedometer: '<path d="M3.5 19a8.5 8.5 0 1 1 17 0"/><path d="M12 15.5l3.2-4"/><circle cx="12" cy="15.5" r="1.1" fill="currentColor" stroke="none"/>',
+    external: '<path d="M7 17L17 7M9 7h8v8"/>',
+    rewind: '<path d="M11 5.5L4.5 12 11 18.5zM19.5 5.5L13 12l6.5 6.5z" fill="currentColor" stroke="none"/>',
+    next: '<path d="M5.5 6l8 6-8 6zM17 6h2.5v12H17z" fill="currentColor" stroke="none"/>',
+    videocamera: '<path d="M3 8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 10.8l5-3v8.4l-5-3"/>',
+    'screen-off': '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M12 16.5V20M9 20.5h6M4.5 16.5L19.5 4.5"/>',
+    history: '<path d="M4 5v4h4"/><path d="M4.6 9.2A8 8 0 1 1 4 13"/><path d="M12 8v4.5l3 1.8"/>',
+    feed: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/>',
+    multi: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
+    volume: '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+    mute: '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>',
+    'vol-level-0': '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>',
+    'vol-level-1': '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4"/>',
+    'vol-level-2': '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+    'vol-level-3': '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+    'vol-level-4': '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+    speaker: '<path d="M4 9.5v5h3.8L12 18.8V5.2L7.8 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 10h5M15.5 14h5"/>',
+    levels: '<path d="M5 10v4M10 7v10M15 5v14M20 8v8"/>',
+    'resize-up': '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+    'resize-down': '<path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>',
+    chat: '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/>',
+    'chat-stop': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><rect x="9.7" y="8" width="1.8" height="4.5" rx=".9" fill="currentColor" stroke="none"/><rect x="12.9" y="8" width="1.8" height="4.5" rx=".9" fill="currentColor" stroke="none"/>',
+    'chat-delay': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><circle cx="12" cy="9.8" r="2.4"/><path d="M12 8.2v1.8l1.3.8"/>',
+    'chat-pos': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><circle cx="12" cy="9.8" r="1.1" fill="currentColor" stroke="none"/><path d="M12 6v2M12 11.6V14M8 9.8h2M14 9.8h2"/>',
+    'chat-size': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><path d="M7.5 9.8h9M9.3 7.6L7.1 9.8l2.2 2.2M14.7 7.6l2.2 2.2-2.2 2.2"/>',
+    'chat-brig': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><circle cx="12" cy="9.8" r="2"/><path d="M12 5.6v1.2M12 12.8v1.2M7.8 9.8h1.2M15 9.8h1.2M9.2 7l.9.9M13.9 11.7l.9.9M14.8 7l-.9.9M10.1 11.7l-.9.9"/>',
+    'chat-font': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><path d="M9.3 12.8l2-4.6 2 4.6M10 10.9h2.6"/>',
+    'chat-settings': '<rect x="4" y="4" width="16" height="11.5" rx="3"/><path d="M8.5 15.5v4.2L13.5 15.5"/><path d="M7.8 8.6h4.6M7.8 11.8h8"/><circle cx="14.6" cy="8.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.4" cy="11.8" r="1.2" fill="currentColor" stroke="none"/>',
+    keyboard: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M7 14h10"/>',
+    proxy: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="4.5" ry="8.5"/><path d="M3.5 12h17"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="4.5" ry="8.5"/><path d="M3.5 12h17"/>',
+    status: '<path d="M3 12h4l2.5-6 4.5 12L16.5 12H21"/>',
+    preview: '<path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3"/>',
+    pp: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="12.5" y="12" width="5.5" height="4.5" rx="1" fill="currentColor" stroke="none"/>',
+    'remote-control': '<rect x="7.5" y="3" width="9" height="18" rx="4"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/><path d="M10 12.5h4M10 15.5h4"/>',
+    'key-left': '<path d="M14.5 5.5L8 12l6.5 6.5"/>'
 };
 
-function Play_StoreChatFullScreen() {
-    Play_ChatFullScreenObj.controlsPos = Play_controls[Play_controlsChatSize].values;
-    Play_ChatFullScreenObj.controlsPosDefault = Play_controls[Play_controlsChatSize].defaultValue;
-    Play_ChatFullScreenObj.controlsSizeDefault = Play_controls[Play_controlsChatPos].defaultValue;
-
-    Play_ChatFullScreenObj.WasEnable = Play_ChatEnable;
-
-    var pos = PlayUtils.storeChatPos(Play_chat_container, Play_chat_dialog);
-    Play_ChatFullScreenObj.height = pos.height;
-    Play_ChatFullScreenObj.marginTop = pos.marginTop;
-    Play_ChatFullScreenObj.top = pos.top;
-    Play_ChatFullScreenObj.left = pos.left;
-
-    Play_ResetQualityControls();
-}
-
-function Play_ResStoreChatFullScreen() {
-    if (Play_ChatFullScreenObj.controlsPos.length) {
-        Play_controls[Play_controlsChatSize].values = Play_ChatFullScreenObj.controlsPos;
-        Play_controls[Play_controlsChatSize].defaultValue = Play_ChatFullScreenObj.controlsPosDefault;
-        Play_SetChatPosString();
-        Play_controls[Play_controlsChatPos].defaultValue = Play_ChatFullScreenObj.controlsSizeDefault;
-        Play_controls[Play_controlsChatPos].setLabel();
-        Play_controls[Play_controlsChatPos].bottomArrows();
-        Play_controls[Play_controlsChatSize].setLabel();
-        Play_BottomArrows(Play_controlsChatSize);
-
-        Play_ChatEnable = Play_ChatFullScreenObj.WasEnable;
-        PlayUtils.restoreChatPos(
-            Play_chat_container,
-            Play_chat_dialog,
-            {height: Play_ChatFullScreenObj.height, marginTop: Play_ChatFullScreenObj.marginTop, top: Play_ChatFullScreenObj.top, left: Play_ChatFullScreenObj.left},
-            Play_ChatEnable
-        );
-
-        Play_ResetQualityControls();
-    }
-    BrowserTestSetVideoSize();
-}
-
-function Play_ChatFullScreenKeyLeft() {
-    Play_FullScreenSize++;
-    if (Play_FullScreenSize > 6) Play_FullScreenSize = 0;
-
-    Play_SetChatFullScreenKeyLeft();
-}
-
-function Play_SetChatFullScreenKeyLeft() {
-    OSInterface_SetFullScreenSize(Play_FullScreenSize);
-
-    Play_SetChatSideBySide();
-
-    Main_setItem('Play_FullScreenSize', Play_FullScreenSize);
-}
-
-function Play_ChatFullScreenKeyRight() {
-    Play_FullScreenPosition = Play_FullScreenPosition ^ 1;
-
-    Play_SetChatFullScreenKeyRight();
-}
-
-function Play_SetChatFullScreenKeyRight() {
-    OSInterface_SetFullScreenPosition(Play_FullScreenPosition);
-    Play_SetChatSideBySide();
-
-    Main_setItem('Play_FullScreenPosition', Play_FullScreenPosition);
-}
-
-function Play_SetChatFont() {
-    var fontsize = Play_ChatFontObj[Main_values.Chat_font_size_new] * 0.76 + '%';
-
-    Main_SetStyleById('chat_inner_container1', 'fontSize', fontsize);
-    Main_SetStyleById('chat_inner_container0', 'fontSize', fontsize);
-}
-
-function Play_partnerIcon(name, partner, live_vod_clip, lang, rerun) {
-    var div =
-        '<div class="partnericon_div"> ' +
-        name +
-        STR_SPACE_HTML +
-        STR_SPACE_HTML +
-        '</div>' +
-        '<img class="partnericon_img' +
-        (partner ? '' : ' opacity_zero') +
-        '" alt="" src="' +
-        IMG_PARTNER +
-        '">';
-
-    if (!live_vod_clip) {
-        var isStay = Play_StayDialogVisible();
-        var text = STR_LIVE;
-
-        if (rerun) text = STR_RERUN;
-        else if (isStay) text = STR_CH_IS_OFFLINE;
-
-        div +=
-            STR_SPACE_HTML +
-            STR_SPACE_HTML +
-            '<div class="partnericon_text" style="background: #' +
-            (rerun || isStay ? 'FFFFFF; color: #000000;' : 'E21212;') +
-            '">' +
-            STR_SPACE_HTML +
-            STR_SPACE_HTML +
-            text +
-            STR_SPACE_HTML +
-            STR_SPACE_HTML +
-            '</div>';
-    } else if (live_vod_clip === 1) {
-        div += STR_SPACE_HTML + STR_SPACE_HTML + '<div class="partnericon_text" style="background: #00a94b">&nbsp;&nbsp;VOD&nbsp;&nbsp;</div>';
-    } else {
-        div += STR_SPACE_HTML + STR_SPACE_HTML + '<div class="partnericon_text" style="background: #F05700">&nbsp;&nbsp;CLIP&nbsp;&nbsp;</div>';
-    }
-
-    return div + '<div class="lang_text">' + STR_SPACE_HTML + STR_SPACE_HTML + lang + '</div>';
-}
-
-function Play_IconsResetFocus() {
-    Play_IconsRemoveFocus();
-    Play_PanelCounter = Play_controlsDefault;
-    if (Play_isPanelShowing() && PlayVod_PanelY === 2) Play_IconsAddFocus();
-}
-
-function Play_updownquality(adder, PlayVodClip, Play_controls_Pos) {
-    var total;
-
-    if (PlayVodClip === 1) {
-        //TODO fix this reversed logic
-        Play_data.qualityIndex += adder * -1;
-        total = Play_getQualitiesCount() - 1;
-        Play_data.qualityIndex = Play_updownqualityCheckTotal(Play_data.qualityIndex, total);
-
-        Play_qualityDisplay(Play_getQualitiesCount, Play_data.qualityIndex, Play_SetHtmlQuality, Play_controls[Play_controls_Pos]);
-    } else if (PlayVodClip === 2) {
-        //TODO fix this reversed logic
-        PlayVod_qualityIndex += adder * -1;
-        total = PlayVod_getQualitiesCount() - 1;
-        PlayVod_qualityIndex = Play_updownqualityCheckTotal(PlayVod_qualityIndex, total);
-
-        Play_qualityDisplay(PlayVod_getQualitiesCount, PlayVod_qualityIndex, PlayVod_SetHtmlQuality, Play_controls[Play_controls_Pos]);
-    } else if (PlayVodClip === 3) {
-        //TODO fix this reversed logic
-        PlayClip_qualityIndex += adder * -1;
-        total = PlayClip_getQualitiesCount() - 1;
-        PlayClip_qualityIndex = Play_updownqualityCheckTotal(PlayClip_qualityIndex, total);
-
-        Play_qualityDisplay(PlayClip_getQualitiesCount, PlayClip_qualityIndex, PlayClip_SetHtmlQuality, Play_controls[Play_controls_Pos]);
-    }
-}
-
-function Play_updownqualityCheckTotal(index, total) {
-    if (index > total) return total;
-    else if (index < 0) return 0;
-
-    return index;
-}
-
-function Play_PrepareshowEndDialog(PlayVodClip) {
-    Play_hideChat();
-
-    if (Play_isControlsDialogVisible) {
-        Play_HideControlsDialog();
-    }
-
-    Play_hidePanelFull(PlayVodClip);
-
-    if (!Play_IsWarning) Play_HideWarningDialog();
-
-    Play_HideBufferDialog();
-    Play_CleanHideExit();
-
-    if (PlayVodClip === 3 && PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))) {
-        Play_EndIconsRemoveFocus();
-        Play_EndCounter = -1;
-    }
-
-    Play_EndIconsAddFocus();
-}
-
-function Play_EndCheckPreview(PlayVodClip) {
-    //Check if the video that ends is the same focused
-    if (PlayVodClip === 1) {
-        //live
-
-        Play_PreviewVideoEnded = Play_CheckPreviewLive(true);
-    } else if (PlayVodClip === 2) {
-        //vod
-
-        Play_PreviewVideoEnded = PlayVod_CheckPreviewVod();
-    } else if (PlayVodClip === 3) {
-        Play_PreviewVideoEnded = PlayClip_CheckPreviewClip();
-    }
-}
-
-function Play_showEndDialog(PlayVodClip) {
-    UserLiveFeed_SetHoldUp();
-    Play_EndFocus = true;
-    UserLiveFeed_PreventHide = true;
-    UserLiveFeed_clearHideFeed();
-    //Skip transitions when showing end dialog
-    UserLiveFeed_FeedHolderDocId.style.transition = 'none';
-    UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
-    UserLiveFeed_ShowFeed();
-
-    if (Settings_Obj_default('app_animations')) {
-        Main_setTimeout(function () {
-            UserLiveFeed_FeedHolderDocId.style.transition = '';
-        }, 10);
-    }
-
-    if (Play_HasLive && PlayClip_SetOpenLiveData.length) {
-        PlayClip_NextImg(Play_BottonIcons_End_Live_Img, PlayClip_SetOpenLiveData[0].replace('{width}x{height}', Main_VideoSize) + Main_randomImg);
-    }
-
-    Play_EndCheckPreview(PlayVodClip);
-
-    Main_ShowElementWithEle(Play_EndDialogElem);
-
-    Main_values.Play_WasPlaying = 0;
-    Main_SaveValues();
-}
-
-function Play_HideEndDialog() {
-    Play_EndFocus = false;
-    Main_HideElementWithEle(Play_EndDialogElem);
-    Play_EndTextClear();
-    Play_EndIconsResetFocus();
-}
-
-function Play_isEndDialogVisible() {
-    return Main_isElementShowingWithEle(Play_EndDialogElem);
-}
-
-function Play_EndIconsResetFocus() {
-    Play_EndIconsRemoveFocus();
-    Play_EndCounter = 0;
-    Play_EndIconsAddFocus();
-}
-
-function Play_EndIconsAddFocus() {
-    Main_AddClass('dialog_end_' + Play_EndCounter, 'dialog_end_icons_focus');
-
-    if (Play_EndCounter === -1 && PlayClip_HasNext && PlayClip_isOn) {
-        Main_ShowElement('end_next_img_holder_-1');
-        Main_HideElement('end_live_img_holder_1');
-        Main_HideElement('end_vod_img_holder_2');
-    } else if (Play_EndCounter === 1 && Play_HasLive && (PlayClip_isOn || PlayVod_isOn)) {
-        Main_ShowElement('end_live_img_holder_1');
-        Main_HideElement('end_next_img_holder_-1');
-        Main_HideElement('end_vod_img_holder_2');
-    } else if (Play_EndCounter === 2 && PlayClip_HasVOD && PlayClip_isOn) {
-        Main_ShowElement('end_vod_img_holder_2');
-        Main_HideElement('end_live_img_holder_1');
-        Main_HideElement('end_next_img_holder_-1');
-    } else {
-        Main_HideElement('end_vod_img_holder_2');
-        Main_HideElement('end_live_img_holder_1');
-        Main_HideElement('end_next_img_holder_-1');
-    }
-}
-
-function Play_EndIconsRemoveFocus() {
-    Main_RemoveClass('dialog_end_' + Play_EndCounter, 'dialog_end_icons_focus');
-}
-
-function Play_EndText(PlayVodClip) {
-    if (PlayVodClip === 1) Play_DialogEndText = Play_data.data[1] + ' ' + STR_LIVE;
-    else if (PlayVodClip === 2) Play_DialogEndText = Main_values.Main_selectedChannelDisplayname + ' VOD';
-    else if (PlayVodClip === 3) Play_DialogEndText = Main_values.Main_selectedChannelDisplayname + STR_CLIP;
-
-    Play_DialogEndText = Main_ReplaceLargeFont(Play_DialogEndText);
-
-    if (Play_EndTextCounter === -2) {
-        //disable
-        Play_EndTextClear();
-        return;
-    }
-
-    Main_innerHTML(
-        'dialog_end_stream_text',
-        Play_DialogEndText +
-            STR_IS_OFFLINE +
-            STR_BR +
-            (PlayVodClip === 3 && PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))
-                ? STR_PLAY_NEXT_IN
-                : STR_STREAM_END) +
-            Play_EndTextCounter +
-            '...'
-    );
-
-    if (Play_isEndDialogVisible()) {
-        Play_EndTextCounter--;
-
-        if (Play_EndTextCounter === -1) {
-            Main_innerHTML('dialog_end_stream_text', Play_DialogEndText + STR_IS_OFFLINE + STR_BR + STR_STREAM_END + '0...');
-            Play_CleanHideExit();
-            Play_hideChat();
-            //The content may have refreshed so re-check
-            if (Play_PreviewVideoEnded) Play_EndCheckPreview(PlayVodClip);
-
-            if (PlayVodClip === 1) {
-                PlayExtra_PicturePicture = false;
-                PlayExtra_data = JSON.parse(JSON.stringify(Play_data_base));
-                Play_shutdownStream();
-            } else if (PlayVodClip === 2) PlayVod_shutdownStream();
-            else if (PlayVodClip === 3) {
-                if (PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))) PlayClip_PlayNext();
-                else PlayClip_shutdownStream();
-            }
-        } else {
-            Play_EndTextID = Main_setTimeout(
-                function () {
-                    Play_EndText(PlayVodClip);
-                },
-                1000,
-                Play_EndTextID
-            );
-        }
-    } else {
-        //wait to show to start the counter
-        Play_EndTextID = Main_setTimeout(
-            function () {
-                Play_EndText(PlayVodClip);
-            },
-            50,
-            Play_EndTextID
-        );
-    }
-}
-
-function Play_EndTextClear() {
-    Main_clearTimeout(Play_EndTextID);
-    Main_innerHTML('dialog_end_stream_text', Play_DialogEndText + STR_IS_OFFLINE + STR_BR + STR_STREAM_END_EXIT);
-}
-
-function Play_EndDialogPressed(PlayVodClip) {
-    var canHide = true;
-
-    if (Play_EndCounter === -1 && PlayClip_HasNext) {
-        PlayClip_PlayNext();
-    } else if (!Play_EndCounter) {
-        if (PlayVodClip === 2) {
-            if (!PlayVod_qualities.length) {
-                canHide = false;
-                Play_showWarningDialog(STR_CLIP_FAIL, 2000);
-            } else {
-                PlayVod_replay = true;
-                PlayVod_Start();
-                PlayVod_currentTime = 0;
-                Chat_offset = 0;
-                Chat_Init();
-            }
-        } else if (PlayVodClip === 3) {
-            if (!PlayClip_qualities.length) {
-                canHide = false;
-                Play_showWarningDialog(STR_CLIP_FAIL, 2000);
-            } else {
-                PlayClip_replayOrNext = true;
-                PlayClip_replay = true;
-                PlayClip_Start();
-            }
-        }
-    } else if (Play_EndCounter === 1) {
-        if (Main_values.Play_isHost) {
-            Play_OpenHost();
-        } else if (PlayVodClip === 1) {
-            Play_StartStay();
-        } else if (PlayVodClip === 2 || PlayVodClip === 3) {
-            canHide = false;
-            Play_ClipCheckIfIsLive(Main_values.Main_selectedChannel);
-        }
-    } else if (Play_EndCounter === 2) {
-        if (PlayVodClip === 1) {
-            Main_values_Play_data = Play_VodObj.data;
-            Play_ClearPP();
-            PlayVod_PreshutdownStream();
-            Main_OPenAsVod(Play_VodObj);
-        } else if (PlayVodClip === 3) {
-            PlayClip_OpenVod();
-            if (!PlayClip_HasVOD) canHide = false;
-        }
-    } else if (Play_EndCounter === 3) {
-        Play_OpenChannel(PlayVodClip);
-    } else if (Play_EndCounter === 4) {
-        Play_OpenGame(PlayVodClip);
-        if (Play_data.data[3] === '') canHide = false;
-    }
-
-    if (canHide) {
-        Play_HideEndDialog();
-        UserLiveFeed_Hide();
-        UserLiveFeed_PreventHide = false;
-    }
-    Play_EndDialogEnter = 0;
-}
-
-function Play_EndSet(PlayVodClip) {
-    if (!PlayVodClip) {
-        // Play is hosting
-        Play_EndIconsRemoveFocus();
-        Play_EndCounter = 1;
-        Play_EndIconsAddFocus();
-        Main_SetStyleById('dialog_end_-1', 'display', 'none');
-        Main_SetStyleById('dialog_end_0', 'display', 'none');
-        Main_SetStyleById('dialog_end_2', 'display', 'none');
-        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
-        Main_textContent('dialog_end_live_text_1', STR_OPEN_HOST);
-
-        Play_EndTextsReset();
-        Main_innerHTML('end_channel_name_text_3', Play_data.data[1]);
-        Main_innerHTML(
-            'end_live_title_text_1',
-            Main_ReplaceLargeFont(Play_data.data[1] + STR_IS_NOW + STR_USER_HOSTING + Play_TargetHost.displayName)
-        );
-    } else if (PlayVodClip === 1) {
-        // Live
-        Play_EndIconsRemoveFocus();
-        Play_EndCounter = 1;
-        Play_EndIconsAddFocus();
-        Main_SetStyleById('dialog_end_-1', 'display', 'none');
-        Main_SetStyleById('dialog_end_0', 'display', 'none');
-        Main_SetStyleById('dialog_end_2', 'display', 'none');
-        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
-        Play_EndTextsReset();
-        Play_HasVod = false;
-
-        if (AddUser_IsUserSet()) {
-            var historyPos = Main_history_GetById('live', Play_data.data[7]);
-            if (historyPos) {
-                Play_VodObj = historyPos;
-
-                if (Play_VodObj.vodid) {
-                    Main_textContent('dialog_end_vod_text_2', STR_OPEN_LAST_BROADCAST);
-                    Main_SetStyleById('dialog_end_2', 'display', 'inline-block');
-                    Main_innerHTML('end_vod_name_text_2', Play_VodObj.data[1]);
-                    Main_textContent('end_vod_title_text_2', Play_VodObj.data[2]);
-                    Play_HasVod = true;
-                }
-            }
-        }
-
-        Main_innerHTML('end_channel_name_text_3', Play_data.data[1]);
-        Main_textContent('dialog_end_live_text_1', STR_STAY_OPEN);
-        Main_innerHTML('end_live_title_text_1', STR_STAY_OPEN_SUMMARY);
-    } else if (PlayVodClip === 2) {
-        // vod
-        Play_EndIconsResetFocus();
-        Main_SetStyleById('dialog_end_-1', 'display', 'none');
-        Main_SetStyleById('dialog_end_0', 'display', 'inline-block');
-        Main_SetStyleById('dialog_end_2', 'display', 'none');
-        Play_EndTextsSetHasLive();
-
-        Main_innerHTML('end_replay_name_text_0', Main_values.Main_selectedChannelDisplayname);
-        Main_innerHTML('end_replay_title_text_0', ChannelVod_title);
-
-        Main_textContent('end_vod_name_text_2', '');
-        Main_textContent('end_vod_title_text_2', '');
-
-        Main_innerHTML('end_channel_name_text_3', Main_values.Main_selectedChannelDisplayname);
-    } else if (PlayVodClip === 3) {
-        // clip
-
-        Play_EndIconsResetFocus();
-        Main_SetStyleById('dialog_end_-1', 'display', PlayClip_HasNext ? 'inline-block' : 'none');
-        Main_SetStyleById('dialog_end_0', 'display', 'inline-block');
-        Main_textContent('dialog_end_vod_text_2', PlayClip_HasVOD ? STR_OPEN_BROADCAST : STR_NO_BROADCAST);
-        Play_EndTextsSetHasLive();
-        Main_SetStyleById('dialog_end_2', 'display', 'inline-block');
-
-        Main_innerHTML('end_replay_name_text_0', Main_values.Main_selectedChannelDisplayname);
-        Main_innerHTML('end_replay_title_text_0', ChannelClip_title);
-
-        Main_innerHTML('end_vod_name_text_2', Main_values.Main_selectedChannelDisplayname);
-
-        Main_innerHTML('end_channel_name_text_3', Main_values.Main_selectedChannelDisplayname);
-    }
-    Main_textContent('end_game_name_text_4', Play_data.data[3]);
-}
-
-function Play_EndTextsReset() {
-    Main_textContent('end_replay_name_text_0', '');
-    Main_textContent('end_replay_title_text_0', '');
-    Main_textContent('end_vod_name_text_2', '');
-    Main_textContent('end_vod_title_text_2', '');
-    Main_textContent('end_live_title_text_1', '');
-    Main_textContent('end_live_name_text_1', '');
-}
-
-function Play_EndTextsSetHasLive() {
-    if (Play_HasLive && PlayClip_SetOpenLiveData.length) {
-        Main_innerHTML('dialog_end_live_text_1', PlayClip_SetOpenLiveData[1]);
-
-        Main_innerHTML(
-            'end_live_title_text_1',
-            (PlayClip_SetOpenLiveData[3] !== STR_IS_LIVE ? STR_PLAYING + PlayClip_SetOpenLiveData[3] + ', ' : '') +
-                STR_SINCE +
-                PlayClip_SetOpenLiveData[11] +
-                STR_SPACE_HTML +
-                STR_FOR +
-                PlayClip_SetOpenLiveData[4] +
-                STR_SPACE_HTML +
-                Main_GetViewerStrings(PlayClip_SetOpenLiveData[13])
-        );
-
-        Main_innerHTML('end_live_name_text_1', Play_controls[Play_controlsOpenLive].string);
-
-        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
-        Main_SetStyleById('end_next_img_holder_-1', 'transform', 'translate(-5%, -104%)');
-    } else {
-        Main_SetStyleById('dialog_end_1', 'display', 'none');
-        Main_SetStyleById('end_next_img_holder_-1', 'transform', 'translate(-24.5%, -104%)');
-    }
-}
-
-function Play_OpenHost() {
-    Play_data.DisplayNameHost = Play_TargetHost.displayName + STR_USER_HOSTED_BY + Play_data.data[1];
-    Play_data.data[6] = Play_TargetHost.login;
-    Play_data.data[1] = Play_TargetHost.displayName;
-    Play_PreshutdownStream(false);
-
-    Main_PlayHandleKeyDown();
-
-    Play_data.data[14] = Play_TargetHost.id;
-
-    Play_Start();
-}
-
-var Play_StartStayTryedResult = '';
-var Play_StartStayTryId;
-
-function Play_StayDialogVisible() {
-    return Main_isElementShowing('play_dialog_retry');
-}
-
-function Play_StopStay() {
-    Main_clearTimeout(Play_StartStayTryId);
-    Main_HideElement('play_dialog_retry');
-    if (Main_IsOn_OSInterface) {
-        Play_SetSceneBackground(null, true);
-    }
-}
-
-function Play_StartStayHidebottom() {
-    Play_SetControlsVisibility('ShowInStay');
-    Main_HideElementWithEle(Play_BottonIcons_Progress_PauseHolder);
-}
-
-function Play_StartStayShowBottom() {
-    Main_ShowElementWithEle(Play_BottonIcons_Progress_PauseHolder);
-}
-
-function Play_StayGetStreamerInfo() {
-    var theUrl = Main_helix_api + 'users?id=' + Play_data.data[14];
-
-    BaseXmlHttpGet(theUrl, Play_StayGetStreamerInfoSucess, noop_fun, null, 0, true);
-}
-
-function Play_StayGetStreamerInfoSucess(responseText) {
-    var channel = JSON.parse(responseText).data[0];
-    var img = channel.offline_image_url;
-    Play_SetSceneBackground(img ? img : IMG_404_BANNER);
-}
-
-function Play_StartStay() {
-    if (!ChatLive_loaded[0]) ChatLive_Init(0);
-    Play_CheckFollow(Play_data.data[14]);
-    Play_ChatEnable = true;
-    Play_HideBufferDialog();
-    if (Main_IsOn_OSInterface) OSInterface_stopVideo();
-    OSInterface_mKeepScreenOn(true);
-    Play_StartStayHidebottom();
-    ChatLive_Latency[0] = 0;
-    ChatLive_Latency[1] = 0;
-    Play_showChat();
-    Play_data.watching_time = new Date().getTime();
-
-    Main_innerHTML('play_dialog_retry_text', STR_STAY_CHECK + STR_BR + 1);
-    Main_ShowElement('play_dialog_retry');
-
-    Play_StartStayTryId = Main_setTimeout(
-        function () {
-            Play_StartStayCheck(1);
-        },
-        1000,
-        Play_StartStayTryId
-    );
-
-    //Reset play data and info panel
-    Play_data.data[2] = STR_SPACE_HTML;
-    Play_data.data[3] = '';
-    Play_data.data[4] = '';
-    Play_data.data[5] = '';
-    Play_data.data[11] = '';
-    Play_data.data[12] = 0;
-    Play_data.data[13] = 0;
-    Play_UpdateMainStreamDiv();
-    Play_StayGetStreamerInfo();
-}
-
-function Play_StartStayCheck(time) {
-    time--;
-    Main_innerHTML(
-        'play_dialog_retry_text',
-        (Play_StartStayTryedResult !== '' ? STR_STAY_CHECK_LAST + STR_BR + Play_StartStayTryedResult + STR_BR + STR_BR : '') +
-            STR_STAY_CHECK +
-            STR_BR +
-            time
-    );
-
-    Play_StartStayTryId = Main_setTimeout(
-        function () {
-            if (time < 1) Play_StartStayStartCheck();
-            else Play_StartStayCheck(time);
-        },
-        1000,
-        Play_StartStayTryId
-    );
-}
-
-function Play_StartStayStartCheck() {
-    Main_innerHTML('play_dialog_retry_text', STR_STAY_CHECKING);
-    if (Main_IsOn_OSInterface) Play_StayCheckLive();
-    else Play_StayCheckLiveErrorFinish();
-}
-
-function Play_StayCheckLive() {
-    Play_loadDataId = new Date().getTime();
-
-    PlayHLS_GetPlayListAsync(true, Play_data.data[6], Play_loadDataId, null, Play_StayCheckLiveResult);
-}
-
-function Play_StayCheckLiveResult(response) {
-    if (Play_isOn && response) {
-        var responseObj = JSON.parse(response);
-
-        if (responseObj.checkResult > 0 && responseObj.checkResult === Play_loadDataId) {
-            Play_StayCheckLiveResultEnd(JSON.parse(response));
-        }
-    }
-}
-
-function Play_StayCheckLiveResultEnd(responseObj) {
-    if (responseObj.status === 200) {
-        Main_HideElement('play_dialog_retry');
-
-        Play_StartStayShowBottom();
-        Play_StopStay();
-        Play_SetControlsVisibility('ShowInLive');
-        Play_data.AutoUrl = responseObj.url;
-        Play_loadDataSuccessEnd(responseObj.responseText, false, true);
-        Play_ShowPanelStatus(1);
-        Main_values.Play_WasPlaying = 1;
-        Main_SaveValues();
-
-        //Update stream info after 10s as the information may not be correct right after stream comes back online
-        Main_setTimeout(function () {
-            if (Play_isOn && !Play_StayDialogVisible()) Play_updateStreamInfo();
-        }, 10000);
-
-        return;
-    } else if (responseObj.status === 1 || responseObj.status === 403 || responseObj.status === 404 || responseObj.status === 410) {
-        //404 = off line
-        //403 = forbidden access
-        //410 = api v3 is gone use v5 bug
-        Play_StayCheckLiveErrorFinish(responseObj.status === 403 || responseObj.status === 1);
-        return;
-    }
-
-    Play_StayCheckLiveErrorFinish();
-}
-
-function Play_StayCheckLiveErrorFinish(Isforbiden) {
-    Play_StartStayTryedResult = Isforbiden ? STR_FORBIDDEN : STR_STAY_IS_OFFLINE;
-
-    Main_innerHTML(
-        'play_dialog_retry_text',
-        STR_STAY_CHECK_LAST + STR_BR + Play_StartStayTryedResult + STR_BR + STR_BR + STR_STAY_CHECK + STR_BR + 10
-    );
-
-    Play_StartStayTryId = Main_setTimeout(
-        function () {
-            Play_StartStayCheck(10);
-        },
-        1000,
-        Play_StartStayTryId
-    );
-}
-
-function Play_OpenChannel(PlayVodClip) {
-    if (!Main_values.Main_BeforeChannelisSet && Main_values.Main_Go !== Main_ChannelVod && Main_values.Main_Go !== Main_ChannelClip) {
-        Main_values.Main_BeforeChannel =
-            Main_values.Main_BeforeAgameisSet && Main_values.Main_Go !== Main_aGame ? Main_values.Main_BeforeAgame : Main_values.Main_Go;
-        Main_values.Main_BeforeChannelisSet = true;
-    }
-
-    if (Sidepannel_isShowingUserLiveSide()) {
-        Sidepannel_Hide(false);
-    }
-
-    Play_PreviewVideoEnded = false;
-    Main_ExitCurrent(Main_values.Main_Go);
-    Main_values.Main_Go = Main_ChannelContent;
-
-    if (PlayVodClip === 1) {
-        if (Play_MultiEnable) {
-            Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
-        }
-        Play_ClearPP();
-        Main_values.Main_selectedChannel_id = Play_data.data[14];
-        Main_values.Main_selectedChannel = Play_data.data[6];
-        Main_values.Main_selectedChannelDisplayname = Play_data.data[1];
-        ChannelContent_UserChannels = AddCode_IsFollowing;
-        Play_shutdownStream();
-    } else if (PlayVodClip === 2) {
-        PlayVod_UpdateHistory(Main_values.Main_BeforeChannel);
-        PlayVod_shutdownStream(true);
-    } else if (PlayVodClip === 3) {
-        PlayClip_UpdateHistory(Main_values.Main_BeforeChannel);
-        PlayClip_shutdownStream();
-    }
-}
-
-function Play_OpenSearch(PlayVodClip) {
-    if (Sidepannel_isShowingUserLiveSide()) {
-        Sidepannel_Hide(false);
-    }
-
-    if (PlayVodClip === 1) {
-        Play_ClearPP();
-        Play_PreshutdownStream(true);
-    } else if (PlayVodClip === 2) PlayVod_PreshutdownStream(true);
-    else if (PlayVodClip === 3) PlayClip_PreshutdownStream(true);
-
-    Play_PreviewVideoEnded = false;
-    Main_values.Play_WasPlaying = 0;
-    Main_showScene1Doc();
-    Main_hideScene2Doc();
-    Main_OpenSearch();
-}
-
-function Play_OpenGame(PlayVodClip) {
-    if (Sidepannel_isShowingUserLiveSide()) {
-        Sidepannel_Hide(false);
-    }
-
-    if (Play_data.data[3] === '') {
-        Play_clearHidePanel();
-        Play_IsWarning = true;
-        Play_showWarningDialog(STR_NO_GAME, 2000);
-        return;
-    }
-
-    Play_PreviewVideoEnded = false;
-    if (!Main_values.Main_BeforeAgameisSet && Main_values.Main_Go !== Main_AGameVod && Main_values.Main_Go !== Main_AGameClip) {
-        Main_values.Main_BeforeAgame =
-            Main_values.Main_BeforeChannelisSet &&
-            Main_values.Main_Go !== Main_ChannelContent &&
-            Main_values.Main_Go !== Main_ChannelVod &&
-            Main_values.Main_Go !== Main_ChannelClip
-                ? Main_values.Main_BeforeChannel
-                : Main_values.Main_Go;
-        Main_values.Main_BeforeAgameisSet = true;
-    }
-
-    //set BeforeAgame as is used to check for blocked content
-    ScreenObj[Main_values.Main_Go].BeforeAgame = Main_values.Main_BeforeAgame === Main_Blocked ? null : Main_values.Main_BeforeAgame;
-
-    Main_ExitCurrent(Main_values.Main_Go);
-    Main_values.Main_Go = Main_aGame;
-
-    if (Play_MultiEnable) {
-        Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
-    }
-    Main_values.Main_gameSelected = Play_data.data[3];
-
-    if (PlayVodClip === 1) {
-        Main_values.Main_gameSelected_id = Play_data.data[18];
-    } else if (PlayVodClip === 2) {
-        Main_values.Main_gameSelected_id = PlayVod_VodGameID;
-    } else if (PlayVodClip === 3) {
-        Main_values.Main_gameSelected_id = ChannelClip_game_Id;
-        //if playing a clip in a browser the clip player will not close in PlayClip_PreshutdownStream
-        if (!Main_IsOn_OSInterface) {
-            BrowserTestStopClip();
-        }
-    }
-
-    Play_hideChat();
-
-    if (Main_values.Main_gameSelected_id) {
-        Play_OpenGameEnd(PlayVodClip);
-    } else {
-        Play_UpdateGameInfo(PlayVodClip);
-    }
-}
-
-function Play_timeHMS(time) {
-    var hourIndex = time.indexOf('h');
-    var minuteIndex = time.indexOf('m');
-    var secondIndex = time.indexOf('s');
-
-    var hour = time.substring(0, hourIndex);
-    var minute = time.substring(hourIndex + 1, minuteIndex);
-    var second = time.substring(minuteIndex + 1, secondIndex);
-
-    var hourInt = hour ? parseInt(hour) * 3600 : 0;
-    var minuteInt = minute ? parseInt(minute) * 60 : 0;
-    var secondInt = second ? parseInt(second) : 0;
-
-    return hourInt + minuteInt + secondInt;
-}
-
-function Play_UpdateGameInfo(PlayVodClip) {
-    var theUrl = Main_helix_api + 'games?name=' + Main_values.Main_gameSelected;
-
-    BaseXmlHttpGet(theUrl, Play_UpdateGameInfoSuccess, Play_UpdateGameInfoSuccessError, PlayVodClip, null, true);
-}
-
-function Play_UpdateGameInfoSuccess(responseText, PlayVodClip) {
-    var response = JSON.parse(responseText);
-
-    if (response.data && response.data.length) {
-        Main_values.Main_gameSelected_id = response.data[0].id;
-    }
-
-    Play_OpenGameEnd(PlayVodClip);
-}
-
-function Play_UpdateGameInfoSuccessError(PlayVodClip) {
-    Play_OpenGameEnd(PlayVodClip);
-}
-
-function Play_OpenGameEnd(PlayVodClip) {
-    if (PlayVodClip === 1) {
-        Play_ClearPP();
-        Play_shutdownStream();
-    } else if (PlayVodClip === 2) {
-        PlayVod_UpdateHistory(Main_values.Main_BeforeAgame);
-        PlayVod_shutdownStream(true);
-    } else if (PlayVodClip === 3) {
-        PlayClip_UpdateHistory(Main_values.Main_BeforeAgame);
-        PlayClip_shutdownStream();
-    }
-}
-
-function Play_ClearPP() {
-    if (PlayExtra_PicturePicture) Play_CloseSmall();
-
-    Play_hideChat();
-}
-
-function Play_FollowUnfollow() {
-    if (AddUser_UserHasToken()) {
-        if (AddCode_IsFollowing) AddCode_UnFollow();
-        else AddCode_Follow();
-    } else {
-        Play_showWarningMiddleDialog(STR_NOKEY_WARN, 2000);
-        Play_IsWarning = true;
-    }
-}
-
-function Play_CheckLiveThumb(PreventResetFeed, PreventWarn) {
-    if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
-        return null;
-    }
-
-    var error = STR_STREAM_ERROR;
-
-    if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX)) {
-        var obj = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX);
-
-        //prevent bad saved obj
-        if (!obj[14]) {
-            return null;
-        }
-
-        var isVodScreen = UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos;
-
-        if ((!Play_isOn && !isVodScreen) || (!PlayVod_isOn && isVodScreen)) {
-            return obj;
-        }
-
-        if (isVodScreen) {
-            if (!PlayVod_isOn || Main_values.ChannelVod_vodId !== obj[7]) return obj;
-
-            error = STR_ALREDY_PLAYING;
-        } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].checkHistory) {
-            error = STR_ALREDY_PLAYING;
-
-            if (
-                Main_A_includes_B(
-                    Main_getElementById(UserLiveFeed_ids[1] + UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]).src,
-                    's3_vods'
-                )
-            ) {
-                if (Play_MultiEnable || PlayExtra_PicturePicture) error = STR_PP_VOD_ERROR;
-                else return obj;
-            } else if (Play_MultiEnable) {
-                if (!Play_MultiIsAlredyOPen(obj[14])) return obj;
-            } else if (Play_data.data[14] !== obj[14] && PlayExtra_data.data[14] !== obj[14]) return obj;
-        } else {
-            if (Play_MultiEnable) {
-                if (!Play_MultiIsAlredyOPen(obj[14])) return obj;
-            } else if (Play_data.data[14] !== obj[14] && PlayExtra_data.data[14] !== obj[14]) return obj;
-
-            error = STR_ALREDY_PLAYING;
-        }
-    }
-
-    if (!PreventWarn) {
-        Play_showWarningMiddleDialog(error, 1500);
-    }
-
-    if (!PreventResetFeed) {
-        UserLiveFeed_ResetFeedId();
-    }
-
-    return null;
-}
-
-function Play_PlayPauseChange(State, PlayVodClip) {
-    //called by java
-    if (Play_StayDialogVisible()) return;
-
-    if (State) {
-        ChatLive_Playing = true;
-
-        if (PlayVodClip === 1) {
-            ChatLive_MessagesRunAfterPause();
-
-            //fake chat clock
-            if (!Main_IsOn_OSInterface) {
-                Chat_StartFakeClockInterval();
-            }
-        } else if (PlayClip_HasVOD) {
-            Chat_Play(Chat_Id[0]);
-        }
-
-        if (PlayVodClip === 3 && !Main_IsOn_OSInterface) {
-            clip_player.play();
-        }
-
-        if (Play_isPanelShowing()) {
-            Play_hidePanelFull(PlayVodClip);
-        }
-    } else {
-        if ((PlayVodClip > 1 && !Main_values.Play_ChatForceDisable) || !Main_IsOn_OSInterface) Chat_Pause();
-
-        ChatLive_Playing = false;
-
-        if (PlayVodClip === 3 && !Main_IsOn_OSInterface) {
-            clip_player.pause();
-        }
-
-        // Paused (VOD/clip only): keep the control panel visible, no autohide.
-        if (PlayVodClip === 2) {
-            PlayVod_showPanel(false);
-        } else if (PlayVodClip === 3) {
-            PlayClip_showPanel();
-            Play_clearHidePanel();
-        }
-    }
-
-    Main_innerHTMLWithEle(Play_BottonIcons_Pause, Play_GetPlayPauseIcon(State));
-    Play_showWarningMiddleDialog(Play_GetPlayPauseIcon(!State), 500);
-}
-
-function Play_GetPlayPauseIcon(not_playing) {
+function Play_IconSVG(name) {
+    var inner = Play_IconSVGs[name];
+    if (!inner) return null;
     return (
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d ' +
-        (not_playing ? 'icon-pause' : 'icon-play-1') +
-        '"></i></div>'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        inner +
+        '</svg>'
     );
 }
 
-function Play_KeyReturn(is_vod) {
-    if (Play_isEndDialogVisible() && !Play_ExitDialogVisible()) {
-        if (Settings_Obj_default('single_clickExit') && Play_EndFocus) {
-            Play_KeyReturnExit(is_vod);
-            return;
-        }
-
-        Play_EndTextClear();
-
-        if (!Play_EndFocus) {
-            if (UserLiveFeed_FeedPosX === UserLiveFeedobj_UserAGamesPos || UserLiveFeed_FeedPosX === UserLiveFeedobj_AGamesPos) {
-                UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
-            } else {
-                Play_EndFocus = true;
-                UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
-                Play_EndIconsAddFocus();
-            }
-        } else {
-            UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
-            Play_EndIconsAddFocus();
-            Play_showExitDialog();
-        }
-    } else if (Play_MultiDialogVisible()) {
-        Play_HideMultiDialog();
-    } else if (UserLiveFeed_isPreviewShowing() && !Play_isEndDialogVisible()) {
-        if (UserLiveFeed_FeedPosX === UserLiveFeedobj_UserAGamesPos || UserLiveFeed_FeedPosX === UserLiveFeedobj_AGamesPos) {
-            UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
-        } else UserLiveFeed_Hide();
-    } else if (Play_isPanelShowing() && !Play_isVodDialogVisible()) {
-        if (is_vod) {
-            PlayVod_hidePanel();
-        } else {
-            Play_hidePanel();
-        }
-    } else {
-        Play_KeyReturnExit(is_vod);
-    }
+function Play_IconHtml(name, id, style, cls) {
+    var svg = Play_IconSVG(name),
+        idAttr = id ? ' id="' + id + '"' : '',
+        styleAttr = style ? ' style="' + style + '"' : '';
+    if (svg) return '<span' + idAttr + ' class="controls_button_icon_svg' + (cls ? ' ' + cls : '') + '"' + styleAttr + '>' + svg + '</span>';
+    return '<i' + idAttr + ' class="' + (cls || 'pause_button3d') + ' icon-' + name + '"' + styleAttr + '></i>';
 }
 
-function Play_KeyReturnExit(is_vod) {
-    if (Play_isVodDialogVisible() && (Play_ExitDialogVisible() || Settings_Obj_default('single_clickExit'))) {
-        Play_HideVodDialog();
-        PlayVod_PreshutdownStream(false);
-        Play_exitMain();
-    } else if (Play_ExitDialogVisible() || Settings_Obj_default('single_clickExit')) {
-        if (Play_MultiEnable) {
-            Play_controls[Play_MultiStream].enterKey();
-        } else if (PlayExtra_PicturePicture) {
-            Play_CloseSmall();
-        } else {
-            Play_CleanHideExit();
-            Play_hideChat();
+function Play_MakeControlsDOM() {
+    var div,
+        doc = Main_getElementById('controls_holder'),
+        fragment = document.createDocumentFragment(),
+        keys = Object.keys(Play_controls),
+        i = 0,
+        len = keys.length;
 
-            if (is_vod) {
-                PlayVod_CheckPreview();
-                PlayVod_shutdownStream();
-            } else {
-                Play_CheckPreview();
-                Play_shutdownStream();
-            }
-        }
-    } else if (Play_WarningDialogVisible() || Play_WarningMidleDialogVisible()) {
-        Main_clearTimeout(Play_showWarningMiddleDialogId);
-        Main_clearTimeout(Play_showWarningDialogId);
-        Play_HideWarningDialog();
-        Play_HideWarningMidleDialog();
-        Play_KeyReturnSetExit();
-    } else {
-        Play_KeyReturnSetExit();
-    }
-}
-
-function Play_KeyReturnSetExit() {
-    var text = PlayExtra_PicturePicture ? STR_EXIT_AGAIN_PICTURE : STR_EXIT_AGAIN;
-    text = Play_MultiEnable ? STR_EXIT_AGAIN_MULTI : text;
-    Main_textContent('play_dialog_exit_text', text);
-    Play_showExitDialog();
-}
-
-function Play_CheckPreview() {
-    if (Play_isOn && Play_data.data.length > 0 && !Play_isEndDialogVisible() && !Play_StayDialogVisible()) {
-        if (OSInterface_getPlaybackState()) {
-            //skip update the date if not playing, this can an scenario the live has ended during Java onStop
-            Main_Set_history('live', Play_data.data);
-        }
-
-        if (Main_IsOn_OSInterface && Play_CheckPreviewLive()) {
-            Play_PreviewURL = Play_data.AutoUrl;
-            Play_PreviewResponseText = Play_data.playlist;
-            Play_PreviewId = Play_data.data[14];
-        }
-    }
-}
-
-function Play_CheckPreviewLive(SkipSidepanelFocus) {
-    var restorePreview = false;
-
-    //Side panel
-    if (Settings_Obj_default('show_side_player') && Sidepannel_isShowingUserLiveSide()) {
-        if (UserLiveFeed_loadingData[UserLiveFeedobj_UserLivePos] || !Sidepannel_ObjNotNull()) return false;
-
-        //if side panel is showing, try to find if current stream is on side panel to keep player open
-        if (!SkipSidepanelFocus && Sidepannel_Positions.hasOwnProperty(Play_data.data[14])) {
-            Main_RemoveClass(UserLiveFeed_side_ids[0] + Sidepannel_PosFeed, 'side_panel_div_focused');
-            Sidepannel_PosFeed = Sidepannel_Positions[Play_data.data[14]];
-            Sidepannel_AddFocusLiveFeed(true);
-        }
-
-        restorePreview = Main_A_equals_B(
-            UserLiveFeed_DataObj[UserLiveFeedobj_UserLivePos][Sidepannel_PosFeed][14].toString(),
-            Play_data.data[14].toString()
-        );
-
-        //live
-    } else if (Settings_Obj_default('show_live_player') && !Sidepannel_isShowingUserLive()) {
-        if (Main_values.Main_Go === Main_ChannelContent) {
-            restorePreview = ChannelContent_RestoreThumb(Play_data);
-        } else if (
-            ScreenObj[Main_values.Main_Go] && ScreenObj[Main_values.Main_Go].screenType === 0 &&
-            ScreenObj[Main_values.Main_Go].posY > -1 &&
-            !Main_ThumbOpenIsNull(
-                ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX,
-                ScreenObj[Main_values.Main_Go].ids[0]
-            )
-        ) {
-            restorePreview = Main_A_equals_B(
-                ScreenObj[Main_values.Main_Go].DataObj[
-                    ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX
-                ][14].toString(),
-                Play_data.data[14].toString()
-            );
-        }
-    }
-
-    //The content may have refreshed so re-check
-    if (Play_PreviewVideoEnded) Play_PreviewVideoEnded = restorePreview;
-
-    return restorePreview;
-}
-
-function Play_GetAudioIcon(pos) {
-    var icon = Play_audio_enable[pos] ? Play_GetVolLevel(pos) : 'vol-level-0';
-
-    return STR_SPACE_HTML + '<i class="icon-' + icon + ' strokicon_title" ></i>';
-}
-
-function Play_SetAudioIcon() {
-    var i = 0,
-        icon;
-
-    if (Play_MultiEnable) {
-        var extraText = Play_Multi_MainBig ? 'big' : '';
-
-        for (i; i < 4; i++) {
-            icon = Play_MultiArray[i].data.length > 0 ? Play_GetAudioIcon(i) : '';
-
-            Main_innerHTML('stream_info_multi_audio_' + extraText + i, STR_SPACE_HTML + icon);
-        }
-    } else if (PlayExtra_PicturePicture) {
-        for (i; i < 2; i++) {
-            icon = Play_GetAudioIcon(i);
-
-            Main_innerHTML('chat_container_sound_icon' + i, icon);
-
-            Main_innerHTML('stream_info_pp_audio_' + i, icon);
-        }
-    } else {
-        Main_innerHTML('stream_info_audio', Play_GetAudioIcon(0));
-    }
-}
-
-function Play_AudioGetFirst() {
-    var i = 0,
-        len = 4;
+    Main_emptyWithEle(doc);
+    Play_controlsSize = -1;
 
     for (i; i < len; i++) {
-        if (Play_audio_enable[i]) return i;
+        div = document.createElement('div');
+        div.className = 'controls_button_holder';
+        div.setAttribute('id', 'controls_' + i);
+
+        div.innerHTML =
+            '<div id="controls_button_' +
+            i +
+            '" class="controls_button"><div id="controls_button_icon_holder_' +
+            i +
+            (Play_controls[i].offsetY ? '" style="transform: translateY(' + Play_controls[i].offsetY + '%);"' : '"') +
+            '>' +
+            Play_IconHtml(Play_controls[i].icons, 'controls_button_icon_' + i) +
+            '</div></div><div id="controls_text_holder' +
+            i +
+            '" class="controls_text_title_holder" style="opacity: 0;"><div id="controls_text_title_' +
+            i +
+            '" class="controls_button_title strokedeline" >' +
+            Play_controls[i].string +
+            '</div><div id="controls_text_summary_' +
+            i +
+            '" class="controls_button_title strokedeline" >' +
+            (Play_controls[i].values ? Play_SetControlsArrows(i) : STR_SPACE_HTML) +
+            '</div></div></div>';
+
+        fragment.appendChild(div);
+        Play_controlsSize++;
+        Play_controls[i].position = i;
+        Play_controls[i].visible = true;
+        Play_controls[i].doc = div;
     }
+    doc.appendChild(fragment);
 
-    return 0;
-}
-
-function Play_IsAllAudioEnabled(len) {
-    var i = 0,
-        ret = 0;
-
+    i = 0;
     for (i; i < len; i++) {
-        if (Play_audio_enable[i]) ret++;
+        Play_controls[i].doc_title = Main_getElementById('controls_text_title_' + i);
+        Play_controls[i].doc_name = Main_getElementById('controls_name_' + i);
+        Play_controls[i].doc_up = Main_getElementById('control_arrow_up_' + i);
+        Play_controls[i].doc_down = Main_getElementById('control_arrow_down' + i);
+        Play_controls[i].button = Main_getElementById('controls_button_' + i);
+        Play_controls[i].button_text = Main_getElementById('controls_text_holder' + i);
+
+        if (Play_controls[i].bottomArrows) Play_BottomArrows(i);
+        if (Play_controls[i].setLabel) Play_controls[i].setLabel();
     }
 
-    return ret === len;
+    Play_ResetLowlatency();
+    Play_ResetSpeed();
+    Play_ChatDelayPosition = Play_ChatDelayValue > 1 ? Play_controls[Play_controlsChatDelay].values[Play_ChatDelayValue] * 1000 : Play_ChatDelayValue;
+    Play_ResetProxy();
 }
 
-var Play_audio_enable_Before = [];
-function Play_PP_Multi_KeyDownHold() {
-    Play_EndUpclear = true;
+function Play_SetControlsArrows(key) {
+    return (
+        '<div id="controls_arrows_' +
+        key +
+        '" style="max-height: 3ch; font-size: 50%; display: inline-block; vertical-align: middle;">' +
+        '<div style="display: inline-block;"><div id="control_arrow_up_' +
+        key +
+        '" class="up"></div><div id="control_arrow_down' +
+        key +
+        '" class="down"></div></div></div>&nbsp;<div id="controls_name_' +
+        key +
+        '" class="arrows_text">' +
+        Play_controls[key].values[Play_controls[key].defaultValue] +
+        '</div>'
+    );
+}
 
-    if (!Play_IsAllAudioEnabled(PlayExtra_PicturePicture ? 2 : 4)) {
-        Play_audio_enable_Before = Main_Slice(Play_audio_enable);
-        Play_audio_enable = [1, 1, 1, 1];
+function Play_SetControlsVisibility(prop) {
+    var isMainBar = prop === 'ShowInLive' || prop === 'ShowInVod' || prop === 'ShowInClip';
+    if (isMainBar && !Play_AppleEssentialControls) {
+        Play_AppleEssentialControls = {};
+        Play_AppleEssentialControls[Play_controlsBack] = true;
+        Play_AppleEssentialControls[Play_controlsChanelCont] = true;
+        Play_AppleEssentialControls[Play_controlsFollow] = true;
+        Play_AppleEssentialControls[Play_controlsQuality] = true;
+        Play_AppleEssentialControls[Play_controlsChat] = true;
+        Play_AppleEssentialControls[Play_controlsChatSettings] = true;
+        Play_AppleEssentialControls[Play_controlsAudio] = true;
+        Play_AppleEssentialControls[Play_MultiStream] = true;
+        Play_AppleEssentialControls[Play_controlsSpeed] = true;
+        Play_AppleEssentialControls[Play_controlsChapters] = true;
+    }
 
-        Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + STR_PLAYER_MULTI_ALL, 2000);
+    for (var key in Play_controls) {
+        var ctrl = Play_controls[key];
+        var shouldBeVisible = !!ctrl[prop] && (!isMainBar || !!Play_AppleEssentialControls[key]);
+        if (ctrl.visible !== shouldBeVisible) {
+            ctrl.doc.style.display = shouldBeVisible ? '' : 'none';
+            ctrl.visible = shouldBeVisible;
+        }
+    }
+
+    if (!Play_controls[Play_PanelCounter].visible) {
+        Play_IconsResetFocus();
+    }
+}
+
+function Play_BottomOptionsPressed(PlayVodClip) {
+    if (Play_controls[Play_PanelCounter].enterKey) {
+        Play_controls[Play_PanelCounter].enterKey(PlayVodClip);
     } else {
-        if (Play_audio_enable_Before.length) {
-            Play_audio_enable = Main_Slice(Play_audio_enable_Before);
-            Play_audio_enable_Before = [];
-        } else Play_audio_enable = [1, 0, 0, 0];
-
-        var text = '';
-
-        if (PlayExtra_PicturePicture) {
-            if (Play_audio_enable[0] && Play_audio_enable[1]) Play_audio_enable[1] = 0;
-            else if (!Play_audio_enable[0] && !Play_audio_enable[1]) Play_audio_enable[0] = 1;
-
-            text = Play_audio_enable[0] ? Play_data.data[1] : PlayExtra_data.data[1];
-        } else {
-            var i = 0,
-                len = 4;
-
-            for (i; i < len; i++) {
-                if (Play_audio_enable[i] && Play_MultiArray[i].data.length > 0) text += Play_MultiArray[i].data[1] + ', ';
-            }
-
-            if (text === '') {
-                var First = Play_MultiFirstAvailable();
-
-                text = Play_MultiArray[First].data[1];
-                Play_audio_enable[First] = 1;
-            } else {
-                text = text.substring(0, text.length - 2);
-            }
-        }
-
-        Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + text, 2000);
-    }
-
-    OSInterface_SetAudioEnabled();
-    OSInterface_ApplyAudio();
-
-    Play_SetAudioIcon();
-}
-
-function Play_AudioChangeLeftRight() {
-    if (Play_audio_enable_Before.length) {
-        Play_audio_enable = Main_Slice(Play_audio_enable_Before);
-        Play_audio_enable_Before = [];
-    }
-
-    Play_audio_enable[0] = Play_audio_enable[0] ^ 1;
-    Play_audio_enable[1] = Play_audio_enable[1] ^ 1;
-
-    if (Play_audio_enable[0] && Play_audio_enable[1]) Play_audio_enable[1] = 0;
-    else if (!Play_audio_enable[0] && !Play_audio_enable[1]) Play_audio_enable[0] = 1;
-
-    OSInterface_SetAudioEnabled();
-    OSInterface_ApplyAudio();
-
-    Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + (Play_audio_enable[0] ? Play_data.data[1] : PlayExtra_data.data[1]), 2000);
-
-    Play_SetAudioIcon();
-}
-
-function Play_MultiKeyDown() {
-    Play_Multi_MainBig = !Play_Multi_MainBig;
-
-    if (Play_Multi_MainBig) {
-        if (!Play_IsAllAudioEnabled(4)) {
-            Play_audio_enable = [1, 0, 0, 0];
-            OSInterface_SetAudioEnabled();
-            OSInterface_ApplyAudio();
-            Play_SetAudioIcon();
-        }
-
-        OSInterface_EnableMultiStream(Play_Multi_MainBig, 0);
-
-        Play_showWarningMiddleDialog(STR_MAIN_WINDOW + STR_SPACE_HTML + Play_MultiArray[0].data[1], 2000);
-
-        Play_MultiUpdateInfoMainBig('_big');
-        Main_HideElement('stream_info_multi');
-        Main_HideElement('dialog_multi_help');
-        Main_ShowElement('stream_info_multi_big');
-        Play_StoreChatPos();
-        Play_showChat();
-        Play_chat_container.style.width = '32.8%';
-        Play_chat_container.style.height = '65.8%';
-        Play_chat_dialog.style.marginTop = Play_ChatSizeVal[3].dialogTop + '%';
-        Play_chat_container.style.top = '0.2%';
-        Play_chat_container.style.left = '67%';
-
-        if (!Play_MultiArray[0].data.length) Play_MultiEnableKeyRightLeft(1);
-
-        Play_controls[Play_controlsQualityMulti].values = STR_QUALITY_MULTI_BIG;
-        Play_ResetQualityControls();
-    } else {
-        Play_MultiUpdateInfoMainBig('');
-        Main_ShowElement('stream_info_multi');
-        Main_HideElement('stream_info_multi_big');
-        Play_ResStoreChatPos();
-        OSInterface_EnableMultiStream(Play_Multi_MainBig, 0);
-
-        Play_controls[Play_controlsQualityMulti].values = STR_QUALITY_MULTI;
-        Play_ResetQualityControls();
-    }
-
-    Chat_SetHighlights();
-    Play_SetAudioIcon();
-}
-
-function Play_handleKeyUp(e) {
-    //To test multi dialog
-    // var mdoc = Play_CheckLiveThumb();
-    // if (mdoc) Play_MultiSetUpdateDialog(mdoc);
-    // return;
-    if (e.keyCode === KEY_ENTER) {
-        Play_handleKeyUpClear();
-        if (!PlayExtra_clear) Play_OpenLiveFeedCheck();
-    } else if (e.keyCode === KEY_UP) {
-        Play_handleKeyUpEndClear();
-        if (!Play_EndUpclear) {
-            if (Play_isEndDialogVisible()) Play_EndDialogUpDown(-1);
-            else UserLiveFeed_KeyUpDown(-1);
-        }
-    } else if (e.keyCode === KEY_DOWN) {
-        Play_handleKeyUpEndClear();
-        if (!Play_EndUpclear) {
-            if (Play_MultiEnable) Play_MultiKeyDown();
-            else {
-                if (Main_IsOn_OSInterface) {
-                    OSInterface_mSwitchPlayer();
-                }
-                PlayExtra_SwitchPlayer();
-            }
-        }
+        Play_ResetPanel(PlayVodClip);
     }
 }
 
-function Play_keyUpEnd() {
-    Play_EndUpclear = true;
-    UserLiveFeed_FeedRefresh();
+function Play_ResetPanel(PlayVodClip) {
+    Play_clearHidePanel();
+    if (PlayVodClip === 1) Play_setHidePanel();
+    else if (PlayVodClip === 2) PlayVod_setHidePanel();
+    else if (PlayVodClip === 3) PlayClip_setHidePanel();
 }
 
-function Play_handleKeyUpEndClear() {
-    Main_clearTimeout(Play_EndUpclearID);
-    Main_removeEventListener('keyup', Play_handleKeyUp);
-    Main_addEventListener('keydown', Play_EndUpclearCalback);
+function Play_BottomUpDown(PlayVodClip, adder) {
+    if (Play_controls[Play_PanelCounter].updown) {
+        Play_controls[Play_PanelCounter].updown(adder, PlayVodClip);
+    } else if (adder === 1 && (PlayVodClip > 1 || !Play_StayDialogVisible())) {
+        PlayVod_PanelY--;
+        Play_BottomIconsFocus();
+    }
 }
 
-function Play_handleKeyDown(e) {
-    //console.log('Play_handleKeyDown', e.keyCode);
+function Play_IconsAddFocus() {
+    Main_AddClassWithEle(Play_controls[Play_PanelCounter].button, Play_BottonIcons_Focus_Class);
 
-    if (!Play_isOn || !Main_isScene2DocVisible()) {
+    Play_controls[Play_PanelCounter].button_text.style.opacity = '1';
+
+    if (Play_controls[Play_PanelCounter].isChat && (!Play_isChatShown() || !Play_isFullScreen)) {
+        Play_controls[Play_controlsChat].button_text.style.opacity = '1';
+    } else if (Play_PanelCounter !== Play_controlsChat && !Play_controls[Play_PanelCounter].isChat) {
+        Play_controls[Play_controlsChat].button_text.style.opacity = '0';
+    }
+}
+
+function Play_IconsRemoveFocus() {
+    Main_RemoveClassWithEle(Play_controls[Play_PanelCounter].button, Play_BottonIcons_Focus_Class);
+    Play_controls[Play_PanelCounter].button_text.style.opacity = '0';
+    //in case chat is disable and the warning is showing because some chat option was selected
+    Play_controls[Play_controlsChat].button_text.style.opacity = '0';
+}
+
+function Play_BottomLeftRigt(PlayVodClip, adder, skipRemoveFocus) {
+    if (!skipRemoveFocus) Play_IconsRemoveFocus();
+
+    Play_PanelCounter += adder;
+
+    if (Play_PanelCounter > Play_controlsSize) Play_PanelCounter = 0;
+    else if (Play_PanelCounter < 0) Play_PanelCounter = Play_controlsSize;
+
+    if (!Play_controls[Play_PanelCounter].visible) {
+        Play_BottomLeftRigt(PlayVodClip, adder, true);
         return;
     }
 
-    Play_screeOn();
+    Play_IconsAddFocus();
+}
 
-    switch (e.keyCode) {
-        case KEY_LEFT:
-            if (Play_isPanelShowing()) {
-                if (PlayVod_PanelY === 2) Play_BottomLeftRigt(1, -1);
-                else if (!PlayVod_PanelY) {
-                    PlayVod_jumpStart(-1, Play_DurationSeconds);
-                    PlayVod_ProgressBaroffset = 2500;
-                }
+function Play_BottomShow(position) {
+    Play_controls[position].doc.style.display = '';
+    Play_controls[position].visible = true;
+}
 
-                Play_clearHidePanel();
-                Play_setHidePanel();
-            } else if (UserLiveFeed_isPreviewShowing() && (!Play_EndFocus || !Play_isEndDialogVisible())) UserLiveFeed_KeyRightLeft(-1);
-            else if (Play_MultiDialogVisible()) {
-                Play_MultiRemoveFocus();
-                Play_MultiDialogPos--;
-                if (Play_MultiDialogPos < 0) Play_MultiDialogPos = 3;
-                Play_MultiAddFocus();
-            } else if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(-1);
-            else if (Play_isFullScreen && Play_isChatShown() && !PlayExtra_PicturePicture) {
-                Play_KeyChatPosChage();
-            } else if (Play_isEndDialogVisible()) {
-                Play_EndTextClear();
-                Play_EndIconsRemoveFocus();
-                Play_EndCounter--;
-                if (Play_EndCounter === 2 && !Play_HasVod) Play_EndCounter = 1;
+function Play_BottomHide(position) {
+    Play_controls[position].doc.style.display = 'none';
+    Play_controls[position].visible = false;
+}
 
-                if (Play_EndCounter < 1) Play_EndCounter = 4;
-                Play_EndIconsAddFocus();
-            } else if (PlayExtra_PicturePicture && Play_isFullScreen) {
-                Play_PicturePicturePos++;
-                if (Play_PicturePicturePos > 7) Play_PicturePicturePos = 0;
+function Play_BottomArrows(position, skip_name) {
+    var doc_up = Play_controls[position].doc_up,
+        doc_down = Play_controls[position].doc_down;
 
-                OSInterface_mSwitchPlayerPosition(Play_PicturePicturePos);
-                Main_setItem('Play_PicturePicturePos', Play_PicturePicturePos);
-            } else if (PlayExtra_PicturePicture && !Play_isFullScreen) Play_AudioChangeLeftRight();
-            else if (!PlayExtra_PicturePicture && !Play_isFullScreen) Play_ChatFullScreenKeyLeft();
-            else Play_FastBackForward(-1);
-            break;
-        case KEY_RIGHT:
-            if (Play_isPanelShowing()) {
-                if (PlayVod_PanelY === 2) Play_BottomLeftRigt(1, 1);
-                else if (!PlayVod_PanelY) {
-                    PlayVod_jumpStart(1, Play_DurationSeconds);
-                    PlayVod_ProgressBaroffset = 2500;
-                }
+    if (Play_controls[position].values.length === 1) {
+        doc_up.classList.add('hide');
+        doc_down.classList.add('hide');
+    } else if (!Play_controls[position].defaultValue) {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
 
-                Play_clearHidePanel();
-                Play_setHidePanel();
-            } else if (UserLiveFeed_isPreviewShowing() && (!Play_EndFocus || !Play_isEndDialogVisible())) {
-                UserLiveFeed_KeyRightLeft(1);
-            } else if (Play_MultiDialogVisible()) {
-                Play_MultiRemoveFocus();
-                Play_MultiDialogPos++;
-                if (Play_MultiDialogPos > 3) Play_MultiDialogPos = 0;
-                Play_MultiAddFocus();
-            } else if (Play_MultiEnable) {
-                Play_MultiEnableKeyRightLeft(1);
-            } else if (Play_isFullScreen && Play_isChatShown() && !Play_isEndDialogVisible() && (!PlayExtra_PicturePicture || Play_MultiEnable)) {
-                Play_KeyChatSizeChage();
-            } else if (Play_isEndDialogVisible()) {
-                Play_EndTextClear();
-                Play_EndIconsRemoveFocus();
-                Play_EndCounter++;
-                if (Play_EndCounter === 2 && !Play_HasVod) Play_EndCounter = 3;
-                if (Play_EndCounter > 4) Play_EndCounter = 1;
-                Play_EndIconsAddFocus();
-            } else if (PlayExtra_PicturePicture && Play_isFullScreen) {
-                Play_PicturePictureSize++;
-                if (Play_PicturePictureSize > 4) Play_PicturePictureSize = 0;
-                OSInterface_mSwitchPlayerSize(Play_PicturePictureSize);
-                Main_setItem('Play_PicturePictureSize', Play_PicturePictureSize);
-            } else if (PlayExtra_PicturePicture && !Play_isFullScreen) {
-                Play_AudioChangeLeftRight();
-            } else if (!PlayExtra_PicturePicture && !Play_isFullScreen) {
-                Play_ChatFullScreenKeyRight();
-            } else {
-                Play_FastBackForward(1);
-            }
-            break;
-        case KEY_UP:
-            if (Play_isPanelShowing()) {
-                Play_clearHidePanel();
+        doc_up.style.opacity = '1';
+        doc_down.style.opacity = '0.2';
+    } else if (Play_controls[position].defaultValue === Play_controls[position].values.length - 1) {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
 
-                if (PlayVod_PanelY < 2) {
-                    PlayVod_PanelY--;
-                    Play_BottomIconsFocus();
-                } else Play_BottomUpDown(1, 1);
+        doc_up.style.opacity = '0.2';
+        doc_down.style.opacity = '1';
+    } else {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
 
-                Play_setHidePanel();
-            } else if (Play_MultiDialogVisible()) {
-                Play_MultiRemoveFocus();
-                if (Play_Multi_MainBig) {
-                    Play_MultiDialogPos = Play_MultiDialogPos ? 0 : 2;
-                } else {
-                    Play_MultiDialogPos -= 2;
-                    if (Play_MultiDialogPos < 0) Play_MultiDialogPos += 4;
-                }
-                Play_MultiAddFocus();
-            } else if (!UserLiveFeed_isPreviewShowing()) UserLiveFeed_ShowFeed();
-            else if (Play_isEndDialogVisible() || UserLiveFeed_isPreviewShowing()) {
-                Play_EndTextClear();
-                Main_clearAllPlayerEvents();
-                Main_addEventListener('keyup', Play_handleKeyUp);
-                Play_EndUpclear = false;
-                Play_EndUpclearCalback = Play_handleKeyDown;
-                Play_EndUpclearID = Main_setTimeout(Play_keyUpEnd, Screens_KeyUptimeout, Play_EndUpclearID);
-            }
-            break;
-        case KEY_DOWN:
-            if (Play_isPanelShowing()) {
-                Play_clearHidePanel();
+        doc_up.style.opacity = '1';
+        doc_down.style.opacity = '1';
+    }
 
-                if (PlayVod_PanelY < 2) {
-                    PlayVod_PanelY++;
-                    Play_BottomIconsFocus(false, true);
-                } else Play_BottomUpDown(1, -1);
-
-                Play_setHidePanel();
-            } else if (Play_MultiDialogVisible()) {
-                Play_MultiRemoveFocus();
-                if (Play_Multi_MainBig) {
-                    Play_MultiDialogPos = !Play_MultiDialogPos ? 2 : 0;
-                } else {
-                    Play_MultiDialogPos += 2;
-                    if (Play_MultiDialogPos > 3) Play_MultiDialogPos -= 4;
-                }
-                Play_MultiAddFocus();
-            } else if (Play_isEndDialogVisible()) Play_EndDialogUpDown(1);
-            else if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
-            else if (PlayExtra_PicturePicture || Play_MultiEnable) {
-                Main_clearAllPlayerEvents();
-                Main_addEventListener('keyup', Play_handleKeyUp);
-                Play_EndUpclear = false;
-                Play_EndUpclearCalback = Play_handleKeyDown;
-                Play_EndUpclearID = Main_setTimeout(Play_PP_Multi_KeyDownHold, Screens_KeyUptimeout, Play_EndUpclearID);
-            } else if (Play_isFullScreen) {
-                Play_controls[Play_controlsChat].enterKey(1);
-            } else {
-                Play_showPanel();
-            }
-            break;
-        case KEY_ENTER:
-            //ChatLive_Playing = false;
-            if (Play_isEndDialogVisible()) {
-                if (Play_EndFocus) Play_EndDialogPressed(1);
-                else {
-                    if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
-                        UserLiveFeed_OpenBanner();
-                    } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
-                    else if (Play_PreviewId || Play_CheckLiveThumb(true)) {
-                        Play_EndDialogEnter = 1;
-                        Play_EndUpclearCalback = Play_handleKeyDown;
-                        Play_OpenLiveFeed();
-                    }
-                }
-            } else if (Play_isPanelShowing()) {
-                Play_clearHidePanel();
-
-                if (!PlayVod_PanelY) {
-                    if (PlayVod_IsJumping) PlayVod_jump();
-                } else if (PlayVod_PanelY === 1) {
-                    if (!Play_isEndDialogVisible()) OSInterface_PlayPauseChange(1);
-                } else Play_BottomOptionsPressed(1);
-
-                Play_setHidePanel();
-            } else if (Play_MultiDialogVisible()) {
-                Play_HideMultiDialog(Play_PreviewId);
-                Main_Set_history('live', Play_MultiArray[Play_MultiDialogPos].data); //save before we change
-                Play_MultiStartPrestart(Play_MultiDialogPos);
-            } else if (UserLiveFeed_isPreviewShowing()) {
-                if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
-                    UserLiveFeed_OpenBanner();
-                } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) {
-                    UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
-                } else if (Play_MultiEnable) {
-                    if (Play_MultiIsFull()) {
-                        var obj1 = Play_preventVodOnPP() && Play_CheckLiveThumb();
-                        if (obj1) Play_MultiSetUpdateDialog(obj1);
-                    } else Play_MultiStartPrestart();
-                } else if (Play_StayDialogVisible()) {
-                    Play_OpenLiveFeedCheck();
-                } else {
-                    Main_clearAllPlayerEvents();
-                    Main_addEventListener('keyup', Play_handleKeyUp);
-                    PlayExtra_clear = false;
-                    UserLiveFeed_ResetFeedId();
-                    PlayExtra_KeyEnterID = Main_setTimeout(PlayExtra_KeyEnter, Screens_KeyUptimeout, PlayExtra_KeyEnterID);
-                }
-            } else {
-                Play_showPanel();
-            }
-            break;
-        case KEY_KEYBOARD_BACKSPACE:
-        case KEY_RETURN:
-            Play_KeyReturn(false);
-            break;
-        case KEY_STOP:
-            Play_CheckPreview();
-            Play_Exit();
-            break;
-        case KEY_PLAY:
-        case KEY_KEYBOARD_SPACE:
-        case KEY_PLAYPAUSE:
-            if (!Play_isEndDialogVisible()) OSInterface_PlayPauseChange(1);
-            break;
-        case KEY_1:
-            if (UserLiveFeed_isPreviewShowing()) {
-                if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
-                    UserLiveFeed_OpenBanner();
-                } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) {
-                    UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
-                } else if (Play_MultiEnable) {
-                    if (Play_MultiIsFull()) {
-                        var obj2 = Play_CheckLiveThumb();
-                        if (obj2) Play_MultiSetUpdateDialog(obj2);
-                    } else Play_MultiStartPrestart();
-                } else {
-                    PlayExtra_KeyEnter();
-                }
-            }
-            break;
-        case KEY_3:
-            Play_controls[Play_controlsChat].enterKey(1);
-            break;
-        case KEY_PG_UP:
-            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(-1);
-            else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatPosChage();
-            else UserLiveFeed_ShowFeed();
-            break;
-        case KEY_PG_DOWN:
-            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
-            else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatSizeChage();
-            else UserLiveFeed_ShowFeed();
-            break;
-        case KEY_2:
-        case KEY_MEDIA_FAST_FORWARD:
-            if (Play_isEndDialogVisible() || Play_MultiDialogVisible() || Play_MultiEnable) break;
-
-            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_FeedRefresh();
-            else Play_controls[Play_controlsChatSide].enterKey(1);
-
-            break;
-        case KEY_MEDIA_REWIND:
-            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
-
-            Play_controls[Play_MultiStream].enterKey();
-
-            break;
-        case KEY_MEDIA_NEXT:
-            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
-
-            if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(1);
-            else if (PlayExtra_PicturePicture) Play_AudioChangeLeftRight();
-            else PlayVod_QuickJump(5);
-
-            break;
-        case KEY_MEDIA_PREVIOUS:
-            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
-
-            if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(-1);
-            else if (PlayExtra_PicturePicture) Play_AudioChangeLeftRight();
-            else PlayVod_QuickJump(-5);
-
-            break;
-        case KEY_4:
-            Play_controls[Play_controlsChatSend].enterKey();
-            break;
-        case KEY_NUMPAD_0:
-        case KEY_0:
-        case KEY_U:
-            Main_UpdateDialogShowCheck();
-            break;
-        case KEY_C:
-        case KEY_NUMPAD_5:
-        case KEY_5:
-            Play_showControlsDialog(Play_handleKeyDown);
-            break;
-        default:
-            break;
+    if (!skip_name) {
+        Main_textContentWithEle(Play_controls[position].doc_name, Play_controls[position].values[Play_controls[position].defaultValue]);
     }
 }
 
-var Play_controls = {};
-var Play_controlsSize;
+function Play_BottomIconsSet() {
+    Play_pause_next_div = Main_getElementById('pause_next_div');
 
-var temp_controls_pos = 0;
-var Play_controlsBack = temp_controls_pos++;
-var Play_controlsSearch = temp_controls_pos++;
-var Play_controlsChanelCont = temp_controls_pos++;
-var Play_controlsGameCont = temp_controls_pos++;
-var Play_controlsOpenLive = temp_controls_pos++;
-var Play_controlsOpenVod = temp_controls_pos++;
-var Play_controlsFollow = temp_controls_pos++;
-var Play_controlsSpeed = temp_controls_pos++;
-var Play_controlsExternal = temp_controls_pos++;
-var Play_controlsRewind = temp_controls_pos++;
-var Play_controlsQuality = temp_controls_pos++;
-var Play_controlsQualityMini = temp_controls_pos++;
-var Play_controlsQualityMulti = temp_controls_pos++;
-var Play_controlsScreeOff = temp_controls_pos++;
-var Play_controlsLowLatency = temp_controls_pos++;
-var Play_controlsChapters = temp_controls_pos++;
-var Play_MultiStream = temp_controls_pos++;
-var Play_controlsAudio = temp_controls_pos++;
-var Play_controlsChatSide = temp_controls_pos++;
-var Play_controlsChat = temp_controls_pos++;
-var Play_controlsChatSettings = temp_controls_pos++;
-var Play_controlsChatSend = temp_controls_pos++;
+    Play_dialog_warning_play_middle_text = Main_getElementById('dialog_warning_play_middle_text');
+    Play_dialog_warning_play_middle = Main_getElementById('dialog_warning_play_middle');
 
-var Play_controlsPlayerStatus = temp_controls_pos++;
-var Play_controlsProxy = temp_controls_pos++;
-var Play_controlsExportLog = temp_controls_pos++;
-var Play_controlsPreview = temp_controls_pos++;
+    Play_dialog_warning_play_text = Main_getElementById('dialog_warning_play_text');
+    Play_dialog_warning_play = Main_getElementById('dialog_warning_play');
 
-var Play_controlsChatForceDis = temp_controls_pos++;
-var Play_controlsChatDisShared = temp_controls_pos++;
-var Play_controlsChatDelay = temp_controls_pos++;
-var Play_controlsChatPos = temp_controls_pos++;
-var Play_controlsChatSize = temp_controls_pos++;
-var Play_controlsChatBright = temp_controls_pos++;
-var Play_controlsChatFont = temp_controls_pos++;
+    Play_info_div = Main_getElementById('playerinfo');
+    Play_side_info_div = Main_getElementById('playsideinfo');
+    Play_info_quality = Main_getElementById('stream_quality');
 
-var Play_controlsAudioAll = temp_controls_pos++;
-var Play_controlsAudio_Volume_100 = temp_controls_pos++;
-var Play_controlsAudioEna0 = temp_controls_pos++;
-var Play_controlsAudioVol0 = temp_controls_pos++;
-var Play_controlsAudioEna1 = temp_controls_pos++;
-var Play_controlsAudioVol1 = temp_controls_pos++;
-var Play_controlsAudioEna2 = temp_controls_pos++;
-var Play_controlsAudioVol2 = temp_controls_pos++;
-var Play_controlsAudioEna3 = temp_controls_pos++;
-var Play_controlsAudioVol3 = temp_controls_pos++;
+    Play_BottonIcons_Next_img = Main_getElementById('next_button_img');
+    Play_BottonIcons_Back_img = Main_getElementById('back_button_img');
+    Play_BottonIcons_End_Next_Img = Main_getElementById('end_next_img_-1');
+    Play_BottonIcons_End_Live_Img = Main_getElementById('end_live_img_1');
+    Play_BottonIcons_End_Vod_Img = Main_getElementById('end_vod_img_2');
 
-var Play_controlsPreviewEnable = temp_controls_pos++;
-var Play_controlsPreviewSize = temp_controls_pos++;
-var Play_controlsPreviewVolume = temp_controls_pos++;
-var Play_controlsPreviewMainVolume = temp_controls_pos++;
-var Play_controlsContentLang = temp_controls_pos++;
-var Play_controlsControls = temp_controls_pos++;
+    Play_BottonIcons_Next_name = Main_getElementById('next_button_text_name');
+    Play_BottonIcons_Next_title = Main_getElementById('next_button_text_title');
 
-var Play_controlsDefault = Play_controlsChat;
-var Play_PanelCounter = Play_controlsDefault;
-var Play_PanelCounterBefore = 0;
+    Play_BottonIcons_Back_name = Main_getElementById('back_button_text_name');
+    Play_BottonIcons_Back_title = Main_getElementById('back_button_text_title');
+
+    Play_BottonIcons_End_name = Main_getElementById('end_next_button_text_name_-1');
+    Play_BottonIcons_End_title = Main_getElementById('end_next_button_text_title_-1');
+
+    Play_BottonIcons_Pause = Main_getElementById('pause_button');
+    Play_BottonIcons_Next = Main_getElementById('next_button');
+    Play_BottonIcons_Back = Main_getElementById('back_button');
+    PlayClip_HideShowNextDiv = [Play_BottonIcons_Next, Play_BottonIcons_Back];
+    Play_BottonIcons_Progress = Main_getElementById('progress_bar_div');
+    Play_BottonIcons_Next_Img_holder = Main_getElementById('next_button_img_holder');
+    Play_BottonIcons_Back_Img_holder = Main_getElementById('back_button_img_holder');
+    Play_BottonIcons_Progress_Steps = Main_getElementById('progress_bar_steps');
+    Play_BottonIcons_Progress_JumpTo = Main_getElementById('progress_bar_jump_to');
+    Play_BottonIcons_Progress_CurrentTime = Main_getElementById('progress_bar_current_time');
+    Play_BottonIcons_Progress_Duration = Main_getElementById('progress_bar_duration');
+    Play_BottonIcons_Progress_PauseHolder = Main_getElementById('progress_pause_holder');
+
+    Play_Controls_Holder = Main_getElementById('controls_holder');
+
+    Play_StreamStatus = Main_getElementById('stream_status');
+
+    Play_infoLiveTime = Main_getElementById('stream_live_time');
+    Play_infoWatchingTime = Main_getElementById('stream_watching_time');
+
+    Play_infoPPLiveTime[0] = Main_getElementById('stream_info_pp_livetime0');
+    Play_infoPPLiveTime[1] = Main_getElementById('stream_info_pp_livetime1');
+    Play_infoPPWatchingTime[0] = Main_getElementById('stream_info_pp_watching_time0');
+    Play_infoPPWatchingTime[1] = Main_getElementById('stream_info_pp_watching_time1');
+
+    for (var i = 0; i < 4; i++) {
+        Play_infoMultiLiveTime[i] = {};
+
+        Play_infoMultiLiveTime[i].small = Main_getElementById('stream_info_multi_livetime' + i);
+        Play_infoMultiLiveTime[i].big = Main_getElementById('stream_info_multi_livetimebig' + i);
+
+        Play_infoMultiWatchingTime[i] = {};
+
+        Play_infoMultiWatchingTime[i].small = Main_getElementById('stream_info_multi_watching_time' + i);
+        Play_infoMultiWatchingTime[i].big = Main_getElementById('stream_info_multi_watching_timebig' + i);
+    }
+}
+
+function Play_BottonIconsResetFocus(skipInfo) {
+    PlayVod_PanelY = 1;
+    PlayClip_EnterPos = 0;
+    Play_BottomIconsFocus(skipInfo);
+}
+
+function Play_BottomIconsFocusClear() {
+    Main_RemoveClassWithEle(Play_BottonIcons_Pause, Play_BottonIcons_Focus_Class);
+    Main_RemoveClassWithEle(Play_BottonIcons_Next, Play_BottonIcons_Focus_Class);
+    Main_RemoveClassWithEle(Play_BottonIcons_Back, Play_BottonIcons_Focus_Class);
+    Main_RemoveClassWithEle(Play_BottonIcons_Progress, Play_BottonIcons_Focus_Class);
+    Main_HideElementWithEle(Play_BottonIcons_Next_Img_holder);
+    Main_HideElementWithEle(Play_BottonIcons_Back_Img_holder);
+}
+
+function Play_BottomIconsFocus(skipInfo, checkjump, skipHide) {
+    if (PlayVod_PanelY < 0) {
+        PlayVod_PanelY = 0;
+        return;
+    }
+
+    Play_BottomIconsFocusClear();
+
+    if (!PlayVod_PanelY) {
+        //progress_bar
+
+        if (PlayClip_EnterPos) Main_RemoveClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
+
+        Play_BottonIconsHide(1);
+        Main_AddClassWithEle(Play_BottonIcons_Progress, Play_BottonIcons_Focus_Class);
+        Play_IconsRemoveFocus();
+
+        if (PlayVod_addToJump) {
+            PlayVod_jumpTime(PlayVod_TimeToJump / Play_DurationSeconds);
+            Play_BottonIcons_Progress_Steps.style.display = 'inline-block';
+        }
+    } else if (PlayVod_PanelY === 1) {
+        //pause/next/back buttons
+
+        if (!PlayClip_EnterPos) {
+            //pause
+
+            Play_BottonIconsShow(skipInfo);
+            Main_AddClassWithEle(Play_BottonIcons_Pause, Play_BottonIcons_Focus_Class);
+        } else if (PlayClip_EnterPos === 1) {
+            //next
+
+            Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
+            if (!skipHide) Play_BottonIconsHide(2);
+            Main_ShowElementWithEle(Play_BottonIcons_Next_Img_holder);
+            Main_AddClassWithEle(Play_BottonIcons_Next, Play_BottonIcons_Focus_Class);
+        } else if (PlayClip_EnterPos === -1) {
+            //back
+
+            Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
+            if (!skipHide) Play_BottonIconsHide(2);
+            Main_ShowElementWithEle(Play_BottonIcons_Back_Img_holder);
+            Main_AddClassWithEle(Play_BottonIcons_Back, Play_BottonIcons_Focus_Class);
+        }
+
+        Play_IconsRemoveFocus();
+
+        if (PlayVod_IsJumping && checkjump) Play_BottomIconsFocusResetProgress();
+
+        Play_BottonIcons_Progress_Steps.style.display = 'none';
+    } else if (PlayVod_PanelY === 2) {
+        //botton icons
+
+        if (PlayClip_EnterPos) Main_RemoveClassWithEle(Play_Controls_Holder, 'opacity_zero');
+
+        Play_BottonIconsHide(0);
+        Play_IconsAddFocus();
+        Play_BottonIcons_Progress_Steps.style.display = 'none';
+    }
+}
+
+function Play_BottomIconsFocusResetProgress() {
+    var time = OSInterface_gettime() / 1000;
+
+    PlayVod_ProgressBarrUpdateNoAnimation(time > 1.5 ? time + 1.5 : 0, Play_DurationSeconds, true);
+}
+
+function Play_BottonIconsHide(hideType) {
+    if (!hideType) {
+        Main_AddClassWithEle(Play_pause_next_div, 'opacity_zero');
+        Main_AddClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
+    } else if (hideType === 1) {
+        Main_AddClassWithEle(Play_pause_next_div, 'opacity_zero');
+        Main_AddClassWithEle(Play_Controls_Holder, 'opacity_zero');
+    } else if (hideType === 2) {
+        Main_AddClassWithEle(Play_Controls_Holder, 'opacity_zero');
+        Main_AddClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
+    }
+
+    if (!Play_StayDialogVisible()) {
+        Main_AddClassWithEle(Play_info_div, 'opacity_zero');
+
+        if (!Play_Status_Visible) Main_HideElementWithEle(Play_side_info_div);
+        else if (Play_Status_Visible === 1) Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
+    }
+}
+
+function Play_BottonIconsShow(skipInfo) {
+    requestAnimationFrame(function () {
+        Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
+        Main_RemoveClassWithEle(Play_info_div, 'opacity_zero');
+        Main_RemoveClassWithEle(Play_Controls_Holder, 'opacity_zero');
+        Main_RemoveClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
+    });
+
+    if (!skipInfo) {
+        if (!Play_Status_Visible) Main_ShowElementWithEle(Play_side_info_div);
+        else if (Play_Status_Visible === 1) Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
+    }
+}
+
+/*
+ * SmartTwitchTV - Player control definitions data (MakeControlsDefinitions)
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
 
 function Play_MakeControls() {
     Play_MakeControlsDefinitions();
@@ -23765,13 +20905,11 @@ function Play_MakeControlsDefinitions() {
         setIcon: function (AddCode_IsFollowing) {
             Main_innerHTML(
                 'controls_button_icon_holder_' + this.position,
-                '<i id="controls_button_icon_' +
-                    this.position +
-                    '" class="pause_button3d icon-' +
-                    (AddCode_IsFollowing ? 'heart' : 'heart-o') +
-                    '" style="color: #' +
-                    (AddCode_IsFollowing ? '6441a4' : 'FFFFFF') +
-                    ';" ></i>'
+                Play_IconHtml(
+                    AddCode_IsFollowing ? 'heart' : 'heart-o',
+                    'controls_button_icon_' + this.position,
+                    'color: #' + (AddCode_IsFollowing ? '6441a4' : 'FFFFFF')
+                )
             );
         }
     };
@@ -24407,7 +21545,7 @@ function Play_MakeControlsDefinitions() {
 
             Main_innerHTML(
                 'controls_button_icon_holder_' + this.position,
-                '<i id="controls_button_icon_' + this.position + '" class="pause_button3d icon-' + icon + '" ></i>'
+                Play_IconHtml(icon, 'controls_button_icon_' + this.position)
             );
         }
     };
@@ -25514,238 +22652,537 @@ function Play_MakeControlsDefinitions() {
     };
 }
 
-function Play_MakeControlsDOM() {
-    var div,
-        doc = Main_getElementById('controls_holder'),
-        fragment = document.createDocumentFragment(),
-        keys = Object.keys(Play_controls),
-        i = 0,
-        len = keys.length;
+/*
+ * SmartTwitchTV - Player end-of-stream dialog and stay/host flow
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
 
-    Main_emptyWithEle(doc);
-    Play_controlsSize = -1;
+function Play_PrepareshowEndDialog(PlayVodClip) {
+    Play_hideChat();
 
-    for (i; i < len; i++) {
-        div = document.createElement('div');
-        div.className = 'controls_button_holder';
-        div.setAttribute('id', 'controls_' + i);
-
-        div.innerHTML =
-            '<div id="controls_button_' +
-            i +
-            '" class="controls_button"><div id="controls_button_icon_holder_' +
-            i +
-            (Play_controls[i].offsetY ? '" style="transform: translateY(' + Play_controls[i].offsetY + '%);"' : '"') +
-            '><i id="controls_button_icon_' +
-            i +
-            '" class="pause_button3d icon-' +
-            Play_controls[i].icons +
-            '" ></i></div></div><div id="controls_text_holder' +
-            i +
-            '" class="controls_text_title_holder" style="opacity: 0;"><div id="controls_text_title_' +
-            i +
-            '" class="controls_button_title strokedeline" >' +
-            Play_controls[i].string +
-            '</div><div id="controls_text_summary_' +
-            i +
-            '" class="controls_button_title strokedeline" >' +
-            (Play_controls[i].values ? Play_SetControlsArrows(i) : STR_SPACE_HTML) +
-            '</div></div></div>';
-
-        fragment.appendChild(div);
-        Play_controlsSize++;
-        Play_controls[i].position = i;
-        Play_controls[i].visible = true;
-        Play_controls[i].doc = div;
-    }
-    doc.appendChild(fragment);
-
-    i = 0;
-    for (i; i < len; i++) {
-        Play_controls[i].doc_title = Main_getElementById('controls_text_title_' + i);
-        Play_controls[i].doc_name = Main_getElementById('controls_name_' + i);
-        Play_controls[i].doc_up = Main_getElementById('control_arrow_up_' + i);
-        Play_controls[i].doc_down = Main_getElementById('control_arrow_down' + i);
-        Play_controls[i].button = Main_getElementById('controls_button_' + i);
-        Play_controls[i].button_text = Main_getElementById('controls_text_holder' + i);
-
-        if (Play_controls[i].bottomArrows) Play_BottomArrows(i);
-        if (Play_controls[i].setLabel) Play_controls[i].setLabel();
+    if (Play_isControlsDialogVisible) {
+        Play_HideControlsDialog();
     }
 
-    Play_ResetLowlatency();
-    Play_ResetSpeed();
-    Play_ChatDelayPosition = Play_ChatDelayValue > 1 ? Play_controls[Play_controlsChatDelay].values[Play_ChatDelayValue] * 1000 : Play_ChatDelayValue;
-    Play_ResetProxy();
+    Play_hidePanelFull(PlayVodClip);
+
+    if (!Play_IsWarning) Play_HideWarningDialog();
+
+    Play_HideBufferDialog();
+    Play_CleanHideExit();
+
+    if (PlayVodClip === 3 && PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))) {
+        Play_EndIconsRemoveFocus();
+        Play_EndCounter = -1;
+    }
+
+    Play_EndIconsAddFocus();
 }
 
-function Play_SetControlsArrows(key) {
-    return (
-        '<div id="controls_arrows_' +
-        key +
-        '" style="max-height: 3ch; font-size: 50%; display: inline-block; vertical-align: middle;">' +
-        '<div style="display: inline-block;"><div id="control_arrow_up_' +
-        key +
-        '" class="up"></div><div id="control_arrow_down' +
-        key +
-        '" class="down"></div></div></div>&nbsp;<div id="controls_name_' +
-        key +
-        '" class="arrows_text">' +
-        Play_controls[key].values[Play_controls[key].defaultValue] +
-        '</div>'
-    );
-}
+function Play_EndCheckPreview(PlayVodClip) {
+    //Check if the video that ends is the same focused
+    if (PlayVodClip === 1) {
+        //live
 
-var Play_AppleEssentialControls = null;
+        Play_PreviewVideoEnded = Play_CheckPreviewLive(true);
+    } else if (PlayVodClip === 2) {
+        //vod
 
-function Play_SetControlsVisibility(prop) {
-    var isMainBar = prop === 'ShowInLive' || prop === 'ShowInVod' || prop === 'ShowInClip';
-    if (isMainBar && !Play_AppleEssentialControls) {
-        Play_AppleEssentialControls = {};
-        Play_AppleEssentialControls[Play_controlsBack] = true;
-        Play_AppleEssentialControls[Play_controlsChanelCont] = true;
-        Play_AppleEssentialControls[Play_controlsFollow] = true;
-        Play_AppleEssentialControls[Play_controlsQuality] = true;
-        Play_AppleEssentialControls[Play_controlsChat] = true;
-        Play_AppleEssentialControls[Play_controlsChatSettings] = true;
-        Play_AppleEssentialControls[Play_controlsAudio] = true;
-        Play_AppleEssentialControls[Play_MultiStream] = true;
-        Play_AppleEssentialControls[Play_controlsSpeed] = true;
-        Play_AppleEssentialControls[Play_controlsChapters] = true;
-    }
-
-    for (var key in Play_controls) {
-        var ctrl = Play_controls[key];
-        var shouldBeVisible = !!ctrl[prop] && (!isMainBar || !!Play_AppleEssentialControls[key]);
-        if (ctrl.visible !== shouldBeVisible) {
-            ctrl.doc.style.display = shouldBeVisible ? '' : 'none';
-            ctrl.visible = shouldBeVisible;
-        }
-    }
-
-    if (!Play_controls[Play_PanelCounter].visible) {
-        Play_IconsResetFocus();
+        Play_PreviewVideoEnded = PlayVod_CheckPreviewVod();
+    } else if (PlayVodClip === 3) {
+        Play_PreviewVideoEnded = PlayClip_CheckPreviewClip();
     }
 }
 
-function Play_KeyChatSizeChage() {
-    Play_ChatSizeValue++;
-    if (Play_ChatSizeValue > Play_MaxChatSizeValue) {
-        Play_ChatSizeValue = 0;
-        Play_ChatPositionConvert(false);
-    } else if (Play_ChatSizeValue === Play_MaxChatSizeValue) Play_ChatPositionConvert(true);
-    Play_ChatSize(true);
-    Play_controls[Play_controlsChatSize].defaultValue = Play_ChatSizeValue;
-    Play_controls[Play_controlsChatSize].bottomArrows();
-    Play_controls[Play_controlsChatSize].setLabel();
+function Play_showEndDialog(PlayVodClip) {
+    UserLiveFeed_SetHoldUp();
+    Play_EndFocus = true;
+    UserLiveFeed_PreventHide = true;
+    UserLiveFeed_clearHideFeed();
+    //Skip transitions when showing end dialog
+    UserLiveFeed_FeedHolderDocId.style.transition = 'none';
+    UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
+    UserLiveFeed_ShowFeed();
+
+    if (Settings_Obj_default('app_animations')) {
+        Main_setTimeout(function () {
+            UserLiveFeed_FeedHolderDocId.style.transition = '';
+        }, 10);
+    }
+
+    if (Play_HasLive && PlayClip_SetOpenLiveData.length) {
+        PlayClip_NextImg(Play_BottonIcons_End_Live_Img, PlayClip_SetOpenLiveData[0].replace('{width}x{height}', Main_VideoSize) + Main_randomImg);
+    }
+
+    Play_EndCheckPreview(PlayVodClip);
+
+    Main_ShowElementWithEle(Play_EndDialogElem);
+
+    Main_values.Play_WasPlaying = 0;
+    Main_SaveValues();
 }
 
-function Play_KeyChatPosChage() {
-    Play_ChatPositions++;
-    Play_ChatPosition();
-    Play_controls[Play_controlsChatPos].defaultValue = Play_ChatPositions;
-    Play_controls[Play_controlsChatPos].setLabel();
+function Play_HideEndDialog() {
+    Play_EndFocus = false;
+    Main_HideElementWithEle(Play_EndDialogElem);
+    Play_EndTextClear();
+    Play_EndIconsResetFocus();
 }
 
-function Play_BottomOptionsPressed(PlayVodClip) {
-    if (Play_controls[Play_PanelCounter].enterKey) {
-        Play_controls[Play_PanelCounter].enterKey(PlayVodClip);
+function Play_isEndDialogVisible() {
+    return Main_isElementShowingWithEle(Play_EndDialogElem);
+}
+
+function Play_EndIconsResetFocus() {
+    Play_EndIconsRemoveFocus();
+    Play_EndCounter = 0;
+    Play_EndIconsAddFocus();
+}
+
+function Play_EndIconsAddFocus() {
+    Main_AddClass('dialog_end_' + Play_EndCounter, 'dialog_end_icons_focus');
+
+    if (Play_EndCounter === -1 && PlayClip_HasNext && PlayClip_isOn) {
+        Main_ShowElement('end_next_img_holder_-1');
+        Main_HideElement('end_live_img_holder_1');
+        Main_HideElement('end_vod_img_holder_2');
+    } else if (Play_EndCounter === 1 && Play_HasLive && (PlayClip_isOn || PlayVod_isOn)) {
+        Main_ShowElement('end_live_img_holder_1');
+        Main_HideElement('end_next_img_holder_-1');
+        Main_HideElement('end_vod_img_holder_2');
+    } else if (Play_EndCounter === 2 && PlayClip_HasVOD && PlayClip_isOn) {
+        Main_ShowElement('end_vod_img_holder_2');
+        Main_HideElement('end_live_img_holder_1');
+        Main_HideElement('end_next_img_holder_-1');
     } else {
-        Play_ResetPanel(PlayVodClip);
+        Main_HideElement('end_vod_img_holder_2');
+        Main_HideElement('end_live_img_holder_1');
+        Main_HideElement('end_next_img_holder_-1');
     }
 }
 
-function Play_ResetPanel(PlayVodClip) {
-    Play_clearHidePanel();
-    if (PlayVodClip === 1) Play_setHidePanel();
-    else if (PlayVodClip === 2) PlayVod_setHidePanel();
-    else if (PlayVodClip === 3) PlayClip_setHidePanel();
+function Play_EndIconsRemoveFocus() {
+    Main_RemoveClass('dialog_end_' + Play_EndCounter, 'dialog_end_icons_focus');
 }
 
-function Play_BottomUpDown(PlayVodClip, adder) {
-    if (Play_controls[Play_PanelCounter].updown) {
-        Play_controls[Play_PanelCounter].updown(adder, PlayVodClip);
-    } else if (adder === 1 && (PlayVodClip > 1 || !Play_StayDialogVisible())) {
-        PlayVod_PanelY--;
-        Play_BottomIconsFocus();
-    }
-}
+function Play_EndText(PlayVodClip) {
+    if (PlayVodClip === 1) Play_DialogEndText = Play_data.data[1] + ' ' + STR_LIVE;
+    else if (PlayVodClip === 2) Play_DialogEndText = Main_values.Main_selectedChannelDisplayname + ' VOD';
+    else if (PlayVodClip === 3) Play_DialogEndText = Main_values.Main_selectedChannelDisplayname + STR_CLIP;
 
-function Play_IconsAddFocus() {
-    Main_AddClassWithEle(Play_controls[Play_PanelCounter].button, Play_BottonIcons_Focus_Class);
+    Play_DialogEndText = Main_ReplaceLargeFont(Play_DialogEndText);
 
-    Play_controls[Play_PanelCounter].button_text.style.opacity = '1';
-
-    if (Play_controls[Play_PanelCounter].isChat && (!Play_isChatShown() || !Play_isFullScreen)) {
-        Play_controls[Play_controlsChat].button_text.style.opacity = '1';
-    } else if (Play_PanelCounter !== Play_controlsChat && !Play_controls[Play_PanelCounter].isChat) {
-        Play_controls[Play_controlsChat].button_text.style.opacity = '0';
-    }
-}
-
-function Play_IconsRemoveFocus() {
-    Main_RemoveClassWithEle(Play_controls[Play_PanelCounter].button, Play_BottonIcons_Focus_Class);
-    Play_controls[Play_PanelCounter].button_text.style.opacity = '0';
-    //in case chat is disable and the warning is showing because some chat option was selected
-    Play_controls[Play_controlsChat].button_text.style.opacity = '0';
-}
-
-function Play_BottomLeftRigt(PlayVodClip, adder, skipRemoveFocus) {
-    if (!skipRemoveFocus) Play_IconsRemoveFocus();
-
-    Play_PanelCounter += adder;
-
-    if (Play_PanelCounter > Play_controlsSize) Play_PanelCounter = 0;
-    else if (Play_PanelCounter < 0) Play_PanelCounter = Play_controlsSize;
-
-    if (!Play_controls[Play_PanelCounter].visible) {
-        Play_BottomLeftRigt(PlayVodClip, adder, true);
+    if (Play_EndTextCounter === -2) {
+        //disable
+        Play_EndTextClear();
         return;
     }
 
-    Play_IconsAddFocus();
-}
+    Main_innerHTML(
+        'dialog_end_stream_text',
+        Play_DialogEndText +
+            STR_IS_OFFLINE +
+            STR_BR +
+            (PlayVodClip === 3 && PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))
+                ? STR_PLAY_NEXT_IN
+                : STR_STREAM_END) +
+            Play_EndTextCounter +
+            '...'
+    );
 
-function Play_BottomShow(position) {
-    Play_controls[position].doc.style.display = '';
-    Play_controls[position].visible = true;
-}
+    if (Play_isEndDialogVisible()) {
+        Play_EndTextCounter--;
 
-function Play_BottomHide(position) {
-    Play_controls[position].doc.style.display = 'none';
-    Play_controls[position].visible = false;
-}
+        if (Play_EndTextCounter === -1) {
+            Main_innerHTML('dialog_end_stream_text', Play_DialogEndText + STR_IS_OFFLINE + STR_BR + STR_STREAM_END + '0...');
+            Play_CleanHideExit();
+            Play_hideChat();
+            //The content may have refreshed so re-check
+            if (Play_PreviewVideoEnded) Play_EndCheckPreview(PlayVodClip);
 
-function Play_BottomArrows(position, skip_name) {
-    var doc_up = Play_controls[position].doc_up,
-        doc_down = Play_controls[position].doc_down;
-
-    if (Play_controls[position].values.length === 1) {
-        doc_up.classList.add('hide');
-        doc_down.classList.add('hide');
-    } else if (!Play_controls[position].defaultValue) {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
-
-        doc_up.style.opacity = '1';
-        doc_down.style.opacity = '0.2';
-    } else if (Play_controls[position].defaultValue === Play_controls[position].values.length - 1) {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
-
-        doc_up.style.opacity = '0.2';
-        doc_down.style.opacity = '1';
+            if (PlayVodClip === 1) {
+                PlayExtra_PicturePicture = false;
+                PlayExtra_data = JSON.parse(JSON.stringify(Play_data_base));
+                Play_shutdownStream();
+            } else if (PlayVodClip === 2) PlayVod_shutdownStream();
+            else if (PlayVodClip === 3) {
+                if (PlayClip_HasNext && (PlayClip_All || Settings_Obj_default('clip_autoPlayNext'))) PlayClip_PlayNext();
+                else PlayClip_shutdownStream();
+            }
+        } else {
+            Play_EndTextID = Main_setTimeout(
+                function () {
+                    Play_EndText(PlayVodClip);
+                },
+                1000,
+                Play_EndTextID
+            );
+        }
     } else {
-        doc_up.classList.remove('hide');
-        doc_down.classList.remove('hide');
+        //wait to show to start the counter
+        Play_EndTextID = Main_setTimeout(
+            function () {
+                Play_EndText(PlayVodClip);
+            },
+            50,
+            Play_EndTextID
+        );
+    }
+}
 
-        doc_up.style.opacity = '1';
-        doc_down.style.opacity = '1';
+function Play_EndTextClear() {
+    Main_clearTimeout(Play_EndTextID);
+    Main_innerHTML('dialog_end_stream_text', Play_DialogEndText + STR_IS_OFFLINE + STR_BR + STR_STREAM_END_EXIT);
+}
+
+function Play_EndDialogPressed(PlayVodClip) {
+    var canHide = true;
+
+    if (Play_EndCounter === -1 && PlayClip_HasNext) {
+        PlayClip_PlayNext();
+    } else if (!Play_EndCounter) {
+        if (PlayVodClip === 2) {
+            if (!PlayVod_qualities.length) {
+                canHide = false;
+                Play_showWarningDialog(STR_CLIP_FAIL, 2000);
+            } else {
+                PlayVod_replay = true;
+                PlayVod_Start();
+                PlayVod_currentTime = 0;
+                Chat_offset = 0;
+                Chat_Init();
+            }
+        } else if (PlayVodClip === 3) {
+            if (!PlayClip_qualities.length) {
+                canHide = false;
+                Play_showWarningDialog(STR_CLIP_FAIL, 2000);
+            } else {
+                PlayClip_replayOrNext = true;
+                PlayClip_replay = true;
+                PlayClip_Start();
+            }
+        }
+    } else if (Play_EndCounter === 1) {
+        if (Main_values.Play_isHost) {
+            Play_OpenHost();
+        } else if (PlayVodClip === 1) {
+            Play_StartStay();
+        } else if (PlayVodClip === 2 || PlayVodClip === 3) {
+            canHide = false;
+            Play_ClipCheckIfIsLive(Main_values.Main_selectedChannel);
+        }
+    } else if (Play_EndCounter === 2) {
+        if (PlayVodClip === 1) {
+            Main_values_Play_data = Play_VodObj.data;
+            Play_ClearPP();
+            PlayVod_PreshutdownStream();
+            Main_OPenAsVod(Play_VodObj);
+        } else if (PlayVodClip === 3) {
+            PlayClip_OpenVod();
+            if (!PlayClip_HasVOD) canHide = false;
+        }
+    } else if (Play_EndCounter === 3) {
+        Play_OpenChannel(PlayVodClip);
+    } else if (Play_EndCounter === 4) {
+        Play_OpenGame(PlayVodClip);
+        if (Play_data.data[3] === '') canHide = false;
     }
 
-    if (!skip_name) {
-        Main_textContentWithEle(Play_controls[position].doc_name, Play_controls[position].values[Play_controls[position].defaultValue]);
+    if (canHide) {
+        Play_HideEndDialog();
+        UserLiveFeed_Hide();
+        UserLiveFeed_PreventHide = false;
     }
+    Play_EndDialogEnter = 0;
+}
+
+function Play_EndSet(PlayVodClip) {
+    if (!PlayVodClip) {
+        // Play is hosting
+        Play_EndIconsRemoveFocus();
+        Play_EndCounter = 1;
+        Play_EndIconsAddFocus();
+        Main_SetStyleById('dialog_end_-1', 'display', 'none');
+        Main_SetStyleById('dialog_end_0', 'display', 'none');
+        Main_SetStyleById('dialog_end_2', 'display', 'none');
+        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
+        Main_textContent('dialog_end_live_text_1', STR_OPEN_HOST);
+
+        Play_EndTextsReset();
+        Main_innerHTML('end_channel_name_text_3', Play_data.data[1]);
+        Main_innerHTML(
+            'end_live_title_text_1',
+            Main_ReplaceLargeFont(Play_data.data[1] + STR_IS_NOW + STR_USER_HOSTING + Play_TargetHost.displayName)
+        );
+    } else if (PlayVodClip === 1) {
+        // Live
+        Play_EndIconsRemoveFocus();
+        Play_EndCounter = 1;
+        Play_EndIconsAddFocus();
+        Main_SetStyleById('dialog_end_-1', 'display', 'none');
+        Main_SetStyleById('dialog_end_0', 'display', 'none');
+        Main_SetStyleById('dialog_end_2', 'display', 'none');
+        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
+        Play_EndTextsReset();
+        Play_HasVod = false;
+
+        if (AddUser_IsUserSet()) {
+            var historyPos = Main_history_GetById('live', Play_data.data[7]);
+            if (historyPos) {
+                Play_VodObj = historyPos;
+
+                if (Play_VodObj.vodid) {
+                    Main_textContent('dialog_end_vod_text_2', STR_OPEN_LAST_BROADCAST);
+                    Main_SetStyleById('dialog_end_2', 'display', 'inline-block');
+                    Main_innerHTML('end_vod_name_text_2', Play_VodObj.data[1]);
+                    Main_textContent('end_vod_title_text_2', Play_VodObj.data[2]);
+                    Play_HasVod = true;
+                }
+            }
+        }
+
+        Main_innerHTML('end_channel_name_text_3', Play_data.data[1]);
+        Main_textContent('dialog_end_live_text_1', STR_STAY_OPEN);
+        Main_innerHTML('end_live_title_text_1', STR_STAY_OPEN_SUMMARY);
+    } else if (PlayVodClip === 2) {
+        // vod
+        Play_EndIconsResetFocus();
+        Main_SetStyleById('dialog_end_-1', 'display', 'none');
+        Main_SetStyleById('dialog_end_0', 'display', 'inline-block');
+        Main_SetStyleById('dialog_end_2', 'display', 'none');
+        Play_EndTextsSetHasLive();
+
+        Main_innerHTML('end_replay_name_text_0', Main_values.Main_selectedChannelDisplayname);
+        Main_innerHTML('end_replay_title_text_0', ChannelVod_title);
+
+        Main_textContent('end_vod_name_text_2', '');
+        Main_textContent('end_vod_title_text_2', '');
+
+        Main_innerHTML('end_channel_name_text_3', Main_values.Main_selectedChannelDisplayname);
+    } else if (PlayVodClip === 3) {
+        // clip
+
+        Play_EndIconsResetFocus();
+        Main_SetStyleById('dialog_end_-1', 'display', PlayClip_HasNext ? 'inline-block' : 'none');
+        Main_SetStyleById('dialog_end_0', 'display', 'inline-block');
+        Main_textContent('dialog_end_vod_text_2', PlayClip_HasVOD ? STR_OPEN_BROADCAST : STR_NO_BROADCAST);
+        Play_EndTextsSetHasLive();
+        Main_SetStyleById('dialog_end_2', 'display', 'inline-block');
+
+        Main_innerHTML('end_replay_name_text_0', Main_values.Main_selectedChannelDisplayname);
+        Main_innerHTML('end_replay_title_text_0', ChannelClip_title);
+
+        Main_innerHTML('end_vod_name_text_2', Main_values.Main_selectedChannelDisplayname);
+
+        Main_innerHTML('end_channel_name_text_3', Main_values.Main_selectedChannelDisplayname);
+    }
+    Main_textContent('end_game_name_text_4', Play_data.data[3]);
+}
+
+function Play_EndTextsReset() {
+    Main_textContent('end_replay_name_text_0', '');
+    Main_textContent('end_replay_title_text_0', '');
+    Main_textContent('end_vod_name_text_2', '');
+    Main_textContent('end_vod_title_text_2', '');
+    Main_textContent('end_live_title_text_1', '');
+    Main_textContent('end_live_name_text_1', '');
+}
+
+function Play_EndTextsSetHasLive() {
+    if (Play_HasLive && PlayClip_SetOpenLiveData.length) {
+        Main_innerHTML('dialog_end_live_text_1', PlayClip_SetOpenLiveData[1]);
+
+        Main_innerHTML(
+            'end_live_title_text_1',
+            (PlayClip_SetOpenLiveData[3] !== STR_IS_LIVE ? STR_PLAYING + PlayClip_SetOpenLiveData[3] + ', ' : '') +
+                STR_SINCE +
+                PlayClip_SetOpenLiveData[11] +
+                STR_SPACE_HTML +
+                STR_FOR +
+                PlayClip_SetOpenLiveData[4] +
+                STR_SPACE_HTML +
+                Main_GetViewerStrings(PlayClip_SetOpenLiveData[13])
+        );
+
+        Main_innerHTML('end_live_name_text_1', Play_controls[Play_controlsOpenLive].string);
+
+        Main_SetStyleById('dialog_end_1', 'display', 'inline-block');
+        Main_SetStyleById('end_next_img_holder_-1', 'transform', 'translate(-5%, -104%)');
+    } else {
+        Main_SetStyleById('dialog_end_1', 'display', 'none');
+        Main_SetStyleById('end_next_img_holder_-1', 'transform', 'translate(-24.5%, -104%)');
+    }
+}
+
+function Play_OpenHost() {
+    Play_data.DisplayNameHost = Play_TargetHost.displayName + STR_USER_HOSTED_BY + Play_data.data[1];
+    Play_data.data[6] = Play_TargetHost.login;
+    Play_data.data[1] = Play_TargetHost.displayName;
+    Play_PreshutdownStream(false);
+
+    Main_PlayHandleKeyDown();
+
+    Play_data.data[14] = Play_TargetHost.id;
+
+    Play_Start();
+}
+
+function Play_StayDialogVisible() {
+    return Main_isElementShowing('play_dialog_retry');
+}
+
+function Play_StopStay() {
+    Main_clearTimeout(Play_StartStayTryId);
+    Main_HideElement('play_dialog_retry');
+    if (Main_IsOn_OSInterface) {
+        Play_SetSceneBackground(null, true);
+    }
+}
+
+function Play_StartStayHidebottom() {
+    Play_SetControlsVisibility('ShowInStay');
+    Main_HideElementWithEle(Play_BottonIcons_Progress_PauseHolder);
+}
+
+function Play_StartStayShowBottom() {
+    Main_ShowElementWithEle(Play_BottonIcons_Progress_PauseHolder);
+}
+
+function Play_StayGetStreamerInfo() {
+    var theUrl = Main_helix_api + 'users?id=' + Play_data.data[14];
+
+    BaseXmlHttpGet(theUrl, Play_StayGetStreamerInfoSucess, noop_fun, null, 0, true);
+}
+
+function Play_StayGetStreamerInfoSucess(responseText) {
+    var channel = JSON.parse(responseText).data[0];
+    var img = channel.offline_image_url;
+    Play_SetSceneBackground(img ? img : IMG_404_BANNER);
+}
+
+function Play_StartStay() {
+    if (!ChatLive_loaded[0]) ChatLive_Init(0);
+    Play_CheckFollow(Play_data.data[14]);
+    Play_ChatEnable = true;
+    Play_HideBufferDialog();
+    if (Main_IsOn_OSInterface) OSInterface_stopVideo();
+    OSInterface_mKeepScreenOn(true);
+    Play_StartStayHidebottom();
+    ChatLive_Latency[0] = 0;
+    ChatLive_Latency[1] = 0;
+    Play_showChat();
+    Play_data.watching_time = new Date().getTime();
+
+    Main_innerHTML('play_dialog_retry_text', STR_STAY_CHECK + STR_BR + 1);
+    Main_ShowElement('play_dialog_retry');
+
+    Play_StartStayTryId = Main_setTimeout(
+        function () {
+            Play_StartStayCheck(1);
+        },
+        1000,
+        Play_StartStayTryId
+    );
+
+    //Reset play data and info panel
+    Play_data.data[2] = STR_SPACE_HTML;
+    Play_data.data[3] = '';
+    Play_data.data[4] = '';
+    Play_data.data[5] = '';
+    Play_data.data[11] = '';
+    Play_data.data[12] = 0;
+    Play_data.data[13] = 0;
+    Play_UpdateMainStreamDiv();
+    Play_StayGetStreamerInfo();
+}
+
+function Play_StartStayCheck(time) {
+    time--;
+    Main_innerHTML(
+        'play_dialog_retry_text',
+        (Play_StartStayTryedResult !== '' ? STR_STAY_CHECK_LAST + STR_BR + Play_StartStayTryedResult + STR_BR + STR_BR : '') +
+            STR_STAY_CHECK +
+            STR_BR +
+            time
+    );
+
+    Play_StartStayTryId = Main_setTimeout(
+        function () {
+            if (time < 1) Play_StartStayStartCheck();
+            else Play_StartStayCheck(time);
+        },
+        1000,
+        Play_StartStayTryId
+    );
+}
+
+function Play_StartStayStartCheck() {
+    Main_innerHTML('play_dialog_retry_text', STR_STAY_CHECKING);
+    if (Main_IsOn_OSInterface) Play_StayCheckLive();
+    else Play_StayCheckLiveErrorFinish();
+}
+
+function Play_StayCheckLive() {
+    Play_loadDataId = new Date().getTime();
+
+    PlayHLS_GetPlayListAsync(true, Play_data.data[6], Play_loadDataId, null, Play_StayCheckLiveResult);
+}
+
+function Play_StayCheckLiveResult(response) {
+    if (Play_isOn && response) {
+        var responseObj = JSON.parse(response);
+
+        if (responseObj.checkResult > 0 && responseObj.checkResult === Play_loadDataId) {
+            Play_StayCheckLiveResultEnd(JSON.parse(response));
+        }
+    }
+}
+
+function Play_StayCheckLiveResultEnd(responseObj) {
+    if (responseObj.status === 200) {
+        Main_HideElement('play_dialog_retry');
+
+        Play_StartStayShowBottom();
+        Play_StopStay();
+        Play_SetControlsVisibility('ShowInLive');
+        Play_data.AutoUrl = responseObj.url;
+        Play_loadDataSuccessEnd(responseObj.responseText, false, true);
+        Play_ShowPanelStatus(1);
+        Main_values.Play_WasPlaying = 1;
+        Main_SaveValues();
+
+        //Update stream info after 10s as the information may not be correct right after stream comes back online
+        Main_setTimeout(function () {
+            if (Play_isOn && !Play_StayDialogVisible()) Play_updateStreamInfo();
+        }, 10000);
+
+        return;
+    } else if (responseObj.status === 1 || responseObj.status === 403 || responseObj.status === 404 || responseObj.status === 410) {
+        //404 = off line
+        //403 = forbidden access
+        //410 = api v3 is gone use v5 bug
+        Play_StayCheckLiveErrorFinish(responseObj.status === 403 || responseObj.status === 1);
+        return;
+    }
+
+    Play_StayCheckLiveErrorFinish();
+}
+
+function Play_StayCheckLiveErrorFinish(Isforbiden) {
+    Play_StartStayTryedResult = Isforbiden ? STR_FORBIDDEN : STR_STAY_IS_OFFLINE;
+
+    Main_innerHTML(
+        'play_dialog_retry_text',
+        STR_STAY_CHECK_LAST + STR_BR + Play_StartStayTryedResult + STR_BR + STR_BR + STR_STAY_CHECK + STR_BR + 10
+    );
+
+    Play_StartStayTryId = Main_setTimeout(
+        function () {
+            Play_StartStayCheck(10);
+        },
+        1000,
+        Play_StartStayTryId
+    );
 }
 
 function Play_showVodDialog(isFromVod) {
@@ -25757,6 +23194,474 @@ function Play_showVodDialog(isFromVod) {
     Main_innerHTML('dialog_vod_saved_text', STR_FROM + Play_timeMs(PlayVod_VodOffset * 1000));
     Main_ShowElement('dialog_vod_start');
 }
+
+/*
+ * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
+ *
+ * This file is part of SmartTwitchTV <https://github.com/fgl27/SmartTwitchTV>
+ *
+ * SmartTwitchTV is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SmartTwitchTV is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with SmartTwitchTV.  If not, see <https://github.com/fgl27/SmartTwitchTV/blob/master/LICENSE>.
+ *
+ */
+
+//Etc player fun and controls
+var Play_MultiChatBeffore;
+var Play_isFullScreenOld = null;
+var Play_FullScreenSize = 3;
+var Play_FullScreenPosition = 1;
+var Play_ScreeIsOff = false;
+
+function Play_screeOn() {
+    if (!Play_ScreeIsOff) {
+        return;
+    }
+
+    Play_ScreeIsOff = false;
+    Settings_ScreenOn();
+}
+
+function Play_SetControlsVisibilityPlayer(PlayVodClip) {
+    if (PlayVodClip === 1) {
+        if (Play_StayDialogVisible()) Play_SetControlsVisibility('ShowInStay');
+        else if (Play_MultiEnable) Play_SetControlsVisibility('ShowInMulti');
+        else if (PlayExtra_PicturePicture) Play_SetControlsVisibility('ShowInPP');
+        else Play_SetControlsVisibility('ShowInLive');
+    } else if (PlayVodClip === 2) {
+        Play_SetControlsVisibility('ShowInVod');
+        if (PlayVod_ChaptersArray.length) Play_BottomShow(Play_controlsChapters);
+        if (Play_HasLive) Play_BottomShow(Play_controlsOpenLive);
+    } else if (PlayVodClip === 3) {
+        Play_SetControlsVisibility('ShowInClip');
+        if (PlayClip_HasVOD) Play_BottomShow(Play_controlsOpenVod);
+        if (Play_HasLive) Play_BottomShow(Play_controlsOpenLive);
+    }
+}
+
+function Play_PreviewUpDown(key, obj, adder) {
+    obj.defaultValue += adder;
+
+    if (obj.defaultValue < 0) obj.defaultValue = 0;
+    else if (obj.defaultValue > obj.values.length - 1) obj.defaultValue = obj.values.length - 1;
+
+    obj.bottomArrows();
+
+    Settings_value[key].defaultValue = obj.defaultValue;
+    Main_setItem(key, obj.defaultValue + 1);
+}
+
+function Play_ResetLowlatency() {
+    Play_A_Control(Play_LowLatency, Play_controlsLowLatency);
+    Main_textContentWithEle(
+        Play_controls[Play_controlsLowLatency].doc_title,
+        STR_LOWLATENCY_ENABLE_ARRAY[Play_controls[Play_controlsLowLatency].defaultValue]
+    );
+}
+
+function Play_ResetSpeed() {
+    Play_A_Control(Play_CurrentSpeed, Play_controlsSpeed);
+    Main_textContentWithEle(
+        Play_controls[Play_controlsSpeed].doc_title,
+        STR_SPEED + ' - ' + Play_controls[Play_controlsSpeed].values[Play_controls[Play_controlsSpeed].defaultValue] + 'x'
+    );
+}
+
+function Play_ResetProxy() {
+    Play_A_Control(Settings_get_enabled_Proxy(), Play_controlsProxy);
+}
+
+function Play_ResetQualityControls() {
+    if (Play_MultiEnable) {
+        Play_A_Control(0, Play_controlsQualityMulti);
+    } else {
+        Play_A_Control(2, Play_controlsQualityMini);
+    }
+}
+
+function Play_A_Control(value, control) {
+    //After setting we only reset this if the app is close/re opened
+    Play_controls[control].defaultValue = value;
+    if (Play_controls[control].bottomArrows) Play_controls[control].bottomArrows();
+    Play_controls[control].setLabel();
+}
+
+function Play_SetFullScreen(isFull) {
+    var changed = Play_isFullScreenOld !== Play_isFullScreen;
+    Play_isFullScreenOld = Play_isFullScreen;
+
+    if (isFull) {
+        if (changed) {
+            Play_ResStoreChatFullScreen();
+        }
+    } else {
+        if (changed) {
+            Play_StoreChatFullScreen();
+        }
+
+        Play_SetChatSideBySide();
+    }
+
+    if (Main_IsOn_OSInterface) {
+        if (PlayExtra_PicturePicture) {
+            OSInterface_mupdatesizePP(Play_isFullScreen);
+        } else {
+            OSInterface_mupdatesize(Play_isFullScreen);
+        }
+    }
+
+    Main_setItem('Play_isFullScreen', Play_isFullScreen);
+}
+
+var Play_ChatFullScreenSizes = [
+    [
+        //video on the rigth
+        {
+            width: '9.7%',
+            left: '0.2%'
+        },
+        {
+            width: '14.7%',
+            left: '0.2%'
+        },
+        {
+            width: '19.7%',
+            left: '0.2%'
+        },
+        {
+            width: '24.7%',
+            left: '0.2%'
+        },
+        {
+            width: '29.7%',
+            left: '0.2%'
+        },
+        {
+            width: '34.7%',
+            left: '0.2%'
+        },
+        {
+            width: '39.7%',
+            left: '0.2%'
+        }
+    ],
+    [
+        //video on the left
+        {
+            width: '9.7%',
+            left: '90.1%'
+        },
+        {
+            width: '14.7%',
+            left: '85.1%'
+        },
+        {
+            width: '19.7%',
+            left: '80.1%'
+        },
+        {
+            width: '24.7%',
+            left: '75.1%'
+        },
+        {
+            width: '29.7%',
+            left: '70.1%'
+        },
+        {
+            width: '34.7%',
+            left: '65.1%'
+        },
+        {
+            width: '39.7%',
+            left: '60.1%'
+        }
+    ]
+];
+
+var Play_ChatFullScreenObj = {
+    height: '',
+    marginTop: '',
+    top: '',
+    left: '',
+    WasEnable: false,
+    controlsPos: [],
+    controlsPosDefault: 0,
+    controlsSizeDefault: 0
+};
+
+function Play_partnerIcon(name, partner, live_vod_clip, lang, rerun) {
+    var div =
+        '<div class="partnericon_div"> ' +
+        name +
+        STR_SPACE_HTML +
+        STR_SPACE_HTML +
+        '</div>' +
+        '<img class="partnericon_img' +
+        (partner ? '' : ' opacity_zero') +
+        '" alt="" src="' +
+        IMG_PARTNER +
+        '">';
+
+    if (!live_vod_clip) {
+        var isStay = Play_StayDialogVisible();
+        var text = STR_LIVE;
+
+        if (rerun) text = STR_RERUN;
+        else if (isStay) text = STR_CH_IS_OFFLINE;
+
+        div +=
+            STR_SPACE_HTML +
+            STR_SPACE_HTML +
+            '<div class="partnericon_text" style="background: #' +
+            (rerun || isStay ? 'FFFFFF; color: #000000;' : 'E21212;') +
+            '">' +
+            STR_SPACE_HTML +
+            STR_SPACE_HTML +
+            text +
+            STR_SPACE_HTML +
+            STR_SPACE_HTML +
+            '</div>';
+    } else if (live_vod_clip === 1) {
+        div += STR_SPACE_HTML + STR_SPACE_HTML + '<div class="partnericon_text" style="background: #00a94b">&nbsp;&nbsp;VOD&nbsp;&nbsp;</div>';
+    } else {
+        div += STR_SPACE_HTML + STR_SPACE_HTML + '<div class="partnericon_text" style="background: #F05700">&nbsp;&nbsp;CLIP&nbsp;&nbsp;</div>';
+    }
+
+    return div + '<div class="lang_text">' + STR_SPACE_HTML + STR_SPACE_HTML + lang + '</div>';
+}
+
+function Play_IconsResetFocus() {
+    Play_IconsRemoveFocus();
+    Play_PanelCounter = Play_controlsDefault;
+    if (Play_isPanelShowing() && PlayVod_PanelY === 2) Play_IconsAddFocus();
+}
+
+function Play_updownquality(adder, PlayVodClip, Play_controls_Pos) {
+    var total;
+
+    if (PlayVodClip === 1) {
+        //TODO fix this reversed logic
+        Play_data.qualityIndex += adder * -1;
+        total = Play_getQualitiesCount() - 1;
+        Play_data.qualityIndex = Play_updownqualityCheckTotal(Play_data.qualityIndex, total);
+
+        Play_qualityDisplay(Play_getQualitiesCount, Play_data.qualityIndex, Play_SetHtmlQuality, Play_controls[Play_controls_Pos]);
+    } else if (PlayVodClip === 2) {
+        //TODO fix this reversed logic
+        PlayVod_qualityIndex += adder * -1;
+        total = PlayVod_getQualitiesCount() - 1;
+        PlayVod_qualityIndex = Play_updownqualityCheckTotal(PlayVod_qualityIndex, total);
+
+        Play_qualityDisplay(PlayVod_getQualitiesCount, PlayVod_qualityIndex, PlayVod_SetHtmlQuality, Play_controls[Play_controls_Pos]);
+    } else if (PlayVodClip === 3) {
+        //TODO fix this reversed logic
+        PlayClip_qualityIndex += adder * -1;
+        total = PlayClip_getQualitiesCount() - 1;
+        PlayClip_qualityIndex = Play_updownqualityCheckTotal(PlayClip_qualityIndex, total);
+
+        Play_qualityDisplay(PlayClip_getQualitiesCount, PlayClip_qualityIndex, PlayClip_SetHtmlQuality, Play_controls[Play_controls_Pos]);
+    }
+}
+
+function Play_updownqualityCheckTotal(index, total) {
+    if (index > total) return total;
+    else if (index < 0) return 0;
+
+    return index;
+}
+
+var Play_StartStayTryedResult = '';
+var Play_StartStayTryId;
+
+function Play_PlayPauseChange(State, PlayVodClip) {
+    //called by java
+    if (Play_StayDialogVisible()) return;
+
+    if (State) {
+        ChatLive_Playing = true;
+
+        if (PlayVodClip === 1) {
+            ChatLive_MessagesRunAfterPause();
+
+            //fake chat clock
+            if (!Main_IsOn_OSInterface) {
+                Chat_StartFakeClockInterval();
+            }
+        } else if (PlayClip_HasVOD) {
+            Chat_Play(Chat_Id[0]);
+        }
+
+        if (PlayVodClip === 3 && !Main_IsOn_OSInterface) {
+            clip_player.play();
+        }
+
+        if (Play_isPanelShowing()) {
+            Play_hidePanelFull(PlayVodClip);
+        }
+    } else {
+        if ((PlayVodClip > 1 && !Main_values.Play_ChatForceDisable) || !Main_IsOn_OSInterface) Chat_Pause();
+
+        ChatLive_Playing = false;
+
+        if (PlayVodClip === 3 && !Main_IsOn_OSInterface) {
+            clip_player.pause();
+        }
+
+        // Paused (VOD/clip only): keep the control panel visible, no autohide.
+        if (PlayVodClip === 2) {
+            PlayVod_showPanel(false);
+        } else if (PlayVodClip === 3) {
+            PlayClip_showPanel();
+            Play_clearHidePanel();
+        }
+    }
+
+    Main_innerHTMLWithEle(Play_BottonIcons_Pause, Play_GetPlayPauseIcon(State));
+    Play_showWarningMiddleDialog(Play_GetPlayPauseIcon(!State), 500);
+}
+
+function Play_GetPlayPauseIcon(not_playing) {
+    return (
+        '<div id="pause_button_icon_holder">' +
+        Play_IconHtml(not_playing ? 'pause' : 'play-1', 'pause_button_icon') +
+        '</div>'
+    );
+}
+
+function Play_CheckPreview() {
+    if (Play_isOn && Play_data.data.length > 0 && !Play_isEndDialogVisible() && !Play_StayDialogVisible()) {
+        if (OSInterface_getPlaybackState()) {
+            //skip update the date if not playing, this can an scenario the live has ended during Java onStop
+            Main_Set_history('live', Play_data.data);
+        }
+
+        if (Main_IsOn_OSInterface && Play_CheckPreviewLive()) {
+            Play_PreviewURL = Play_data.AutoUrl;
+            Play_PreviewResponseText = Play_data.playlist;
+            Play_PreviewId = Play_data.data[14];
+        }
+    }
+}
+
+function Play_CheckPreviewLive(SkipSidepanelFocus) {
+    var restorePreview = false;
+
+    //Side panel
+    if (Settings_Obj_default('show_side_player') && Sidepannel_isShowingUserLiveSide()) {
+        if (UserLiveFeed_loadingData[UserLiveFeedobj_UserLivePos] || !Sidepannel_ObjNotNull()) return false;
+
+        //if side panel is showing, try to find if current stream is on side panel to keep player open
+        if (!SkipSidepanelFocus && Sidepannel_Positions.hasOwnProperty(Play_data.data[14])) {
+            Main_RemoveClass(UserLiveFeed_side_ids[0] + Sidepannel_PosFeed, 'side_panel_div_focused');
+            Sidepannel_PosFeed = Sidepannel_Positions[Play_data.data[14]];
+            Sidepannel_AddFocusLiveFeed(true);
+        }
+
+        restorePreview = Main_A_equals_B(
+            UserLiveFeed_DataObj[UserLiveFeedobj_UserLivePos][Sidepannel_PosFeed][14].toString(),
+            Play_data.data[14].toString()
+        );
+
+        //live
+    } else if (Settings_Obj_default('show_live_player') && !Sidepannel_isShowingUserLive()) {
+        if (Main_values.Main_Go === Main_ChannelContent) {
+            restorePreview = ChannelContent_RestoreThumb(Play_data);
+        } else if (
+            ScreenObj[Main_values.Main_Go] && ScreenObj[Main_values.Main_Go].screenType === 0 &&
+            ScreenObj[Main_values.Main_Go].posY > -1 &&
+            !Main_ThumbOpenIsNull(
+                ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX,
+                ScreenObj[Main_values.Main_Go].ids[0]
+            )
+        ) {
+            restorePreview = Main_A_equals_B(
+                ScreenObj[Main_values.Main_Go].DataObj[
+                    ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX
+                ][14].toString(),
+                Play_data.data[14].toString()
+            );
+        }
+    }
+
+    //The content may have refreshed so re-check
+    if (Play_PreviewVideoEnded) Play_PreviewVideoEnded = restorePreview;
+
+    return restorePreview;
+}
+
+var Play_audio_enable_Before = [];
+var Play_controls = {};
+var Play_controlsSize;
+
+var temp_controls_pos = 0;
+var Play_controlsBack = temp_controls_pos++;
+var Play_controlsSearch = temp_controls_pos++;
+var Play_controlsChanelCont = temp_controls_pos++;
+var Play_controlsGameCont = temp_controls_pos++;
+var Play_controlsOpenLive = temp_controls_pos++;
+var Play_controlsOpenVod = temp_controls_pos++;
+var Play_controlsFollow = temp_controls_pos++;
+var Play_controlsSpeed = temp_controls_pos++;
+var Play_controlsExternal = temp_controls_pos++;
+var Play_controlsRewind = temp_controls_pos++;
+var Play_controlsQuality = temp_controls_pos++;
+var Play_controlsQualityMini = temp_controls_pos++;
+var Play_controlsQualityMulti = temp_controls_pos++;
+var Play_controlsScreeOff = temp_controls_pos++;
+var Play_controlsLowLatency = temp_controls_pos++;
+var Play_controlsChapters = temp_controls_pos++;
+var Play_MultiStream = temp_controls_pos++;
+var Play_controlsAudio = temp_controls_pos++;
+var Play_controlsChatSide = temp_controls_pos++;
+var Play_controlsChat = temp_controls_pos++;
+var Play_controlsChatSettings = temp_controls_pos++;
+var Play_controlsChatSend = temp_controls_pos++;
+
+var Play_controlsPlayerStatus = temp_controls_pos++;
+var Play_controlsProxy = temp_controls_pos++;
+var Play_controlsExportLog = temp_controls_pos++;
+var Play_controlsPreview = temp_controls_pos++;
+
+var Play_controlsChatForceDis = temp_controls_pos++;
+var Play_controlsChatDisShared = temp_controls_pos++;
+var Play_controlsChatDelay = temp_controls_pos++;
+var Play_controlsChatPos = temp_controls_pos++;
+var Play_controlsChatSize = temp_controls_pos++;
+var Play_controlsChatBright = temp_controls_pos++;
+var Play_controlsChatFont = temp_controls_pos++;
+
+var Play_controlsAudioAll = temp_controls_pos++;
+var Play_controlsAudio_Volume_100 = temp_controls_pos++;
+var Play_controlsAudioEna0 = temp_controls_pos++;
+var Play_controlsAudioVol0 = temp_controls_pos++;
+var Play_controlsAudioEna1 = temp_controls_pos++;
+var Play_controlsAudioVol1 = temp_controls_pos++;
+var Play_controlsAudioEna2 = temp_controls_pos++;
+var Play_controlsAudioVol2 = temp_controls_pos++;
+var Play_controlsAudioEna3 = temp_controls_pos++;
+var Play_controlsAudioVol3 = temp_controls_pos++;
+
+var Play_controlsPreviewEnable = temp_controls_pos++;
+var Play_controlsPreviewSize = temp_controls_pos++;
+var Play_controlsPreviewVolume = temp_controls_pos++;
+var Play_controlsPreviewMainVolume = temp_controls_pos++;
+var Play_controlsContentLang = temp_controls_pos++;
+var Play_controlsControls = temp_controls_pos++;
+
+var Play_controlsDefault = Play_controlsChat;
+var Play_PanelCounter = Play_controlsDefault;
+var Play_PanelCounterBefore = 0;
+
+var Play_AppleEssentialControls = null;
 
 var Play_BottonIcons_Pause;
 var Play_BottonIcons_Next;
@@ -25808,188 +23713,6 @@ var Play_dialog_warning_play;
 var Play_dialog_warning_play_text;
 
 var Play_pause_next_div;
-
-function Play_BottomIconsSet() {
-    Play_pause_next_div = Main_getElementById('pause_next_div');
-
-    Play_dialog_warning_play_middle_text = Main_getElementById('dialog_warning_play_middle_text');
-    Play_dialog_warning_play_middle = Main_getElementById('dialog_warning_play_middle');
-
-    Play_dialog_warning_play_text = Main_getElementById('dialog_warning_play_text');
-    Play_dialog_warning_play = Main_getElementById('dialog_warning_play');
-
-    Play_info_div = Main_getElementById('playerinfo');
-    Play_side_info_div = Main_getElementById('playsideinfo');
-    Play_info_quality = Main_getElementById('stream_quality');
-
-    Play_BottonIcons_Next_img = Main_getElementById('next_button_img');
-    Play_BottonIcons_Back_img = Main_getElementById('back_button_img');
-    Play_BottonIcons_End_Next_Img = Main_getElementById('end_next_img_-1');
-    Play_BottonIcons_End_Live_Img = Main_getElementById('end_live_img_1');
-    Play_BottonIcons_End_Vod_Img = Main_getElementById('end_vod_img_2');
-
-    Play_BottonIcons_Next_name = Main_getElementById('next_button_text_name');
-    Play_BottonIcons_Next_title = Main_getElementById('next_button_text_title');
-
-    Play_BottonIcons_Back_name = Main_getElementById('back_button_text_name');
-    Play_BottonIcons_Back_title = Main_getElementById('back_button_text_title');
-
-    Play_BottonIcons_End_name = Main_getElementById('end_next_button_text_name_-1');
-    Play_BottonIcons_End_title = Main_getElementById('end_next_button_text_title_-1');
-
-    Play_BottonIcons_Pause = Main_getElementById('pause_button');
-    Play_BottonIcons_Next = Main_getElementById('next_button');
-    Play_BottonIcons_Back = Main_getElementById('back_button');
-    PlayClip_HideShowNextDiv = [Play_BottonIcons_Next, Play_BottonIcons_Back];
-    Play_BottonIcons_Progress = Main_getElementById('progress_bar_div');
-    Play_BottonIcons_Next_Img_holder = Main_getElementById('next_button_img_holder');
-    Play_BottonIcons_Back_Img_holder = Main_getElementById('back_button_img_holder');
-    Play_BottonIcons_Progress_Steps = Main_getElementById('progress_bar_steps');
-    Play_BottonIcons_Progress_JumpTo = Main_getElementById('progress_bar_jump_to');
-    Play_BottonIcons_Progress_CurrentTime = Main_getElementById('progress_bar_current_time');
-    Play_BottonIcons_Progress_Duration = Main_getElementById('progress_bar_duration');
-    Play_BottonIcons_Progress_PauseHolder = Main_getElementById('progress_pause_holder');
-
-    Play_Controls_Holder = Main_getElementById('controls_holder');
-
-    Play_StreamStatus = Main_getElementById('stream_status');
-
-    Play_infoLiveTime = Main_getElementById('stream_live_time');
-    Play_infoWatchingTime = Main_getElementById('stream_watching_time');
-
-    Play_infoPPLiveTime[0] = Main_getElementById('stream_info_pp_livetime0');
-    Play_infoPPLiveTime[1] = Main_getElementById('stream_info_pp_livetime1');
-    Play_infoPPWatchingTime[0] = Main_getElementById('stream_info_pp_watching_time0');
-    Play_infoPPWatchingTime[1] = Main_getElementById('stream_info_pp_watching_time1');
-
-    for (var i = 0; i < 4; i++) {
-        Play_infoMultiLiveTime[i] = {};
-
-        Play_infoMultiLiveTime[i].small = Main_getElementById('stream_info_multi_livetime' + i);
-        Play_infoMultiLiveTime[i].big = Main_getElementById('stream_info_multi_livetimebig' + i);
-
-        Play_infoMultiWatchingTime[i] = {};
-
-        Play_infoMultiWatchingTime[i].small = Main_getElementById('stream_info_multi_watching_time' + i);
-        Play_infoMultiWatchingTime[i].big = Main_getElementById('stream_info_multi_watching_timebig' + i);
-    }
-}
-
-function Play_BottonIconsResetFocus(skipInfo) {
-    PlayVod_PanelY = 1;
-    PlayClip_EnterPos = 0;
-    Play_BottomIconsFocus(skipInfo);
-}
-
-function Play_BottomIconsFocusClear() {
-    Main_RemoveClassWithEle(Play_BottonIcons_Pause, Play_BottonIcons_Focus_Class);
-    Main_RemoveClassWithEle(Play_BottonIcons_Next, Play_BottonIcons_Focus_Class);
-    Main_RemoveClassWithEle(Play_BottonIcons_Back, Play_BottonIcons_Focus_Class);
-    Main_RemoveClassWithEle(Play_BottonIcons_Progress, Play_BottonIcons_Focus_Class);
-    Main_HideElementWithEle(Play_BottonIcons_Next_Img_holder);
-    Main_HideElementWithEle(Play_BottonIcons_Back_Img_holder);
-}
-
-function Play_BottomIconsFocus(skipInfo, checkjump, skipHide) {
-    if (PlayVod_PanelY < 0) {
-        PlayVod_PanelY = 0;
-        return;
-    }
-
-    Play_BottomIconsFocusClear();
-
-    if (!PlayVod_PanelY) {
-        //progress_bar
-
-        if (PlayClip_EnterPos) Main_RemoveClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
-
-        Play_BottonIconsHide(1);
-        Main_AddClassWithEle(Play_BottonIcons_Progress, Play_BottonIcons_Focus_Class);
-        Play_IconsRemoveFocus();
-
-        if (PlayVod_addToJump) {
-            PlayVod_jumpTime(PlayVod_TimeToJump / Play_DurationSeconds);
-            Play_BottonIcons_Progress_Steps.style.display = 'inline-block';
-        }
-    } else if (PlayVod_PanelY === 1) {
-        //pause/next/back buttons
-
-        if (!PlayClip_EnterPos) {
-            //pause
-
-            Play_BottonIconsShow(skipInfo);
-            Main_AddClassWithEle(Play_BottonIcons_Pause, Play_BottonIcons_Focus_Class);
-        } else if (PlayClip_EnterPos === 1) {
-            //next
-
-            Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
-            if (!skipHide) Play_BottonIconsHide(2);
-            Main_ShowElementWithEle(Play_BottonIcons_Next_Img_holder);
-            Main_AddClassWithEle(Play_BottonIcons_Next, Play_BottonIcons_Focus_Class);
-        } else if (PlayClip_EnterPos === -1) {
-            //back
-
-            Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
-            if (!skipHide) Play_BottonIconsHide(2);
-            Main_ShowElementWithEle(Play_BottonIcons_Back_Img_holder);
-            Main_AddClassWithEle(Play_BottonIcons_Back, Play_BottonIcons_Focus_Class);
-        }
-
-        Play_IconsRemoveFocus();
-
-        if (PlayVod_IsJumping && checkjump) Play_BottomIconsFocusResetProgress();
-
-        Play_BottonIcons_Progress_Steps.style.display = 'none';
-    } else if (PlayVod_PanelY === 2) {
-        //botton icons
-
-        if (PlayClip_EnterPos) Main_RemoveClassWithEle(Play_Controls_Holder, 'opacity_zero');
-
-        Play_BottonIconsHide(0);
-        Play_IconsAddFocus();
-        Play_BottonIcons_Progress_Steps.style.display = 'none';
-    }
-}
-
-function Play_BottomIconsFocusResetProgress() {
-    var time = OSInterface_gettime() / 1000;
-
-    PlayVod_ProgressBarrUpdateNoAnimation(time > 1.5 ? time + 1.5 : 0, Play_DurationSeconds, true);
-}
-
-function Play_BottonIconsHide(hideType) {
-    if (!hideType) {
-        Main_AddClassWithEle(Play_pause_next_div, 'opacity_zero');
-        Main_AddClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
-    } else if (hideType === 1) {
-        Main_AddClassWithEle(Play_pause_next_div, 'opacity_zero');
-        Main_AddClassWithEle(Play_Controls_Holder, 'opacity_zero');
-    } else if (hideType === 2) {
-        Main_AddClassWithEle(Play_Controls_Holder, 'opacity_zero');
-        Main_AddClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
-    }
-
-    if (!Play_StayDialogVisible()) {
-        Main_AddClassWithEle(Play_info_div, 'opacity_zero');
-
-        if (!Play_Status_Visible) Main_HideElementWithEle(Play_side_info_div);
-        else if (Play_Status_Visible === 1) Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
-    }
-}
-
-function Play_BottonIconsShow(skipInfo) {
-    requestAnimationFrame(function () {
-        Main_RemoveClassWithEle(Play_pause_next_div, 'opacity_zero');
-        Main_RemoveClassWithEle(Play_info_div, 'opacity_zero');
-        Main_RemoveClassWithEle(Play_Controls_Holder, 'opacity_zero');
-        Main_RemoveClassWithEle(Play_BottonIcons_Progress, 'opacity_zero');
-    });
-
-    if (!skipInfo) {
-        if (!Play_Status_Visible) Main_ShowElementWithEle(Play_side_info_div);
-        else if (Play_Status_Visible === 1) Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
-    }
-}
 
 var Play_data_base = {
     data: [],
@@ -26192,39 +23915,6 @@ function Play_SetSceneBackground(url, reset) {
 }
 
 var Play_controlsEventListener;
-function Play_showControlsDialog(removeEventListener) {
-    Main_clearAllPlayerEvents();
-
-    Play_controlsEventListener = removeEventListener;
-    Main_removeEventListener('keydown', removeEventListener);
-    Main_addEventListener('keydown', Play_handleKeyControls);
-    Main_ShowElement('dialog_controls_player');
-    Main_EventScreen('Controls_Player');
-}
-
-function Play_HideControlsDialog() {
-    Main_HideElement('dialog_controls_player');
-    Main_removeEventListener('keydown', Play_handleKeyControls);
-    Main_addEventListener('keydown', Play_controlsEventListener);
-}
-
-function Play_isControlsDialogVisible() {
-    return Main_isElementShowing('dialog_controls_player');
-}
-
-function Play_handleKeyControls(event) {
-    //Main_Log('Screens_handleKeyControls ' + event.keyCode);
-
-    switch (event.keyCode) {
-        case KEY_ENTER:
-        case KEY_KEYBOARD_BACKSPACE:
-        case KEY_RETURN:
-            Play_HideControlsDialog();
-            break;
-        default:
-            break;
-    }
-}
 
 /*
  * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
@@ -26689,6 +24379,184 @@ function PlayExtra_updateStreamInfo() {
 }
 
 /*
+ * SmartTwitchTV - Open live feed/stream, duration and play data restore/save
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_UpdateDuration(duration) {
+    // Called only by JAVA
+
+    if (Main_isScene1DocVisible()) {
+        if (!Sidepannel_isShowingUserLive()) {
+            Screens_LoadPreviewRestore(Main_values.Main_Go); //fix position after animation has endede after Player.STATE_READY
+        }
+    } else if (duration > 0) {
+        Play_UpdateDurationDiv(duration);
+
+        if (PlayVod_isOn) {
+            //duration may have changed update the positions
+            PlayVod_muted_segments(PlayVod_muted_segments_value, true);
+        }
+    }
+}
+
+function Play_UpdateDurationDiv(duration) {
+    Play_DurationSeconds = duration / 1000;
+
+    Main_textContentWithEle(Play_BottonIcons_Progress_Duration, Play_timeS(Play_DurationSeconds));
+}
+
+function Play_CloseBigAndSwich(error_410) {
+    Play_HideBufferDialog();
+
+    Play_showWarningMiddleDialog(error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_IS_OFFLINE, 2500);
+
+    if (PlayExtra_data.data.length > 0) {
+        if (Main_IsOn_OSInterface) OSInterface_mSwitchPlayer();
+        PlayExtra_SwitchPlayer();
+        Play_CloseSmall();
+    } else {
+        if (Main_IsOn_OSInterface) OSInterface_mClearSmallPlayer();
+        Play_EndErrorStart(error_410);
+    }
+    PlayExtra_UnSetPanel();
+}
+
+function Play_CloseSmall() {
+    PlayExtra_updateStreamInfo();
+    PlayExtra_PicturePicture = false;
+
+    if (Main_IsOn_OSInterface) {
+        OSInterface_mClearSmallPlayer();
+        Play_SetFullScreen(Play_isFullScreen);
+    }
+
+    PlayExtra_UnSetPanel();
+    Play_CleanHideExit();
+    Play_getQualities(1, false);
+}
+
+function Play_EndDialogUpDown(adder) {
+    Play_EndTextClear();
+    if (UserLiveFeed_loadingData[UserLiveFeed_FeedPosX]) return;
+
+    if (Play_EndFocus) {
+        Play_EndFocus = false;
+        Play_EndIconsRemoveFocus();
+        UserLiveFeed_FeedAddFocus(false, UserLiveFeed_FeedPosX);
+        Play_CleanHideExit();
+    } else UserLiveFeed_KeyUpDown(adder);
+}
+
+function Play_OpenLiveFeedCheck() {
+    if (Play_PreviewId || Play_CheckLiveThumb()) Play_OpenLiveFeed();
+}
+
+function Play_OpenLiveFeed() {
+    Play_SavePlayData();
+    Main_values.Play_isHost = false;
+
+    Play_OpenFeed(Play_handleKeyDown);
+}
+
+function Play_OpenFeed(keyfun) {
+    if (!Main_IsOn_OSInterface) {
+        if (PlayClip_isOn || PlayVod_isOn) {
+            PlayClip_isOn = false;
+            PlayVod_isOn = false;
+            BrowserTestStopClip();
+            Chat_Clear();
+        }
+    }
+
+    if (UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos) {
+        if (Play_MultiEnable || PlayExtra_PicturePicture) {
+            Play_showWarningMiddleDialog(STR_PP_VOD_ERROR, 2500);
+            return;
+        }
+
+        Play_PreviewOffset = OSInterface_gettimepreview();
+
+        if (Play_PreviewId && Main_IsOn_OSInterface) {
+            OSInterface_ReuseFeedPlayer(Play_PreviewURL, Play_PreviewResponseText, 2, Play_PreviewOffset, 0);
+        }
+
+        UserLiveFeed_Hide(Play_PreviewId);
+
+        Play_data = JSON.parse(JSON.stringify(Play_data_base));
+        Play_PreviewOffset = Play_PreviewOffset / 1000;
+        Main_clearInterval(Play_ShowPanelStatusId);
+        Main_values.Play_WasPlaying = 0;
+        Play_ClearPlay(true);
+        Play_isOn = false;
+
+        if (!Play_PreviewOffset) Play_PreviewOffset = UserLiveFeed_PreviewOffset;
+
+        Main_OpenVodStart(
+            UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
+            UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX],
+            UserLiveFeed_ids,
+            keyfun,
+            UserLiveFeed_obj[UserLiveFeed_FeedPosX].Screen
+        );
+    } else {
+        if (Play_PreviewId && Main_IsOn_OSInterface) {
+            OSInterface_ReuseFeedPlayer(Play_PreviewURL, Play_PreviewResponseText, 1, 0, 0);
+        }
+
+        UserLiveFeed_Hide(Play_PreviewId);
+        Play_OpenLiveStream(keyfun);
+    }
+
+    Play_StopStay();
+}
+
+function Play_OpenLiveStream(keyfun) {
+    Main_OpenLiveStream(
+        UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
+        UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX],
+        UserLiveFeed_ids,
+        keyfun,
+        !UserLiveFeed_CheckVod(),
+        UserLiveFeed_obj[UserLiveFeed_FeedPosX].Screen
+    );
+}
+
+function Play_RestorePlayData(error_410, Isforbiden) {
+    Play_HideBufferDialog();
+
+    Play_showWarningMiddleDialog(
+        error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_BR + (Isforbiden ? STR_FORBIDDEN : STR_IS_OFFLINE),
+        2000
+    );
+
+    Play_RestorePlayDataValues();
+
+    Main_SaveValues(true);
+}
+
+function Play_SavePlayData() {
+    if (Play_data.data && Play_data.data.length > 0) {
+        Play_data_old = JSON.parse(JSON.stringify(Play_data));
+
+        if (Play_isPlaying()) {
+            Main_Set_history('live', Play_data.data);
+        }
+    }
+}
+
+function Play_RestorePlayDataValues() {
+    Play_data = JSON.parse(JSON.stringify(Play_data_old));
+    Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
+    if (Play_data.data[9]) {
+        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
+    } else {
+        Play_updateStreamLogo();
+    }
+    Play_SetControlsVisibilityPlayer(1);
+}
+
+/*
  * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
  *
  * This file is part of SmartTwitchTV <https://github.com/fgl27/SmartTwitchTV>
@@ -27094,6 +24962,716 @@ function Play_RewritePlaylistForAdFilter(playlist) {
             return Play_AdFilterBase + '/proxy/playlist?url=' + encodeURIComponent(match);
         }
     );
+}
+
+/*
+ * SmartTwitchTV - Player key handling (down/up/return/multi) and controls dialog
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_KeyReturn(is_vod) {
+    if (Play_isEndDialogVisible() && !Play_ExitDialogVisible()) {
+        if (Settings_Obj_default('single_clickExit') && Play_EndFocus) {
+            Play_KeyReturnExit(is_vod);
+            return;
+        }
+
+        Play_EndTextClear();
+
+        if (!Play_EndFocus) {
+            if (UserLiveFeed_FeedPosX === UserLiveFeedobj_UserAGamesPos || UserLiveFeed_FeedPosX === UserLiveFeedobj_AGamesPos) {
+                UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
+            } else {
+                Play_EndFocus = true;
+                UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
+                Play_EndIconsAddFocus();
+            }
+        } else {
+            UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
+            Play_EndIconsAddFocus();
+            Play_showExitDialog();
+        }
+    } else if (Play_MultiDialogVisible()) {
+        Play_HideMultiDialog();
+    } else if (UserLiveFeed_isPreviewShowing() && !Play_isEndDialogVisible()) {
+        if (UserLiveFeed_FeedPosX === UserLiveFeedobj_UserAGamesPos || UserLiveFeed_FeedPosX === UserLiveFeedobj_AGamesPos) {
+            UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
+        } else UserLiveFeed_Hide();
+    } else if (Play_isPanelShowing() && !Play_isVodDialogVisible()) {
+        if (is_vod) {
+            PlayVod_hidePanel();
+        } else {
+            Play_hidePanel();
+        }
+    } else {
+        Play_KeyReturnExit(is_vod);
+    }
+}
+
+function Play_KeyReturnExit(is_vod) {
+    if (Play_isVodDialogVisible() && (Play_ExitDialogVisible() || Settings_Obj_default('single_clickExit'))) {
+        Play_HideVodDialog();
+        PlayVod_PreshutdownStream(false);
+        Play_exitMain();
+    } else if (Play_ExitDialogVisible() || Settings_Obj_default('single_clickExit')) {
+        if (Play_MultiEnable) {
+            Play_controls[Play_MultiStream].enterKey();
+        } else if (PlayExtra_PicturePicture) {
+            Play_CloseSmall();
+        } else {
+            Play_CleanHideExit();
+            Play_hideChat();
+
+            if (is_vod) {
+                PlayVod_CheckPreview();
+                PlayVod_shutdownStream();
+            } else {
+                Play_CheckPreview();
+                Play_shutdownStream();
+            }
+        }
+    } else if (Play_WarningDialogVisible() || Play_WarningMidleDialogVisible()) {
+        Main_clearTimeout(Play_showWarningMiddleDialogId);
+        Main_clearTimeout(Play_showWarningDialogId);
+        Play_HideWarningDialog();
+        Play_HideWarningMidleDialog();
+        Play_KeyReturnSetExit();
+    } else {
+        Play_KeyReturnSetExit();
+    }
+}
+
+function Play_KeyReturnSetExit() {
+    var text = PlayExtra_PicturePicture ? STR_EXIT_AGAIN_PICTURE : STR_EXIT_AGAIN;
+    text = Play_MultiEnable ? STR_EXIT_AGAIN_MULTI : text;
+    Main_textContent('play_dialog_exit_text', text);
+    Play_showExitDialog();
+}
+
+function Play_PP_Multi_KeyDownHold() {
+    Play_EndUpclear = true;
+
+    if (!Play_IsAllAudioEnabled(PlayExtra_PicturePicture ? 2 : 4)) {
+        Play_audio_enable_Before = Main_Slice(Play_audio_enable);
+        Play_audio_enable = [1, 1, 1, 1];
+
+        Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + STR_PLAYER_MULTI_ALL, 2000);
+    } else {
+        if (Play_audio_enable_Before.length) {
+            Play_audio_enable = Main_Slice(Play_audio_enable_Before);
+            Play_audio_enable_Before = [];
+        } else Play_audio_enable = [1, 0, 0, 0];
+
+        var text = '';
+
+        if (PlayExtra_PicturePicture) {
+            if (Play_audio_enable[0] && Play_audio_enable[1]) Play_audio_enable[1] = 0;
+            else if (!Play_audio_enable[0] && !Play_audio_enable[1]) Play_audio_enable[0] = 1;
+
+            text = Play_audio_enable[0] ? Play_data.data[1] : PlayExtra_data.data[1];
+        } else {
+            var i = 0,
+                len = 4;
+
+            for (i; i < len; i++) {
+                if (Play_audio_enable[i] && Play_MultiArray[i].data.length > 0) text += Play_MultiArray[i].data[1] + ', ';
+            }
+
+            if (text === '') {
+                var First = Play_MultiFirstAvailable();
+
+                text = Play_MultiArray[First].data[1];
+                Play_audio_enable[First] = 1;
+            } else {
+                text = text.substring(0, text.length - 2);
+            }
+        }
+
+        Play_showWarningMiddleDialog(STR_AUDIO_SOURCE + STR_SPACE_HTML + text, 2000);
+    }
+
+    OSInterface_SetAudioEnabled();
+    OSInterface_ApplyAudio();
+
+    Play_SetAudioIcon();
+}
+
+function Play_MultiKeyDown() {
+    Play_Multi_MainBig = !Play_Multi_MainBig;
+
+    if (Play_Multi_MainBig) {
+        if (!Play_IsAllAudioEnabled(4)) {
+            Play_audio_enable = [1, 0, 0, 0];
+            OSInterface_SetAudioEnabled();
+            OSInterface_ApplyAudio();
+            Play_SetAudioIcon();
+        }
+
+        OSInterface_EnableMultiStream(Play_Multi_MainBig, 0);
+
+        Play_showWarningMiddleDialog(STR_MAIN_WINDOW + STR_SPACE_HTML + Play_MultiArray[0].data[1], 2000);
+
+        Play_MultiUpdateInfoMainBig('_big');
+        Main_HideElement('stream_info_multi');
+        Main_HideElement('dialog_multi_help');
+        Main_ShowElement('stream_info_multi_big');
+        Play_StoreChatPos();
+        Play_showChat();
+        Play_chat_container.style.width = '32.8%';
+        Play_chat_container.style.height = '65.8%';
+        Play_chat_dialog.style.marginTop = Play_ChatSizeVal[3].dialogTop + '%';
+        Play_chat_container.style.top = '0.2%';
+        Play_chat_container.style.left = '67%';
+
+        if (!Play_MultiArray[0].data.length) Play_MultiEnableKeyRightLeft(1);
+
+        Play_controls[Play_controlsQualityMulti].values = STR_QUALITY_MULTI_BIG;
+        Play_ResetQualityControls();
+    } else {
+        Play_MultiUpdateInfoMainBig('');
+        Main_ShowElement('stream_info_multi');
+        Main_HideElement('stream_info_multi_big');
+        Play_ResStoreChatPos();
+        OSInterface_EnableMultiStream(Play_Multi_MainBig, 0);
+
+        Play_controls[Play_controlsQualityMulti].values = STR_QUALITY_MULTI;
+        Play_ResetQualityControls();
+    }
+
+    Chat_SetHighlights();
+    Play_SetAudioIcon();
+}
+
+function Play_handleKeyUp(e) {
+    //To test multi dialog
+    // var mdoc = Play_CheckLiveThumb();
+    // if (mdoc) Play_MultiSetUpdateDialog(mdoc);
+    // return;
+    if (e.keyCode === KEY_ENTER) {
+        Play_handleKeyUpClear();
+        if (!PlayExtra_clear) Play_OpenLiveFeedCheck();
+    } else if (e.keyCode === KEY_UP) {
+        Play_handleKeyUpEndClear();
+        if (!Play_EndUpclear) {
+            if (Play_isEndDialogVisible()) Play_EndDialogUpDown(-1);
+            else UserLiveFeed_KeyUpDown(-1);
+        }
+    } else if (e.keyCode === KEY_DOWN) {
+        Play_handleKeyUpEndClear();
+        if (!Play_EndUpclear) {
+            if (Play_MultiEnable) Play_MultiKeyDown();
+            else {
+                if (Main_IsOn_OSInterface) {
+                    OSInterface_mSwitchPlayer();
+                }
+                PlayExtra_SwitchPlayer();
+            }
+        }
+    }
+}
+
+function Play_keyUpEnd() {
+    Play_EndUpclear = true;
+    UserLiveFeed_FeedRefresh();
+}
+
+function Play_handleKeyUpEndClear() {
+    Main_clearTimeout(Play_EndUpclearID);
+    Main_removeEventListener('keyup', Play_handleKeyUp);
+    Main_addEventListener('keydown', Play_EndUpclearCalback);
+}
+
+function Play_handleKeyDown(e) {
+    //console.log('Play_handleKeyDown', e.keyCode);
+
+    if (!Play_isOn || !Main_isScene2DocVisible()) {
+        return;
+    }
+
+    Play_screeOn();
+
+    switch (e.keyCode) {
+        case KEY_LEFT:
+            if (Play_isPanelShowing()) {
+                if (PlayVod_PanelY === 2) Play_BottomLeftRigt(1, -1);
+                else if (!PlayVod_PanelY) {
+                    PlayVod_jumpStart(-1, Play_DurationSeconds);
+                    PlayVod_ProgressBaroffset = 2500;
+                }
+
+                Play_clearHidePanel();
+                Play_setHidePanel();
+            } else if (UserLiveFeed_isPreviewShowing() && (!Play_EndFocus || !Play_isEndDialogVisible())) UserLiveFeed_KeyRightLeft(-1);
+            else if (Play_MultiDialogVisible()) {
+                Play_MultiRemoveFocus();
+                Play_MultiDialogPos--;
+                if (Play_MultiDialogPos < 0) Play_MultiDialogPos = 3;
+                Play_MultiAddFocus();
+            } else if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(-1);
+            else if (Play_isFullScreen && Play_isChatShown() && !PlayExtra_PicturePicture) {
+                Play_KeyChatPosChage();
+            } else if (Play_isEndDialogVisible()) {
+                Play_EndTextClear();
+                Play_EndIconsRemoveFocus();
+                Play_EndCounter--;
+                if (Play_EndCounter === 2 && !Play_HasVod) Play_EndCounter = 1;
+
+                if (Play_EndCounter < 1) Play_EndCounter = 4;
+                Play_EndIconsAddFocus();
+            } else if (PlayExtra_PicturePicture && Play_isFullScreen) {
+                Play_PicturePicturePos++;
+                if (Play_PicturePicturePos > 7) Play_PicturePicturePos = 0;
+
+                OSInterface_mSwitchPlayerPosition(Play_PicturePicturePos);
+                Main_setItem('Play_PicturePicturePos', Play_PicturePicturePos);
+            } else if (PlayExtra_PicturePicture && !Play_isFullScreen) Play_AudioChangeLeftRight();
+            else if (!PlayExtra_PicturePicture && !Play_isFullScreen) Play_ChatFullScreenKeyLeft();
+            else Play_FastBackForward(-1);
+            break;
+        case KEY_RIGHT:
+            if (Play_isPanelShowing()) {
+                if (PlayVod_PanelY === 2) Play_BottomLeftRigt(1, 1);
+                else if (!PlayVod_PanelY) {
+                    PlayVod_jumpStart(1, Play_DurationSeconds);
+                    PlayVod_ProgressBaroffset = 2500;
+                }
+
+                Play_clearHidePanel();
+                Play_setHidePanel();
+            } else if (UserLiveFeed_isPreviewShowing() && (!Play_EndFocus || !Play_isEndDialogVisible())) {
+                UserLiveFeed_KeyRightLeft(1);
+            } else if (Play_MultiDialogVisible()) {
+                Play_MultiRemoveFocus();
+                Play_MultiDialogPos++;
+                if (Play_MultiDialogPos > 3) Play_MultiDialogPos = 0;
+                Play_MultiAddFocus();
+            } else if (Play_MultiEnable) {
+                Play_MultiEnableKeyRightLeft(1);
+            } else if (Play_isFullScreen && Play_isChatShown() && !Play_isEndDialogVisible() && (!PlayExtra_PicturePicture || Play_MultiEnable)) {
+                Play_KeyChatSizeChage();
+            } else if (Play_isEndDialogVisible()) {
+                Play_EndTextClear();
+                Play_EndIconsRemoveFocus();
+                Play_EndCounter++;
+                if (Play_EndCounter === 2 && !Play_HasVod) Play_EndCounter = 3;
+                if (Play_EndCounter > 4) Play_EndCounter = 1;
+                Play_EndIconsAddFocus();
+            } else if (PlayExtra_PicturePicture && Play_isFullScreen) {
+                Play_PicturePictureSize++;
+                if (Play_PicturePictureSize > 4) Play_PicturePictureSize = 0;
+                OSInterface_mSwitchPlayerSize(Play_PicturePictureSize);
+                Main_setItem('Play_PicturePictureSize', Play_PicturePictureSize);
+            } else if (PlayExtra_PicturePicture && !Play_isFullScreen) {
+                Play_AudioChangeLeftRight();
+            } else if (!PlayExtra_PicturePicture && !Play_isFullScreen) {
+                Play_ChatFullScreenKeyRight();
+            } else {
+                Play_FastBackForward(1);
+            }
+            break;
+        case KEY_UP:
+            if (Play_isPanelShowing()) {
+                Play_clearHidePanel();
+
+                if (PlayVod_PanelY < 2) {
+                    PlayVod_PanelY--;
+                    Play_BottomIconsFocus();
+                } else Play_BottomUpDown(1, 1);
+
+                Play_setHidePanel();
+            } else if (Play_MultiDialogVisible()) {
+                Play_MultiRemoveFocus();
+                if (Play_Multi_MainBig) {
+                    Play_MultiDialogPos = Play_MultiDialogPos ? 0 : 2;
+                } else {
+                    Play_MultiDialogPos -= 2;
+                    if (Play_MultiDialogPos < 0) Play_MultiDialogPos += 4;
+                }
+                Play_MultiAddFocus();
+            } else if (!UserLiveFeed_isPreviewShowing()) UserLiveFeed_ShowFeed();
+            else if (Play_isEndDialogVisible() || UserLiveFeed_isPreviewShowing()) {
+                Play_EndTextClear();
+                Main_clearAllPlayerEvents();
+                Main_addEventListener('keyup', Play_handleKeyUp);
+                Play_EndUpclear = false;
+                Play_EndUpclearCalback = Play_handleKeyDown;
+                Play_EndUpclearID = Main_setTimeout(Play_keyUpEnd, Screens_KeyUptimeout, Play_EndUpclearID);
+            }
+            break;
+        case KEY_DOWN:
+            if (Play_isPanelShowing()) {
+                Play_clearHidePanel();
+
+                if (PlayVod_PanelY < 2) {
+                    PlayVod_PanelY++;
+                    Play_BottomIconsFocus(false, true);
+                } else Play_BottomUpDown(1, -1);
+
+                Play_setHidePanel();
+            } else if (Play_MultiDialogVisible()) {
+                Play_MultiRemoveFocus();
+                if (Play_Multi_MainBig) {
+                    Play_MultiDialogPos = !Play_MultiDialogPos ? 2 : 0;
+                } else {
+                    Play_MultiDialogPos += 2;
+                    if (Play_MultiDialogPos > 3) Play_MultiDialogPos -= 4;
+                }
+                Play_MultiAddFocus();
+            } else if (Play_isEndDialogVisible()) Play_EndDialogUpDown(1);
+            else if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
+            else if (PlayExtra_PicturePicture || Play_MultiEnable) {
+                Main_clearAllPlayerEvents();
+                Main_addEventListener('keyup', Play_handleKeyUp);
+                Play_EndUpclear = false;
+                Play_EndUpclearCalback = Play_handleKeyDown;
+                Play_EndUpclearID = Main_setTimeout(Play_PP_Multi_KeyDownHold, Screens_KeyUptimeout, Play_EndUpclearID);
+            } else if (Play_isFullScreen) {
+                Play_controls[Play_controlsChat].enterKey(1);
+            } else {
+                Play_showPanel();
+            }
+            break;
+        case KEY_ENTER:
+            //ChatLive_Playing = false;
+            if (Play_isEndDialogVisible()) {
+                if (Play_EndFocus) Play_EndDialogPressed(1);
+                else {
+                    if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
+                        UserLiveFeed_OpenBanner();
+                    } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
+                    else if (Play_PreviewId || Play_CheckLiveThumb(true)) {
+                        Play_EndDialogEnter = 1;
+                        Play_EndUpclearCalback = Play_handleKeyDown;
+                        Play_OpenLiveFeed();
+                    }
+                }
+            } else if (Play_isPanelShowing()) {
+                Play_clearHidePanel();
+
+                if (!PlayVod_PanelY) {
+                    if (PlayVod_IsJumping) PlayVod_jump();
+                } else if (PlayVod_PanelY === 1) {
+                    if (!Play_isEndDialogVisible()) OSInterface_PlayPauseChange(1);
+                } else Play_BottomOptionsPressed(1);
+
+                Play_setHidePanel();
+            } else if (Play_MultiDialogVisible()) {
+                Play_HideMultiDialog(Play_PreviewId);
+                Main_Set_history('live', Play_MultiArray[Play_MultiDialogPos].data); //save before we change
+                Play_MultiStartPrestart(Play_MultiDialogPos);
+            } else if (UserLiveFeed_isPreviewShowing()) {
+                if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
+                    UserLiveFeed_OpenBanner();
+                } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) {
+                    UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
+                } else if (Play_MultiEnable) {
+                    if (Play_MultiIsFull()) {
+                        var obj1 = Play_preventVodOnPP() && Play_CheckLiveThumb();
+                        if (obj1) Play_MultiSetUpdateDialog(obj1);
+                    } else Play_MultiStartPrestart();
+                } else if (Play_StayDialogVisible()) {
+                    Play_OpenLiveFeedCheck();
+                } else {
+                    Main_clearAllPlayerEvents();
+                    Main_addEventListener('keyup', Play_handleKeyUp);
+                    PlayExtra_clear = false;
+                    UserLiveFeed_ResetFeedId();
+                    PlayExtra_KeyEnterID = Main_setTimeout(PlayExtra_KeyEnter, Screens_KeyUptimeout, PlayExtra_KeyEnterID);
+                }
+            } else {
+                Play_showPanel();
+            }
+            break;
+        case KEY_KEYBOARD_BACKSPACE:
+        case KEY_RETURN:
+            Play_KeyReturn(false);
+            break;
+        case KEY_STOP:
+            Play_CheckPreview();
+            Play_Exit();
+            break;
+        case KEY_PLAY:
+        case KEY_KEYBOARD_SPACE:
+        case KEY_PLAYPAUSE:
+            if (!Play_isEndDialogVisible()) OSInterface_PlayPauseChange(1);
+            break;
+        case KEY_1:
+            if (UserLiveFeed_isPreviewShowing()) {
+                if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
+                    UserLiveFeed_OpenBanner();
+                } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].IsGame) {
+                    UserLiveFeed_KeyEnter(UserLiveFeed_FeedPosX);
+                } else if (Play_MultiEnable) {
+                    if (Play_MultiIsFull()) {
+                        var obj2 = Play_CheckLiveThumb();
+                        if (obj2) Play_MultiSetUpdateDialog(obj2);
+                    } else Play_MultiStartPrestart();
+                } else {
+                    PlayExtra_KeyEnter();
+                }
+            }
+            break;
+        case KEY_3:
+            Play_controls[Play_controlsChat].enterKey(1);
+            break;
+        case KEY_PG_UP:
+            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(-1);
+            else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatPosChage();
+            else UserLiveFeed_ShowFeed();
+            break;
+        case KEY_PG_DOWN:
+            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
+            else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatSizeChage();
+            else UserLiveFeed_ShowFeed();
+            break;
+        case KEY_2:
+        case KEY_MEDIA_FAST_FORWARD:
+            if (Play_isEndDialogVisible() || Play_MultiDialogVisible() || Play_MultiEnable) break;
+
+            if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_FeedRefresh();
+            else Play_controls[Play_controlsChatSide].enterKey(1);
+
+            break;
+        case KEY_MEDIA_REWIND:
+            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
+
+            Play_controls[Play_MultiStream].enterKey();
+
+            break;
+        case KEY_MEDIA_NEXT:
+            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
+
+            if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(1);
+            else if (PlayExtra_PicturePicture) Play_AudioChangeLeftRight();
+            else PlayVod_QuickJump(5);
+
+            break;
+        case KEY_MEDIA_PREVIOUS:
+            if (Play_isEndDialogVisible() || Play_MultiDialogVisible()) break;
+
+            if (Play_MultiEnable) Play_MultiEnableKeyRightLeft(-1);
+            else if (PlayExtra_PicturePicture) Play_AudioChangeLeftRight();
+            else PlayVod_QuickJump(-5);
+
+            break;
+        case KEY_4:
+            Play_controls[Play_controlsChatSend].enterKey();
+            break;
+        case KEY_NUMPAD_0:
+        case KEY_0:
+        case KEY_U:
+            Main_UpdateDialogShowCheck();
+            break;
+        case KEY_C:
+        case KEY_NUMPAD_5:
+        case KEY_5:
+            Play_showControlsDialog(Play_handleKeyDown);
+            break;
+        default:
+            break;
+    }
+}
+
+function Play_showControlsDialog(removeEventListener) {
+    Main_clearAllPlayerEvents();
+
+    Play_controlsEventListener = removeEventListener;
+    Main_removeEventListener('keydown', removeEventListener);
+    Main_addEventListener('keydown', Play_handleKeyControls);
+    Main_ShowElement('dialog_controls_player');
+    Main_EventScreen('Controls_Player');
+}
+
+function Play_HideControlsDialog() {
+    Main_HideElement('dialog_controls_player');
+    Main_removeEventListener('keydown', Play_handleKeyControls);
+    Main_addEventListener('keydown', Play_controlsEventListener);
+}
+
+function Play_isControlsDialogVisible() {
+    return Main_isElementShowing('dialog_controls_player');
+}
+
+function Play_handleKeyControls(event) {
+    //Main_Log('Screens_handleKeyControls ' + event.keyCode);
+
+    switch (event.keyCode) {
+        case KEY_ENTER:
+        case KEY_KEYBOARD_BACKSPACE:
+        case KEY_RETURN:
+            Play_HideControlsDialog();
+            break;
+        default:
+            break;
+    }
+}
+
+/*
+ * SmartTwitchTV - Stream data load pipeline (loadData results and fallbacks)
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_loadData(synchronous) {
+    //Main_Log('Play_loadData');
+
+    if (Main_IsOn_OSInterface) {
+        Play_loadDataId = new Date().getTime();
+
+        //On resume to avoid out of sync resumes we run PP synchronous
+        if (synchronous) {
+            var StreamData = Play_getStreamData(Play_data.data[6]);
+
+            if (StreamData) Play_loadDataResultEnd(JSON.parse(StreamData));
+            else Play_loadDataErrorFinish();
+        } else {
+            PlayHLS_GetPlayListAsync(true, Play_data.data[6], Play_loadDataId, null, Play_loadDataResult);
+        }
+    } else Play_loadDataSuccessFake();
+}
+
+function Play_loadDataResult(response) {
+    if (Play_isOn) {
+        if (response) {
+            var responseObj = JSON.parse(response);
+
+            if (responseObj.checkResult > 0 && responseObj.checkResult === Play_loadDataId) {
+                Play_loadDataResultEnd(responseObj);
+            }
+        } else {
+            Play_loadDataErrorFinish();
+        }
+    }
+}
+
+function Play_loadDataResultEnd(responseObj) {
+    if (responseObj.status === 200) {
+        Play_data.AutoUrl = responseObj.url;
+        Play_loadDataSuccessEnd(responseObj.responseText, true);
+        return;
+    } else if (responseObj.status === 1 || responseObj.status === 403 || responseObj.status === 404 || responseObj.status === 410) {
+        //404 = off line
+        //403 = forbidden access
+        //410 = api v3 is gone use v5 bug
+        Play_loadDataErrorFinish(responseObj.status === 410, responseObj.status === 403 || responseObj.status === 1);
+        return;
+    }
+
+    Play_loadDataErrorFinish();
+}
+
+function Play_loadDataSuccessEnd(playlist, startChat, SkipSaveHistory) {
+    if (Play_EndDialogEnter === 2) {
+        PlayVod_PreshutdownStream(true);
+    } else if (Play_EndDialogEnter === 3) {
+        PlayClip_PreshutdownStream(false);
+        PlayClip_isOn = false;
+    }
+
+    Play_EndDialogEnter = 0;
+
+    Play_HideEndDialog();
+    ChatLive_Playing = true;
+
+    if (Play_OlddataSet()) {
+        //reset channel logo to prevent another channel logo
+        Play_LoadLogo(Main_getElementById('stream_info_icon'), IMG_404_BANNER);
+        Play_UpdateMainStreamDiv();
+    }
+    Play_UpdateMainStream(startChat, true);
+
+    Play_data.playlist = playlist;
+    if (Play_isOn) Play_onPlayer();
+
+    Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
+    UserLiveFeed_PreventHide = false;
+
+    UserLiveFeed_SetFeedPicText();
+
+    if (!Play_data.isHost && !SkipSaveHistory) Main_Set_history('live', Play_data.data);
+
+    Main_Log('Play_data.playlist\n' + Play_data.playlist);
+}
+
+function Play_loadDataErrorFinish(error_410, Isforbiden) {
+    if (Play_EndDialogEnter) {
+        Play_EndDialogEnter = 0;
+        Play_HideBufferDialog();
+
+        Main_removeEventListener('keydown', Play_handleKeyDown);
+        Main_addEventListener('keydown', Play_EndUpclearCalback);
+
+        Play_showWarningMiddleDialog(error_410 ? STR_410_ERROR : Play_data.data[1] + ' ' + STR_LIVE + STR_IS_OFFLINE, 2000);
+
+        Play_RestorePlayDataValues();
+        Main_values.Play_WasPlaying = 0;
+        Main_SaveValues();
+    } else if (Play_OlddataSet()) {
+        Play_RestorePlayData(error_410, Isforbiden);
+    } else if (!PlayExtra_PicturePicture) {
+        if (Isforbiden) {
+            Play_ForbiddenLive();
+        } else {
+            Play_EndErrorStart(error_410);
+        }
+    } else {
+        Play_CloseBigAndSwich(error_410);
+    }
+}
+
+function Play_OlddataSet() {
+    return Play_data_old.data.length > 0;
+}
+
+function Play_ForbiddenLive() {
+    Play_HideBufferDialog();
+    Play_showWarningMiddleDialog(STR_FORBIDDEN, 3000);
+
+    Main_setTimeout(function () {
+        if (Play_isOn) Play_EndErrorStart();
+    }, 4000);
+}
+
+//Browsers crash trying to get the streams link
+function Play_loadDataSuccessFake() {
+    Play_data.qualities = [
+        {
+            id: STR_AUTO,
+            band: 0,
+            codec: 'avc'
+        },
+        {
+            id: '1080p60 | source ',
+            band: '| 10.00Mbps',
+            codec: ' | avc'
+        },
+        {
+            id: '720p60',
+            band: ' | 5.00Mbps',
+            codec: ' | avc'
+        },
+        {
+            id: '720p',
+            band: ' | 2.50Mbps',
+            codec: ' | avc'
+        },
+        {
+            id: '480p',
+            band: ' | 2.50Mbps',
+            codec: ' | avc'
+        },
+        {
+            id: '320p',
+            band: ' | 2.50Mbps',
+            codec: ' | avc'
+        }
+    ];
+    Play_SetExternalQualities(Play_data.qualities, 1);
+    Play_qualityReset();
+    if (Play_isOn) Play_qualityChanged();
+
+    if (!Play_data.isHost) Main_Set_history('live', Play_data.data);
+
+    Main_setTimeout(Play_HideBufferDialog, 1000);
 }
 
 /*
@@ -27974,6 +26552,1629 @@ function Play_setHideMultiDialog() {
     Play_HideMultiDialogID = Main_setTimeout(Play_HideMultiDialog, 10000, Play_HideMultiDialogID);
 }
 
+/*
+ * SmartTwitchTV - Player navigation: open channel/game/search, follow, live thumb check
+ * Split from PlayEtc.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_OpenChannel(PlayVodClip) {
+    if (!Main_values.Main_BeforeChannelisSet && Main_values.Main_Go !== Main_ChannelVod && Main_values.Main_Go !== Main_ChannelClip) {
+        Main_values.Main_BeforeChannel =
+            Main_values.Main_BeforeAgameisSet && Main_values.Main_Go !== Main_aGame ? Main_values.Main_BeforeAgame : Main_values.Main_Go;
+        Main_values.Main_BeforeChannelisSet = true;
+    }
+
+    if (Sidepannel_isShowingUserLiveSide()) {
+        Sidepannel_Hide(false);
+    }
+
+    Play_PreviewVideoEnded = false;
+    Main_ExitCurrent(Main_values.Main_Go);
+    Main_values.Main_Go = Main_ChannelContent;
+
+    if (PlayVodClip === 1) {
+        if (Play_MultiEnable) {
+            Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
+        }
+        Play_ClearPP();
+        Main_values.Main_selectedChannel_id = Play_data.data[14];
+        Main_values.Main_selectedChannel = Play_data.data[6];
+        Main_values.Main_selectedChannelDisplayname = Play_data.data[1];
+        ChannelContent_UserChannels = AddCode_IsFollowing;
+        Play_shutdownStream();
+    } else if (PlayVodClip === 2) {
+        PlayVod_UpdateHistory(Main_values.Main_BeforeChannel);
+        PlayVod_shutdownStream(true);
+    } else if (PlayVodClip === 3) {
+        PlayClip_UpdateHistory(Main_values.Main_BeforeChannel);
+        PlayClip_shutdownStream();
+    }
+}
+
+function Play_OpenSearch(PlayVodClip) {
+    if (Sidepannel_isShowingUserLiveSide()) {
+        Sidepannel_Hide(false);
+    }
+
+    if (PlayVodClip === 1) {
+        Play_ClearPP();
+        Play_PreshutdownStream(true);
+    } else if (PlayVodClip === 2) PlayVod_PreshutdownStream(true);
+    else if (PlayVodClip === 3) PlayClip_PreshutdownStream(true);
+
+    Play_PreviewVideoEnded = false;
+    Main_values.Play_WasPlaying = 0;
+    Main_showScene1Doc();
+    Main_hideScene2Doc();
+    Main_OpenSearch();
+}
+
+function Play_OpenGame(PlayVodClip) {
+    if (Sidepannel_isShowingUserLiveSide()) {
+        Sidepannel_Hide(false);
+    }
+
+    if (Play_data.data[3] === '') {
+        Play_clearHidePanel();
+        Play_IsWarning = true;
+        Play_showWarningDialog(STR_NO_GAME, 2000);
+        return;
+    }
+
+    Play_PreviewVideoEnded = false;
+    if (!Main_values.Main_BeforeAgameisSet && Main_values.Main_Go !== Main_AGameVod && Main_values.Main_Go !== Main_AGameClip) {
+        Main_values.Main_BeforeAgame =
+            Main_values.Main_BeforeChannelisSet &&
+            Main_values.Main_Go !== Main_ChannelContent &&
+            Main_values.Main_Go !== Main_ChannelVod &&
+            Main_values.Main_Go !== Main_ChannelClip
+                ? Main_values.Main_BeforeChannel
+                : Main_values.Main_Go;
+        Main_values.Main_BeforeAgameisSet = true;
+    }
+
+    //set BeforeAgame as is used to check for blocked content
+    ScreenObj[Main_values.Main_Go].BeforeAgame = Main_values.Main_BeforeAgame === Main_Blocked ? null : Main_values.Main_BeforeAgame;
+
+    Main_ExitCurrent(Main_values.Main_Go);
+    Main_values.Main_Go = Main_aGame;
+
+    if (Play_MultiEnable) {
+        Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
+    }
+    Main_values.Main_gameSelected = Play_data.data[3];
+
+    if (PlayVodClip === 1) {
+        Main_values.Main_gameSelected_id = Play_data.data[18];
+    } else if (PlayVodClip === 2) {
+        Main_values.Main_gameSelected_id = PlayVod_VodGameID;
+    } else if (PlayVodClip === 3) {
+        Main_values.Main_gameSelected_id = ChannelClip_game_Id;
+        //if playing a clip in a browser the clip player will not close in PlayClip_PreshutdownStream
+        if (!Main_IsOn_OSInterface) {
+            BrowserTestStopClip();
+        }
+    }
+
+    Play_hideChat();
+
+    if (Main_values.Main_gameSelected_id) {
+        Play_OpenGameEnd(PlayVodClip);
+    } else {
+        Play_UpdateGameInfo(PlayVodClip);
+    }
+}
+
+function Play_timeHMS(time) {
+    var hourIndex = time.indexOf('h');
+    var minuteIndex = time.indexOf('m');
+    var secondIndex = time.indexOf('s');
+
+    var hour = time.substring(0, hourIndex);
+    var minute = time.substring(hourIndex + 1, minuteIndex);
+    var second = time.substring(minuteIndex + 1, secondIndex);
+
+    var hourInt = hour ? parseInt(hour) * 3600 : 0;
+    var minuteInt = minute ? parseInt(minute) * 60 : 0;
+    var secondInt = second ? parseInt(second) : 0;
+
+    return hourInt + minuteInt + secondInt;
+}
+
+function Play_UpdateGameInfo(PlayVodClip) {
+    var theUrl = Main_helix_api + 'games?name=' + Main_values.Main_gameSelected;
+
+    BaseXmlHttpGet(theUrl, Play_UpdateGameInfoSuccess, Play_UpdateGameInfoSuccessError, PlayVodClip, null, true);
+}
+
+function Play_UpdateGameInfoSuccess(responseText, PlayVodClip) {
+    var response = JSON.parse(responseText);
+
+    if (response.data && response.data.length) {
+        Main_values.Main_gameSelected_id = response.data[0].id;
+    }
+
+    Play_OpenGameEnd(PlayVodClip);
+}
+
+function Play_UpdateGameInfoSuccessError(PlayVodClip) {
+    Play_OpenGameEnd(PlayVodClip);
+}
+
+function Play_OpenGameEnd(PlayVodClip) {
+    if (PlayVodClip === 1) {
+        Play_ClearPP();
+        Play_shutdownStream();
+    } else if (PlayVodClip === 2) {
+        PlayVod_UpdateHistory(Main_values.Main_BeforeAgame);
+        PlayVod_shutdownStream(true);
+    } else if (PlayVodClip === 3) {
+        PlayClip_UpdateHistory(Main_values.Main_BeforeAgame);
+        PlayClip_shutdownStream();
+    }
+}
+
+function Play_ClearPP() {
+    if (PlayExtra_PicturePicture) Play_CloseSmall();
+
+    Play_hideChat();
+}
+
+function Play_FollowUnfollow() {
+    if (AddUser_UserHasToken()) {
+        if (AddCode_IsFollowing) AddCode_UnFollow();
+        else AddCode_Follow();
+    } else {
+        Play_showWarningMiddleDialog(STR_NOKEY_WARN, 2000);
+        Play_IsWarning = true;
+    }
+}
+
+function Play_CheckLiveThumb(PreventResetFeed, PreventWarn) {
+    if (UserLiveFeed_DataObj[UserLiveFeed_FeedPosX][UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]].image) {
+        return null;
+    }
+
+    var error = STR_STREAM_ERROR;
+
+    if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX)) {
+        var obj = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX);
+
+        //prevent bad saved obj
+        if (!obj[14]) {
+            return null;
+        }
+
+        var isVodScreen = UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos;
+
+        if ((!Play_isOn && !isVodScreen) || (!PlayVod_isOn && isVodScreen)) {
+            return obj;
+        }
+
+        if (isVodScreen) {
+            if (!PlayVod_isOn || Main_values.ChannelVod_vodId !== obj[7]) return obj;
+
+            error = STR_ALREDY_PLAYING;
+        } else if (UserLiveFeed_obj[UserLiveFeed_FeedPosX].checkHistory) {
+            error = STR_ALREDY_PLAYING;
+
+            if (
+                Main_A_includes_B(
+                    Main_getElementById(UserLiveFeed_ids[1] + UserLiveFeed_FeedPosX + '_' + UserLiveFeed_FeedPosY[UserLiveFeed_FeedPosX]).src,
+                    's3_vods'
+                )
+            ) {
+                if (Play_MultiEnable || PlayExtra_PicturePicture) error = STR_PP_VOD_ERROR;
+                else return obj;
+            } else if (Play_MultiEnable) {
+                if (!Play_MultiIsAlredyOPen(obj[14])) return obj;
+            } else if (Play_data.data[14] !== obj[14] && PlayExtra_data.data[14] !== obj[14]) return obj;
+        } else {
+            if (Play_MultiEnable) {
+                if (!Play_MultiIsAlredyOPen(obj[14])) return obj;
+            } else if (Play_data.data[14] !== obj[14] && PlayExtra_data.data[14] !== obj[14]) return obj;
+
+            error = STR_ALREDY_PLAYING;
+        }
+    }
+
+    if (!PreventWarn) {
+        Play_showWarningMiddleDialog(error, 1500);
+    }
+
+    if (!PreventResetFeed) {
+        UserLiveFeed_ResetFeedId();
+    }
+
+    return null;
+}
+
+/*
+ * SmartTwitchTV - Player panel, buffer/warning/exit dialogs and video status
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_EndStart(hosting, PlayVodClip) {
+    Main_values.Play_isHost = hosting;
+    Play_EndSet(PlayVodClip);
+    Play_PlayEndStart(PlayVodClip);
+}
+
+function Play_showBufferDialog() {
+    if (Main_IsOn_OSInterface) OSInterface_mshowLoading(true);
+    else Main_ShowElement('dialog_loading_play');
+}
+
+function Play_HideBufferDialog() {
+    if (Main_IsOn_OSInterface) OSInterface_mshowLoading(false);
+    else Main_HideElement('dialog_loading_play');
+}
+
+function Play_showWarningDialog(text, timeout) {
+    Main_innerHTMLWithEle(Play_dialog_warning_play_text, text);
+    Main_ShowElementWithEle(Play_dialog_warning_play);
+
+    if (timeout) {
+        Play_showWarningDialogId = Main_setTimeout(
+            function () {
+                Play_IsWarning = false;
+                Play_HideWarningDialog();
+            },
+            timeout,
+            Play_showWarningDialogId
+        );
+    } else Main_clearTimeout(Play_showWarningDialogId);
+}
+
+function Play_HideWarningDialog() {
+    Main_HideElementWithEle(Play_dialog_warning_play);
+}
+
+function Play_WarningDialogVisible() {
+    return Main_isElementShowingWithEle(Play_dialog_warning_play);
+}
+
+function Play_showWarningMiddleDialog(text, timeout, IsLiveWarning) {
+    Main_innerHTMLWithEle(Play_dialog_warning_play_middle_text, text);
+    Play_dialog_warning_play_middle.style.width = '';
+
+    if (UserLiveFeed_isPreviewShowing()) {
+        Play_dialog_warning_play_middle.style.top = '90vh';
+    } else if (IsLiveWarning) {
+        Play_dialog_warning_play_middle.style.top = '81.5vh';
+        if (PlayClip_isOn) {
+            Play_dialog_warning_play_middle.style.width = PlayClip_HasVOD ? '44%' : '50%';
+        } else {
+            Play_dialog_warning_play_middle.style.width = '49%';
+        }
+    } else Play_dialog_warning_play_middle.style.top = '50vh';
+
+    Main_ShowElementWithEle(Play_dialog_warning_play_middle);
+
+    if (timeout) {
+        Play_showWarningMiddleDialogId = Main_setTimeout(
+            function () {
+                Play_HideWarningMidleDialog();
+            },
+            timeout,
+            Play_showWarningMiddleDialogId
+        );
+    } else {
+        Main_clearTimeout(Play_showWarningMiddleDialogId);
+    }
+}
+
+function Play_HideWarningMidleDialog() {
+    Main_HideElementWithEle(Play_dialog_warning_play_middle);
+    Main_clearTimeout(Play_showWarningMiddleDialogId);
+}
+
+function Play_WarningMidleDialogVisible() {
+    return Main_isElementShowingWithEle(Play_dialog_warning_play_middle);
+}
+
+function Play_showExitDialog() {
+    if (!Play_ExitDialogVisible()) {
+        Main_ShowElement('play_dialog_exit');
+        Play_exitID = Main_setTimeout(Play_showExitDialog, 3000, Play_exitID);
+    } else {
+        Play_CleanHideExit();
+    }
+}
+
+function Play_CleanHideExit() {
+    Main_clearTimeout(Play_exitID);
+    Main_HideElement('play_dialog_exit');
+}
+
+function Play_ExitDialogVisible() {
+    return Main_isElementShowing('play_dialog_exit');
+}
+
+function Play_ShowPanelStatus(mwhocall) {
+    if (Play_Status_Visible === 1 && !Play_StayDialogVisible()) {
+        if (Main_IsOn_OSInterface) {
+            Play_ShowPanelStatusId = Main_setInterval(
+                function () {
+                    Play_UpdateStatus(mwhocall);
+                },
+                1000,
+                Play_ShowPanelStatusId
+            );
+        } else {
+            Play_VideoStatusTest();
+        }
+
+        Main_ShowElementWithEle(Play_side_info_div);
+        Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
+    } else {
+        Main_clearTimeout(Play_ShowPanelStatusId);
+        Main_HideElementWithEle(Play_side_info_div);
+        Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
+    }
+}
+
+function Play_UpdateStatus(who_called) {
+    var isLive = who_called === 1;
+
+    if (isLive && Main_A_includes_B(Play_data.qualityPlaying, 'Auto')) OSInterface_getVideoQuality(0);
+    else if (who_called === 2 && Main_A_includes_B(PlayVod_qualityPlaying, 'Auto')) OSInterface_getVideoQuality(1);
+
+    OSInterface_getVideoStatus(isLive, who_called);
+}
+
+function Play_isPanelShowing() {
+    return Play_PanneInfoDoclId ? parseInt(Play_PanneInfoDoclId.style.opacity) : 0;
+}
+
+function Play_ForceShowPannel() {
+    if (!Play_PanneInfoDoclId) return;
+    Play_PanneInfoDoclId.style.opacity = 1;
+
+    if (!Play_StayDialogVisible()) {
+        if (!Play_Status_Visible) {
+            Main_ShowElementWithEle(Play_side_info_div);
+        } else if (Play_Status_Visible === 1) {
+            Main_RemoveClassWithEle(Play_side_info_div, 'playsideinfofocus');
+        }
+    }
+
+    Play_PanneInfoDoclId.style.pointerEvents = '';
+}
+
+function Play_ForceHidePannel() {
+    if (!Play_PanneInfoDoclId) return;
+    Play_PanneInfoDoclId.style.opacity = 0;
+
+    if (!Play_Status_Visible) Main_HideElementWithEle(Play_side_info_div);
+    else if (Play_Status_Visible === 1) Main_AddClassWithEle(Play_side_info_div, 'playsideinfofocus');
+
+    Play_PanneInfoDoclId.style.pointerEvents = 'none';
+}
+
+function Play_hidePanelFull(PlayVodClip) {
+    if (PlayVodClip === 1) Play_hidePanel();
+    else if (PlayVodClip === 2) PlayVod_hidePanel();
+    else if (PlayVodClip === 3) PlayClip_hidePanel();
+}
+
+function Play_hidePanel() {
+    //return;//return;
+    Play_ForceHidePannel();
+
+    //Reset values
+    Play_qualityReset();
+    Play_ResetSpeed();
+    //Play_ResetProxy();
+    Play_ResetLowlatency();
+    Play_controls[Play_controlsBack].enterKey(1, true);
+    Play_BottonIconsResetFocus(true);
+
+    if (Play_MultiEnable || PlayExtra_PicturePicture) Play_ResetQualityControls();
+
+    Play_clearHidePanel();
+    PlayVod_ClearProgressJumptime(0);
+}
+
+function Play_showPanel() {
+    Play_CleanHideExit();
+    Play_ForceShowPannel();
+    Play_ResetPanel(1);
+
+    if (!Play_StayDialogVisible()) {
+        PlayVod_RefreshProgressBarrStart(true, 0);
+    } else {
+        PlayVod_PanelY = 2;
+        Play_BottomIconsFocus();
+        Play_RefreshWatchingTime();
+        PlayVod_RefreshProgressBarrID = Main_setInterval(Play_RefreshWatchingTime, 1000, PlayVod_RefreshProgressBarrID);
+    }
+
+    Main_setTimeout(function () {
+        Play_updateStreamInfo();
+    }, 0);
+
+    if (Play_getQualitiesFail) {
+        Play_getQualities(1, true);
+    }
+}
+
+function Play_VideoStatusTest() {
+    Play_UpdateVideoStatus(
+        STR_SPACE_HTML + Play_getMbps(101 * 1000000) + ' | 150.00',
+        Play_getMbps(115 * 1000000) + ' | 150.00 ',
+        STR_SPACE_HTML + STR_SPACE_HTML + '0 | 27',
+        '14.27',
+        Play_isOn ? (Play_LowLatency ? 2.05 : 13.13) : null,
+        ' 15.05 | 16.50'
+    );
+}
+
+function Play_UpdateVideoStatus(net_speed, net_act, dropped_frames, buffer_size, latency, ping) {
+    Main_innerHTMLWithEle(
+        Play_StreamStatus,
+        STR_NET_SPEED +
+            STR_SPACE_HTML +
+            STR_SPACE_HTML +
+            net_speed +
+            STR_AVG +
+            STR_BR +
+            STR_NET_ACT +
+            STR_SPACE_HTML +
+            net_act +
+            STR_AVG +
+            STR_BR +
+            STR_DROOPED_FRAMES +
+            dropped_frames +
+            STR_TODAY +
+            STR_BR +
+            STR_BUFFER_HEALT +
+            buffer_size +
+            STR_BR +
+            (latency !== null ? STR_LATENCY + latency + STR_BR : '') +
+            STR_PING +
+            ping +
+            STR_AVG +
+            Play_UpdateVideoStatusGetProxy()
+    );
+}
+
+function Play_UpdateVideoStatusGetProxy() {
+    if (!Play_isOn) {
+        return '';
+    }
+    var str = STR_BR + PROXY_SERVICE;
+
+    if (!use_proxy) {
+        str += PROXY_SERVICE_OFF;
+    } else if (proxy_fail_counter > proxy_fail_counter_checker) {
+        str += PROXY_SERVICE_FAIL.replace('%x', proxy_fail_counter);
+    } else {
+        str += PROXY_SERVICE_STATUS;
+    }
+
+    if (Play_Status_Visible === 1) {
+        var len = Main_LogBuffer.length;
+        if (len > 0) {
+            var start = Math.max(0, len - 6);
+            for (var i = start; i < len; i++) {
+                var logLine = Main_LogBuffer[i];
+                var lastSpace = logLine.lastIndexOf(' ');
+                if (lastSpace > 40) logLine = logLine.substring(0, lastSpace);
+                if (logLine.length > 55) logLine = logLine.substring(0, 55) + '…';
+                str += STR_BR + '<span style="color:#CCC;font-size:85%">' + logLine + '</span>';
+            }
+        }
+    }
+
+    return str;
+}
+
+function Play_ExportProxyLogs() {
+    if (!Main_LogBuffer.length) {
+        OSInterface_showToast(STR_PROXY_LOGS_EMPTY);
+        return;
+    }
+    var now = new Date();
+    var fileName =
+        'SmartTwitchTV_logs_' +
+        now.getFullYear() +
+        ('0' + (now.getMonth() + 1)).slice(-2) +
+        ('0' + now.getDate()).slice(-2) +
+        '_' +
+        ('0' + now.getHours()).slice(-2) +
+        ('0' + now.getMinutes()).slice(-2) +
+        '.txt';
+    var content =
+        'SmartTwitchTV App Log Export\nDate: ' +
+        now.toLocaleString() +
+        '\nVersion: ' + version.WebVersion + ' (WebTag ' + version.WebTag + ', APK ' + version.publishVersionCode + ')' +
+        '\n========================================\n\n' +
+        Main_LogBuffer.join('\n') +
+        '\n';
+    OSInterface_SaveFile(fileName, content);
+    OSInterface_showToast(STR_EXPORT_LOGS + ': ' + fileName);
+}
+
+function Play_ShowVideoStatus(showLatency, Who_Called, valueString) {
+    if (!valueString) return;
+
+    var value = JSON.parse(valueString);
+
+    if (Play_Status_Visible !== 2) {
+        Play_UpdateVideoStatus(
+            value[0],
+            value[1],
+            value[2] + ' | ' + (value[3] < 10 ? STR_SPACE_HTML + STR_SPACE_HTML : '') + value[3],
+            value[4],
+            showLatency ? value[5] : null,
+            value[6]
+        );
+    }
+
+    //Remove the check after some app updates
+    var timeMs = value[9] ? value[9] : OSInterface_gettime();
+
+    Play_BufferSize = parseFloat(value[7]);
+
+    if (Who_Called !== 2) {
+        Play_BufferSize = Math.ceil(Play_BufferSize);
+    }
+
+    if (Who_Called === 1) {
+        PlayVod_ChaptersSetGame(timeMs);
+    }
+
+    if (value[8] > 0) {
+        Play_UpdateDurationDiv(value[8]);
+    }
+
+    var current_time_seconds = timeMs / 1000,
+        duration = Play_DurationSeconds;
+
+    if (current_time_seconds < 0) {
+        //playback was paused, buffer is bigger then duration
+        duration = Play_DurationSeconds + Math.abs(current_time_seconds);
+        if (duration !== Play_DurationSeconds) {
+            Play_DurationSeconds = duration;
+            Main_textContentWithEle(Play_BottonIcons_Progress_Duration, Play_timeS(Play_DurationSeconds));
+        }
+
+        current_time_seconds = 1;
+    }
+
+    PlayVod_ProgressBarrUpdate(current_time_seconds, duration, !PlayVod_IsJumping || PlayVod_PanelY);
+}
+
+function Play_clearHidePanel() {
+    Main_clearTimeout(Play_PanelHideID);
+    PlayVod_ProgressBaroffset = 0;
+}
+
+function Play_setHidePanel() {
+    if (Play_isPaused()) return; // keep the panel visible while paused
+    Play_PanelHideID = Main_setTimeout(Play_hidePanel, 5000, Play_PanelHideID);
+}
+
+//called by android PlayerActivity
+function Play_PannelEndStart(PlayVodClip, fail_type, errorCode) {
+    // Called only by JAVA
+    //Stop all players to make sure no more end call happen
+    if (Main_IsOn_OSInterface && fail_type) {
+        OSInterface_stopVideo();
+        Play_showWarningDialog((fail_type === 1 ? STR_PLAYER_ERROR : STR_PLAYER_LAG_ERRO) + Play_GetErrorCode(errorCode), 2000);
+    }
+
+    Main_setTimeout(
+        function () {
+            if (PlayVodClip === 1) {
+                //live
+                PlayExtra_ClearExtra();
+                Play_EndErrorStart();
+            } else {
+                Play_PlayEndStart(PlayVodClip);
+            }
+        },
+        PlayVodClip === 1 ? 2000 : 0 //Allow a delay before check the host, to make sure the server has updated
+    );
+}
+
+function Play_PlayEndStart(PlayVodClip) {
+    if (PlayVodClip === 1 && Settings_value.play_stay.defaultValue) {
+        Play_StartStay();
+        return;
+    }
+    Play_PrepareshowEndDialog(PlayVodClip);
+    Play_EndTextCounter = !Play_EndSettingsCounter ? -2 : Play_EndSettingsCounter;
+
+    Play_EndText(PlayVodClip);
+    Play_showEndDialog(PlayVodClip);
+}
+
+function Play_EndErrorStart(error_410) {
+    if (error_410) {
+        Play_IsWarning = true;
+        Play_showWarningDialog(STR_410_ERROR);
+    }
+
+    Play_SetControlsVisibility('ShowInStay');
+
+    ChatLive_Clear(0);
+    ChatLive_Clear(1);
+
+    Play_EndSet(1);
+    Play_PlayEndStart(1);
+}
+
+/*
+ * SmartTwitchTV - Quality list extraction, selection and display
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_SetQuality() {
+    Play_SetPlayQuality(Settings_Obj_values('default_quality').replace(STR_SOURCE, 'source'));
+
+    PlayVod_quality = Play_data.quality;
+    PlayVod_qualityPlaying = Play_data.quality;
+}
+
+function Play_SetPlayQuality(quality) {
+    Play_data.quality = quality;
+
+    Play_data.qualityPlaying = Play_data.quality;
+
+    Play_data_base.quality = Play_data.quality;
+    Play_data_base.qualityPlaying = Play_data.qualityPlaying;
+}
+
+function Play_qualityChanged() {
+    Play_data.qualityIndex = 1;
+
+    for (var i = 0; i < Play_getQualitiesCount(); i++) {
+        if (Play_data.qualities[i].id === Play_data.quality) {
+            Play_data.qualityIndex = i;
+            break;
+        } else if (Main_A_includes_B(Play_data.qualities[i].id, Play_data.quality)) {
+            //make shore to set a value before break out
+            Play_data.qualityIndex = i;
+        }
+    }
+
+    Play_SetPlayQuality(Play_data.qualities[Play_data.qualityIndex].id);
+
+    Play_SetHtmlQuality(Play_info_quality);
+
+    if (Main_IsOn_OSInterface) {
+        OSInterface_SetQuality(Play_data.qualities[Play_data.qualityIndex].position);
+    } else {
+        Play_onPlayer();
+    }
+    //Play_PannelEndStart(1);
+}
+
+function Play_getQualities(Who_Called, skipchange) {
+    if (!Main_IsOn_OSInterface) return;
+
+    var baseQualities = OSInterface_getQualities();
+
+    var result;
+
+    if (baseQualities) {
+        Play_getQualitiesFail = false;
+        result = JSON.parse(baseQualities);
+
+        var i = 0,
+            len = result.length;
+
+        //add the position to the obj, as we may change the order and need the position to use in Play_controls[Play_controlsQuality]
+        for (i; i < len; i++) {
+            result[i].position = i - 1;
+        }
+
+        //sort by resolution
+        result.sort(function (a, b) {
+            if (!a || !b) {
+                return 0;
+            }
+            return parseInt(b.id.split('p')[0]) - parseInt(a.id.split('p')[0]);
+        });
+
+        if (result.length > 1) {
+            result[1].id += ' | source';
+        }
+
+        if (Who_Called === 1) {
+            Play_data.qualities = result;
+
+            if (!skipchange && !PlayExtra_PicturePicture && !Play_MultiEnable) {
+                if (!Main_A_includes_B(Play_data.quality, 'Auto')) {
+                    Play_qualityChanged();
+                }
+            }
+
+            if (Play_data.playlist) {
+                Play_SetExternalQualities(Play_extractQualities(Play_data.playlist), 0, Play_data.data[1]);
+                Main_Log('Play_data.playlist\n' + Play_data.playlist);
+            }
+
+            Play_qualityReset();
+        } else {
+            PlayVod_qualities = result;
+
+            if (!skipchange) {
+                if (!Main_A_includes_B(PlayVod_quality, 'Auto')) PlayVod_qualityChanged();
+            }
+
+            if (PlayVod_playlist) {
+                Play_SetExternalQualities(Play_extractQualities(PlayVod_playlist), 0);
+                Main_Log('PlayVod_playlist\n' + PlayVod_playlist);
+            }
+            PlayVod_qualityReset();
+        }
+    } else {
+        Play_getQualitiesFail = true;
+    }
+}
+
+function Play_SetExternalQualities(array, startPos, name) {
+    var i;
+
+    Play_controls[Play_controlsExternal].values = [];
+    Play_ExternalUrls = [];
+
+    for (i = array.length - 1; i >= startPos; i--) {
+        Play_ExternalUrls.push(array[i].url);
+        Play_controls[Play_controlsExternal].values.push(array[i].id);
+    }
+
+    Play_controls[Play_controlsExternal].defaultValue = Play_controls[Play_controlsExternal].values.length - 1;
+    Play_controls[Play_controlsExternal].setLabel();
+
+    Main_innerHTML('controls_text_title_' + Play_controlsExternal, STR_OPEN_EXTERNAL_PLAYER + (name ? STR_SPACE_HTML + '(' + name + ')' : ''));
+
+    Main_Log('Play_SetExternalQualities ' + JSON.stringify(array) + ' name ' + name);
+}
+
+function Play_FixQualities(input) {
+    var qualities = Play_extractQualities(input);
+
+    if (qualities.length && qualities[0].truebitrate) {
+        input = input.replace(qualities[0].bitrate, qualities[0].truebitrate);
+    }
+
+    return input;
+}
+
+function Play_extractQualities(input) {
+    var result = [],
+        addedResolution = {},
+        marray,
+        marray2,
+        Regexp = /#EXT-X-MEDIA:(.)*\n#EXT-X-STREAM-INF:(.)*\n(.)*/g,
+        Regexp2 = /NAME="(.+?)".*BANDWIDTH=(\d+).*CODECS="(.+?)".*FRAME-RATE=(\d+).*(http(.*))/g,
+        id,
+        res,
+        frame;
+
+    while ((marray = Regexp.exec(input))) {
+        while ((marray2 = Regexp2.exec(marray[0].replace(/(\r\n|\n|\r)/gm, '')))) {
+            id = marray2[1];
+
+            if (!result.length) {
+                //Live stream may have source word in it
+                if (Main_A_includes_B(marray2[1], 'ource')) {
+                    marray2[1] = marray2[1].replace('(', '| ').replace(')', '').replace('source', STR_SOURCE);
+                }
+            }
+
+            //Prevent duplicated resolution 720p60 source and 720p60
+            if (!addedResolution[id]) {
+                res = parseInt(id.split('p')[0]);
+                frame = Math.ceil(parseInt(marray2[4]) / 10) * 10;
+
+                result.push({
+                    id: res + 'p' + frame,
+                    url: marray2[5],
+                    bitrate: parseInt(marray2[2]),
+                    resolution: res,
+                    band: Play_extractBand(marray2[2]),
+                    codec: Play_extractCodec(marray2[3]),
+                    frame: frame
+                });
+
+                addedResolution[id] = 1;
+            }
+        }
+    }
+
+    //sort base on resolution as it may not come sorted
+    result.sort(function (a, b) {
+        if (!a || !b) {
+            return 0;
+        }
+        return b.resolution - a.resolution;
+    });
+
+    //some vods don't have the source option
+    if (result && result[0] && !Main_A_includes_B(result[0].id, 'ource')) {
+        result[0].id += ' | ' + STR_SOURCE;
+    }
+
+    var i = 0,
+        len = result.length;
+
+    //remove not needed info from ID
+    for (i; i < len; i++) {
+        result[i].id = result[i].id.replace('av1', '');
+        result[i].id = result[i].id + result[i].band + result[i].codec;
+    }
+
+    //Some stream have the wrong bitrate set what causes issue when selecting the best quality on auto playback
+    if (result && result.length > 1 && result[0].bitrate < result[1].bitrate) {
+        result[0].truebitrate = result[0].bitrate + result[1].bitrate;
+    }
+
+    return result;
+}
+
+function Play_extractBand(input) {
+    input = parseInt(input);
+    return input > 0 ? ' | ' + parseFloat(input / 1000000).toFixed(2) + 'Mbps' : '';
+}
+
+function Play_extractCodec(input) {
+    if (Main_A_includes_B(input, 'avc')) return ' | AVC';
+    else if (Main_A_includes_B(input, 'vp9')) return ' | VP9';
+    else if (Main_A_includes_B(input, 'hvc') || Main_A_includes_B(input, 'hev')) return ' | HEVC';
+    else if (Main_A_includes_B(input, 'av01')) return ' | AV1';
+    else if (Main_A_includes_B(input, 'mp4')) return ' | MP4';
+
+    return '';
+}
+
+function Play_onPlayer() {
+    //Main_Log('Play_onPlayer');
+
+    if (Main_IsOn_OSInterface && Play_isOn) {
+        if (Play_SkipStartAuto) {
+            OSInterface_FixViewPosition(0, 1);
+        } else {
+            OSInterface_StartAuto(Play_data.AutoUrl, Play_data.playlist, 1, 0, 0);
+        }
+    }
+
+    if (Play_ChatEnable && !Play_isChatShown()) {
+        Play_showChat();
+    }
+
+    Play_SetFullScreen(Play_isFullScreen);
+    Play_Playing = true;
+    Play_SkipStartAuto = false;
+
+    Play_SetControlsVisibilityPlayer(1);
+}
+
+function Play_SetHtmlQuality(element) {
+    var result = PlayUtils.setHtmlQuality(Play_data.qualities, Play_data.qualityIndex, element, Play_info_quality);
+    if (!result) return;
+
+    Play_data.quality = result.quality;
+    Play_data_base.quality = result.quality;
+    Main_innerHTMLWithEle(element, result.display);
+}
+
+function Play_PlayerCheck(mwhocall, errorCode) {
+    // Called only by JAVA
+    if (mwhocall === 1) {
+        Play_SetPlayQuality('Auto');
+
+        OSInterface_SetQuality(-1);
+        OSInterface_RestartPlayer(1, 0, 0);
+        Play_qualityDisplay(Play_getQualitiesCount, 0, Play_SetHtmlQuality, Play_controls[Play_controlsQuality]);
+        Play_showWarningMiddleDialog(STR_PLAYER_LAG + Play_GetErrorCode(errorCode), 2000);
+    } else if (mwhocall === 2) {
+        PlayVod_quality = 'Auto';
+        PlayVod_qualityPlaying = PlayVod_quality;
+        OSInterface_SetQuality(-1);
+        OSInterface_RestartPlayer(2, OSInterface_gettime(), 0);
+        Play_qualityDisplay(PlayVod_getQualitiesCount, 0, PlayVod_SetHtmlQuality, Play_controls[Play_controlsQuality]);
+        Play_showWarningMiddleDialog(STR_PLAYER_LAG + Play_GetErrorCode(errorCode), 2000);
+    } else if (mwhocall === 3) {
+        if (!navigator.onLine) Play_EndStart(false, mwhocall);
+        else if (PlayClip_qualityIndex < PlayClip_getQualitiesCount() - 1) {
+            PlayClip_qualityIndex++;
+            Play_qualityDisplay(PlayClip_getQualitiesCount, PlayClip_qualityIndex, PlayClip_SetHtmlQuality, Play_controls[Play_controlsQuality]);
+            PlayClip_qualityChanged();
+
+            Play_showWarningMiddleDialog(STR_PLAYER_SOURCE + Play_GetErrorCode(errorCode), 2000);
+        } else Play_EndStart(false, 3);
+    }
+}
+
+function Play_qualityReset() {
+    Play_data.quality = Play_data.qualityPlaying;
+    Play_data_base.quality = Play_data.quality;
+    Play_qualityIndexReset();
+    Play_qualityDisplay(Play_getQualitiesCount, Play_data.qualityIndex, Play_SetHtmlQuality, Play_controls[Play_controlsQuality]);
+
+    if (!Main_A_includes_B(Play_data.qualityPlaying, 'Auto')) Play_SetHtmlQuality(Play_info_quality);
+}
+
+function Play_getMbps(value) {
+    value = (parseInt(value) / 1000000).toFixed(2);
+
+    return parseInt(value) < 10 ? STR_SPACE_HTML + STR_SPACE_HTML + value : value;
+}
+
+function Play_ShowVideoQuality(who_called, value) {
+    if (!value) {
+        if (!who_called) {
+            Play_SetHtmlQuality(Play_info_quality);
+        } else {
+            PlayVod_SetHtmlQuality(Play_info_quality);
+        }
+    } else {
+        Main_innerHTML('stream_quality', value);
+    }
+}
+
+function Play_getQualitiesCount() {
+    return Play_data.qualities.length;
+}
+
+function Play_qualityDisplay(getQualitiesCount, qualityIndex, callback, obj) {
+    var doc_up = obj.doc_up,
+        doc_down = obj.doc_down,
+        total = getQualitiesCount();
+
+    if (total === 1) {
+        doc_up.classList.add('hide');
+        doc_down.classList.add('hide');
+    } else if (!qualityIndex) {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
+
+        doc_up.style.opacity = '0.2';
+        doc_down.style.opacity = '1';
+    } else if (qualityIndex === total - 1) {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
+
+        doc_up.style.opacity = '1';
+        doc_down.style.opacity = '0.2';
+    } else {
+        doc_up.classList.remove('hide');
+        doc_down.classList.remove('hide');
+
+        doc_up.style.opacity = '1';
+        doc_down.style.opacity = '1';
+    }
+
+    callback(obj.doc_name);
+}
+
+function Play_qualityIndexReset() {
+    if (PlayExtra_PicturePicture || Play_MultiEnable) return;
+
+    Play_data.qualityIndex = PlayUtils.qualityIndexReset(Play_data.qualities, Play_data.quality, Play_getQualitiesCount);
+
+    if (Play_data.qualities[Play_data.qualityIndex]) {
+        Play_qualityTitleReset(Play_data.qualities[Play_data.qualityIndex].id);
+    }
+}
+
+function Play_qualityTitleReset(title) {
+    Main_textContent('controls_text_title_' + Play_controlsQuality, STR_QUALITY + ' - ' + title);
+}
+
+/*
+ * SmartTwitchTV - Live check, resume-after-online and stream info/logo/follow refresh
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+//When update this check PlayClip_CheckIfIsLiveResult
+function Play_CheckIfIsLiveResult(response) {
+    Play_CheckIfIsLiveResultEnd(response, Play_isOn, Play_OpenLiveFeed);
+}
+
+function Play_CheckIfIsLiveResultEnd(response, isOn, callback, callbackError) {
+    if (isOn && response) {
+        var responseObj = JSON.parse(response);
+
+        if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX) && responseObj.checkResult > 0 && responseObj.checkResult === Play_PreviewCheckId) {
+            var StreamInfo = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
+                isVod = UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos,
+                error = StreamInfo[6] + STR_SPACE_HTML;
+
+            Play_PreviewId = StreamInfo[7];
+
+            Play_CheckIfIsLiveResultCheck(response, responseObj, error, isVod, callback, callbackError);
+        }
+    }
+}
+
+function Play_CheckIfIsLiveResultCheck(response, responseObj, error, isVod, callback, callbackError) {
+    if (responseObj.status === 200) {
+        Play_PreviewURL = responseObj.url;
+        Play_PreviewResponseText = responseObj.responseText;
+        callback();
+        return;
+    } else {
+        error += Play_CheckIfIsLiveGetError(response, isVod);
+    }
+
+    Play_CheckIfIsLiveStartFail(error, 2000, callbackError);
+}
+
+function Play_CheckIfIsLiveGetError(response, isVod) {
+    var error;
+
+    if (response.status === 1) {
+        error = (isVod ? 'VOD' : STR_LIVE) + STR_SPACE_HTML + STR_IS_SUB_ONLY_ERROR;
+    } else if (response.status === 403) {
+        error = (isVod ? 'VOD' : STR_LIVE) + STR_BR + STR_FORBIDDEN;
+    } else {
+        if (isVod) {
+            error = STR_PREVIEW_ERROR_LOAD + STR_SPACE_HTML + 'VOD' + STR_PREVIEW_ERROR_LINK + STR_PREVIEW_VOD_DELETED;
+        } else {
+            error = STR_LIVE + STR_SPACE_HTML + STR_IS_OFFLINE;
+        }
+    }
+
+    return error;
+}
+
+function Play_CheckIfIsLiveStart(callback) {
+    if (UserLiveFeed_ObjNotNull(UserLiveFeed_FeedPosX)) {
+        Play_showBufferDialog();
+
+        var obj = UserLiveFeed_GetObj(UserLiveFeed_FeedPosX),
+            id,
+            isLive = false;
+
+        if (UserLiveFeed_FeedPosX >= UserLiveFeedobj_UserVodPos) {
+            //vod
+
+            id = obj[7];
+        } else {
+            //live
+
+            isLive = true;
+            id = obj[6];
+        }
+
+        Play_PreviewCheckId = new Date().getTime();
+
+        PlayHLS_GetPlayListAsync(isLive, id, Play_PreviewCheckId, null, callback);
+    }
+}
+
+function Play_CheckIfIsLiveStartFail(text, time, callbackError) {
+    Play_HideBufferDialog();
+    Play_CheckIfIsLiveCleanEnd();
+
+    Play_showWarningMiddleDialog(text, time);
+
+    if (callbackError) callbackError();
+}
+
+function Play_CheckIfIsLiveClean(fail_type, errorCode) {
+    //called from java
+
+    var reason = STR_PREVIEW_END;
+    if (fail_type === 1) reason = STR_PLAYER_ERROR;
+    if (fail_type === 2) reason = STR_PLAYER_LAG_ERRO;
+
+    if (Sidepannel_isShowingUserLive()) {
+        Sidepannel_CheckIfIsLiveWarn(reason + Play_GetErrorCode(errorCode), 0);
+    } else if (Main_isScene1DocVisible() && ScreenObj[Main_values.Main_Go]) {
+        if (ScreenObj[Main_values.Main_Go].screenType === 2 && Settings_Obj_default('auto_clip_preview')) {
+            var id = ScreenObj[Main_values.Main_Go].posY + '_' + ScreenObj[Main_values.Main_Go].posX;
+
+            if (!ScreenObj[Main_HistoryClip].histPosX[1]) {
+                //Save as we have watched it all
+                var data = Screens_GetObj(Main_values.Main_Go);
+
+                Main_SetStyleById(ScreenObj[Main_values.Main_Go].ids[7] + id, 'width', '100%');
+
+                Main_Set_history('clip', data);
+                Main_history_UpdateVodClip(data[7], data[1], 'clip');
+            }
+
+            if (PlayClip_getIdNext(1, 0)) {
+                //Use OSInterface_keyEvent to prevent odd screen scroll visual behavior
+                OSInterface_keyEvent(3, 0);
+                //send a key up with a minor delay to simulate a click
+                Main_setTimeout(function () {
+                    OSInterface_keyEvent(3, 1);
+                }, 25);
+            } else {
+                Play_CheckIfIsLiveCleanEnd();
+
+                Main_RemoveClass(ScreenObj[Main_values.Main_Go].ids[1] + id, 'opacity_zero');
+            }
+        } else {
+            OSInterface_ClearSidePanelPlayer();
+
+            Screens_LoadPreviewWarn(reason + Play_GetErrorCode(errorCode), Main_values.Main_Go, fail_type ? 5000 : 2000);
+        }
+    } else {
+        Play_CheckIfIsLiveStartFail(reason + Play_GetErrorCode(errorCode), fail_type ? 5000 : 2000);
+    }
+}
+
+function Play_CheckIfIsLiveCleanEnd() {
+    Play_PreviewURL = '';
+    Play_PreviewId = null;
+    Play_PreviewResponseText = '';
+    Play_PreviewOffset = 0;
+}
+
+function Play_CheckResume() {
+    if (Play_isOn) Play_Resume();
+    else if (PlayVod_isOn) PlayVod_Resume();
+    else if (PlayClip_isOn) PlayClip_Resume();
+    else if (Sidepannel_isShowingUserLive()) {
+        Sidepannel_UpdateThumbDiv();
+        Play_CheckIfIsLiveCleanEnd();
+        Sidepannel_ShowFeed();
+    }
+}
+
+function Play_Resume() {
+    UserLiveFeed_Hide();
+
+    ChatLive_Playing = true;
+    Main_innerHTMLWithEle(
+        Play_BottonIcons_Pause,
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + '</div>'
+    );
+    Play_showBufferDialog();
+    Play_ResumeAfterOnlineCounter = 0;
+
+    if (navigator.onLine) {
+        Play_ResumeAfterOnline();
+    } else {
+        Play_ResumeAfterOnlineId = Main_setInterval(Play_ResumeAfterOnline, 100, Play_ResumeAfterOnlineId);
+    }
+
+    Play_ShowPanelStatus(1);
+}
+
+function Play_ResumeAfterOnlineMulti(pos) {
+    //delay it call as some slow end device will not be able to handle all at once
+    Main_setTimeout(function () {
+        if (Play_MultiArray[pos].data.length > 0 && !Main_isStopped && Play_isOn && Play_MultiEnable) Play_MultiStart(pos);
+    }, 25 * pos);
+}
+
+function Play_ResumeAfterOnline() {
+    if (navigator.onLine || Play_ResumeAfterOnlineCounter > 200) {
+        Main_clearInterval(Play_ResumeAfterOnlineId);
+        Play_CheckIfIsLiveCleanEnd();
+
+        if (Play_MultiEnable) {
+            Play_data_old = JSON.parse(JSON.stringify(Play_data_base));
+            Play_data = JSON.parse(JSON.stringify(Play_MultiArray[Play_MultiFirstAvailable()]));
+            Play_data.watching_time = new Date().getTime();
+
+            var i = 0;
+
+            for (i; i < Play_MultiArray_length; i++) {
+                Play_ResumeAfterOnlineMulti(i);
+            }
+
+            Main_setTimeout(function () {
+                if (!Main_isStopped && Play_isOn) ChatLive_Init(0);
+            }, 200);
+        } else {
+            Play_data.watching_time = new Date().getTime();
+            Play_SetControlsVisibility('ShowInStay');
+            // TO test a if a stream has ended during a resume process force change this
+            //PlayExtra_data.data[6] = 'testtt';
+            //PlayExtra_data.data[14] = 1234;
+            //Play_data.data[6] = 'testtt';
+            //Play_data.data[14] = 1234;
+            if (PlayExtra_PicturePicture) {
+                PlayExtra_Resume(true);
+            }
+            Play_loadData();
+        }
+    }
+    Play_ResumeAfterOnlineCounter++;
+}
+
+function Play_getStreamData(channel_name) {
+    return PlayHLS_GetPlayListSync(true, channel_name);
+}
+
+function Play_UpdateMainStreamDiv() {
+    if (!Play_data.data.length) {
+        return;
+    }
+
+    if (streamTitle !== Play_data.data[2]) {
+        var title = Play_data.data[2];
+        if (!Play_twemojiCache[title]) {
+            Play_twemojiCache[title] = twemoji.parse(title, false, true);
+        }
+        Main_innerHTML('stream_info_title', Play_twemojiCache[title]);
+    }
+    streamTitle = Play_data.data[2];
+
+    if (streamGame !== Play_data.data[3]) {
+        Main_textContent('stream_info_game', Play_data.data[3] !== '' ? STR_PLAYING + Play_data.data[3] : '');
+    }
+    streamGame = Play_data.data[3];
+
+    if (streamViewers !== Play_data.data[13]) {
+        Main_innerHTML(
+            'stream_live_viewers',
+            STR_SPACE_HTML + STR_FOR + Main_formatNumber(Play_data.data[13]) + STR_SPACE_HTML + Main_GetViewerStrings(Play_data.data[13])
+        );
+    }
+    streamViewers = Play_data.data[13];
+
+    if (Play_data.data[9]) {
+        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
+    }
+    Play_updateStreamLogo();
+
+    Play_controls[Play_controlsChanelCont].setLabel(Play_data.data[1]);
+    Play_controls[Play_controlsGameCont].setLabel(Play_data.data[3]);
+    Main_innerHTML('chat_container_name_text0', STR_SPACE_HTML + Play_data.data[1] + STR_SPACE_HTML);
+
+    Play_SetAudioIcon();
+}
+
+function Play_UpdateMainStream(startChat, refreshInfo) {
+    if (startChat) {
+        ChatLive_Init(0);
+    }
+
+    Play_CheckFollow(Play_data.data[14]);
+    Play_UpdateMainStreamDiv();
+
+    if (refreshInfo) {
+        Play_updateStreamInfoStart();
+    }
+}
+
+function Play_updateStreamInfoStart() {
+    if (!Play_data.data[14]) return;
+
+    var theUrl = Main_helix_api + 'streams?user_id=' + Play_data.data[14];
+
+    Play_updateStreamInfoStartId = new Date().getTime();
+
+    BaseXmlHttpGet(theUrl, Play_updateStreamInfoStartValues, Play_updateStreamInfoStartError, 0, Play_updateStreamInfoStartId, true);
+}
+
+function Play_updateStreamInfoStartValues(response, key, ID) {
+    var obj = JSON.parse(response);
+
+    if (Play_isOn && obj.data && obj.data.length && Play_updateStreamInfoStartId === ID) {
+        Play_updateStreamInfoEnd(obj.data[0]);
+
+        Play_updateVodInfo(obj.data[0].user_id, obj.data[0].id);
+
+        if (!Main_IsOn_OSInterface && obj.data[0]) {
+            Play_SetSceneBackground(obj.data[0].thumbnail_url.replace('{width}x{height}', '1280x720') + Main_randomImg);
+        }
+    }
+}
+
+function Play_updateStreamInfoEnd(response) {
+    var tempData = ScreensObj_LiveCellArray(response);
+
+    //Prevent save the wrong stream data this can happen when switching right after enable PP mode
+    if (Play_data.data.length > 0 && Main_A_equals_B(tempData[14], Play_data.data[14])) {
+        Play_data.data = tempData;
+
+        Play_UpdateMainStreamDiv();
+
+        Main_Set_history('live', Play_data.data, !Play_isPlaying());
+    }
+}
+
+function Play_updateStreamInfoStartError() {
+    Main_Set_history('live', Play_data.data, !Play_isPlaying());
+}
+
+function Play_isPlaying() {
+    return Play_isOn && Play_data.data.length > 0 && !Play_isEndDialogVisible() && !Play_StayDialogVisible() && OSInterface_getPlaybackState();
+}
+
+function Play_CheckFollow(id) {
+    if (AddUser_UserIsSet() && id) {
+        AddCode_PlayRequest = true;
+        AddCode_Channel_id = id;
+        AddCode_CheckFollow();
+    } else Play_hideFollow();
+}
+
+function Play_hideFollow() {
+    Play_controls[Play_controlsFollow].setLabel(STR_NOKEY);
+    AddCode_IsFollowing = false;
+}
+
+function Play_setFollow() {
+    Play_controls[Play_controlsFollow].setLabel(
+        (AddCode_IsFollowing ? STR_FOLLOWING : STR_FOLLOW) + ' - ' + (Play_isOn ? Play_data.data[1] : Main_values.Main_selectedChannelDisplayname),
+        AddCode_IsFollowing
+    );
+}
+
+function Play_updateVodInfo(Channel_id, BroadcastID) {
+    var theUrl = Main_helix_api + 'videos?first=1' + '&user_id=' + Channel_id + '&type=archive&sort=time';
+
+    BaseXmlHttpGet(theUrl, Play_updateVodInfoSuccess, noop_fun, parseInt(BroadcastID), null, true);
+}
+
+function Play_updateVodInfoSuccess(response, BroadcastID) {
+    response = JSON.parse(response);
+
+    if (response.data && response.data.length) {
+        var firstVod = response.data[0];
+
+        if (firstVod.stream_id.toString() === BroadcastID.toString()) {
+            Main_history_UpdateLiveVod(BroadcastID, firstVod.id, null);
+            Play_RewindId[BroadcastID] = firstVod.id;
+        }
+    }
+}
+
+function Play_updateStreamInfo() {
+    if (Play_MultiEnable) {
+        var i = 0;
+
+        for (i; i < Play_MultiArray_length; i++) {
+            Play_updateStreamInfoMulti(i);
+        }
+    } else {
+        //When update this also update PlayExtra_updateStreamInfo
+        Play_updateStreamInfoGet(Main_helix_api + 'streams?user_id=' + Play_data.data[14], 1);
+    }
+}
+
+function Play_updateStreamLogo() {
+    if (Play_data.data && Play_data.data.length && Play_data.data[10] !== null && Play_data.data[9] !== null) {
+        Play_updateStreamLogoEnd();
+    }
+
+    Play_updateStreamLogoValuesId = new Date().getTime();
+    var theUrl = Main_helix_api + 'users?id=' + Play_data.data[14];
+
+    BaseXmlHttpGet(theUrl, Play_updateStreamLogoValues, noop_fun, null, Play_updateStreamLogoValuesId, true);
+}
+
+function Play_updateStreamLogoValues(responseText, key, id) {
+    if (!Play_data || !Play_data.data || !Play_data.data.length) {
+        return;
+    }
+
+    var response = JSON.parse(responseText);
+    if (response.data && response.data.length && Play_updateStreamLogoValuesId === id) {
+        //TODO update this with a API that provides logo and is partner
+        var objData = response.data[0];
+
+        if (Main_A_equals_B(objData.id, Play_data.data[14])) {
+            Play_data.data[10] = objData.broadcaster_type === 'partner';
+            Play_data.data[9] = objData.profile_image_url;
+
+            Play_updateStreamLogoEnd();
+        }
+    }
+}
+
+function Play_updateStreamLogoEnd() {
+    var div = Play_partnerIcon(
+        Play_data.isHost ? Play_data.DisplayNameHost : Play_data.data[1],
+        Play_data.data[10],
+        0,
+        Play_data.data[5] ? '[' + Play_data.data[5].split('[')[1] : '',
+        Play_data.data[8]
+    );
+
+    if (updateStreamDivValue !== div) {
+        Main_innerHTML('stream_info_name', div);
+    }
+    updateStreamDivValue = div;
+
+    if (updateStreamLogoValue !== Play_data.data[9]) {
+        Play_LoadLogo(Main_getElementById('stream_info_icon'), Play_data.data[9]);
+    }
+    updateStreamLogoValue = Play_data.data[9];
+}
+
+function Play_ResetStreamInfo() {
+    updateStreamDivValue = null;
+    updateStreamLogoValue = null;
+    streamTitle = null;
+    streamGame = null;
+    streamViewers = null;
+
+    updateLogoMainDiv = null;
+    updateLogoMainLogo = null;
+
+    updateLogoPPDiv = null;
+    updateLogoPPLogo = null;
+
+    streamTitle1 = null;
+    streamGame1 = null;
+    streamViewers1 = null;
+    streamTitle2 = null;
+    streamGame2 = null;
+    streamViewers2 = null;
+
+    for (var i = 0; i < 4; i++) {
+        streamTitleMulti[i] = null;
+        streamGameMulti[i] = null;
+        streamViewersMulti[i] = null;
+        streamAudioMulti[i] = null;
+        streamExtraMulti[i] = null;
+
+        updateStreamLogoMultiValue[i] = null;
+        updateStreamDivMultiValue[i] = null;
+        updateStreamExtraValue[i] = null;
+    }
+}
+
+function Play_updateStreamInfoGet(theUrl, Is_play) {
+    Play_updateStreamInfoGetId = new Date().getTime();
+
+    BaseXmlHttpGet(theUrl, Play_updateStreamInfoValues, Play_updateStreamInfoGetError, Is_play, Play_updateStreamInfoGetId, true);
+}
+
+function Play_updateStreamInfoValues(response, Is_play, ID) {
+    var obj = JSON.parse(response);
+
+    if (Play_isOn && obj.data && obj.data.length && Play_updateStreamInfoGetId === ID) {
+        if (Is_play) {
+            Play_updateStreamInfoEnd(obj.data[0]);
+
+            if (PlayExtra_PicturePicture) {
+                PlayExtra_updateStreamInfo();
+            }
+        } else {
+            var tempData = ScreensObj_LiveCellArray(obj.data[0]);
+
+            Main_Set_history('live', tempData, !Play_isPlaying());
+
+            //if ... Player is playing ... else... was closed by Play_CloseSmall just Main_history_UpdateLive
+            if (PlayExtra_data.data.length > 0 && Main_A_equals_B(tempData[14], PlayExtra_data.data[14])) {
+                PlayExtra_data.data = tempData;
+
+                PlayExtra_UpdatePanel();
+            }
+        }
+    }
+}
+
+function Play_updateStreamInfoGetError(Is_play) {
+    if (Play_StayDialogVisible()) return;
+
+    //we fail but we still watching so update the time
+    if (Is_play && Play_data.data.length > 0) {
+        Main_Set_history('live', Play_data.data, !Play_isPlaying());
+    } else if (!Is_play && PlayExtra_data.data.length > 0) {
+        Main_Set_history('live', PlayExtra_data.data, !Play_isPlaying());
+    }
+}
+
+function Play_LoadLogo(ImgObjet, link) {
+    ImgObjet.onerror = function () {
+        this.onerror = null;
+        this.src = IMG_404_BANNER; //img fail to load a predefined logo
+    };
+    ImgObjet.src = link;
+}
+
+/*
+ * SmartTwitchTV - Time formatting helpers and live/watching time
+ * Split from Play.js (behaviour unchanged, functions stay global).
+ */
+
+function Play_timeS(time) {
+    var seconds, minutes, hours;
+    time = Math.round(Math.max(0, time));
+
+    seconds = Play_lessthanten(parseInt(time) % 60);
+
+    time = Math.floor(time / 60);
+    minutes = Play_lessthanten(time % 60);
+
+    time = Math.floor(time / 60);
+    hours = Play_lessthanten(time);
+
+    //final time 00:00 or 00:00:00
+    return !time ? minutes + ':' + seconds : hours + ':' + minutes + ':' + seconds;
+}
+
+function Play_timeMs(time) {
+    return Play_timeS(parseInt(time / 1000));
+}
+
+function Play_streamLiveAt(time) {
+    //time in '2017-10-27T13:27:27Z'
+    return Play_timeMs(Main_date_Ms - new Date(time).getTime());
+}
+
+function Play_streamLiveAtWitDate(dateNow, time) {
+    //time in '2017-10-27T13:27:27Z'
+    return Play_timeMs(dateNow - new Date(time).getTime());
+}
+
+function Play_MinFromSec(seconds) {
+    var min = Math.floor(seconds / 60);
+    var sec = seconds % 60;
+    return min + ':' + Play_lessthanten(sec);
+}
+
+function Play_didSignChange(prev, current) {
+    return prev * current < 0;
+}
+
+function Play_timeDay(time) {
+    var minutes, hours, days;
+
+    time = Math.floor(parseInt(time / 1000) / 60);
+    minutes = time % 60;
+
+    time = Math.floor(time / 60);
+    hours = time % 24;
+
+    days = Math.floor(time / 24);
+
+    //final time 0m or 23h 59m or 1d 23h 59m
+    return (days ? days + 'd ' : '') + (hours ? hours + 'h ' : '') + minutes + 'm';
+}
+
+function Play_RefreshWatchingTime() {
+    var dateNow = new Date().getTime();
+
+    if (Play_MultiEnable) {
+        var extraText = Play_Multi_MainBig ? 'big' : 'small',
+            i;
+
+        for (i = 0; i < 4; i++) {
+            if (Play_MultiArray[i].data.length > 0) {
+                Main_textContentWithEle(
+                    Play_infoMultiWatchingTime[i][extraText],
+                    STR_WATCHING + Play_timeMs(dateNow - Play_MultiArray[i].watching_time)
+                );
+                Main_textContentWithEle(
+                    Play_infoMultiLiveTime[i][extraText],
+                    Play_GetLiveTime(dateNow, Play_MultiArray[i].data[12], Play_MultiArray[i].watching_time)
+                );
+            } else {
+                Main_innerHTMLWithEle(Play_infoMultiWatchingTime[i][extraText], STR_SPACE_HTML);
+                Main_innerHTMLWithEle(Play_infoMultiLiveTime[i][extraText], STR_SPACE_HTML);
+            }
+        }
+    } else if (PlayExtra_PicturePicture) {
+        Main_textContentWithEle(Play_infoPPWatchingTime[0], STR_WATCHING + Play_timeMs(dateNow - Play_data.watching_time));
+        Main_textContentWithEle(Play_infoPPLiveTime[0], Play_GetLiveTime(dateNow, Play_data.data[12], Play_data.watching_time));
+
+        Main_textContentWithEle(Play_infoPPWatchingTime[1], STR_WATCHING + Play_timeMs(dateNow - PlayExtra_data.watching_time));
+        Main_textContentWithEle(Play_infoPPLiveTime[1], Play_GetLiveTime(dateNow, PlayExtra_data.data[12], Play_data.watching_time));
+    } else if (Play_StayDialogVisible()) {
+        Main_textContentWithEle(Play_infoLiveTime, STR_WAITING + Play_timeMs(dateNow - Play_data.watching_time));
+        Main_textContentWithEle(Play_infoWatchingTime, '');
+        Main_textContent('stream_live_viewers', '');
+
+        return;
+    } else {
+        Main_textContentWithEle(Play_infoWatchingTime, ', ' + STR_WATCHING + Play_timeMs(dateNow - Play_data.watching_time));
+        Main_textContentWithEle(Play_infoLiveTime, Play_GetLiveTime(dateNow, Play_data.data[12], Play_data.watching_time));
+    }
+}
+
+//Server time info may be wrong resulting in too big time
+function Play_GetLiveTime(dateNow, Time, watching_time) {
+    return STR_SINCE + Play_streamLiveAtWitDate(dateNow, Time && parseInt(Time) ? Time : watching_time);
+}
+
 var PlayUtils = {
     makeControl: function (config) {
         return {
@@ -28201,7 +28402,7 @@ function PlayVod_Start() {
     Play_LoadLogo(Main_getElementById('stream_info_icon'), IMG_404_BANNER);
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     Main_HideElementWithEle(Play_BottonIcons_Progress_PauseHolder);
 
@@ -28920,7 +29121,7 @@ function PlayVod_jump() {
     Play_BottonIcons_Progress_Steps.style.display = 'none';
     Main_innerHTMLWithEle(
         Play_BottonIcons_Pause,
-        '<div id="pause_button_icon_holder"><i id="pause_button_icon" class="pause_button3d icon-pause"></i> </div>'
+        '<div id="pause_button_icon_holder">' + Play_IconHtml('pause', 'pause_button_icon') + ' </div>'
     );
     PlayVod_jumpCount = Settings_value.vod_seek_min.defaultValue;
 
@@ -30329,10 +30530,14 @@ function Screens_first_init() {
 }
 
 function Screens_SyncSwitchRows(activeKey) {
+    var targetKey = activeKey === null || activeKey === undefined ? null : parseInt(activeKey, 10);
     for (var k in ScreenObj) {
         if (ScreenObj[k] && ScreenObj[k].switchRow) {
-            if (k === activeKey) Main_ShowElementWithEle(ScreenObj[k].switchRow);
-            else Main_HideElementWithEle(ScreenObj[k].switchRow);
+            if (targetKey !== null && parseInt(k, 10) === targetKey) {
+                Main_ShowElementWithEle(ScreenObj[k].switchRow);
+            } else {
+                Main_HideElementWithEle(ScreenObj[k].switchRow);
+            }
         }
     }
 }
@@ -31554,7 +31759,7 @@ function AGame_setFollow() {
     if (AGame_following) {
         Main_innerHTML(
             ScreenObj[Main_aGame].ids[2] + '-1_2',
-            '<i class="icon-heart" style="color: #6441a4; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE + STR_FOLLOWING
+            '<i class="icon-heart" style="color: #9146FF; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE + STR_FOLLOWING
         );
     } else {
         Main_innerHTML(
@@ -37652,7 +37857,7 @@ function Screens_ThumbOption_UpdateFollow(key, FollowState) {
     Main_textContent(Screens_ThumbFollowCheckName, name);
 
     if (FollowState) {
-        Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart', STR_FOLLOWING, '#6441a4');
+        Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart', STR_FOLLOWING, '#9146FF');
     } else {
         Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart-o', STR_FOLLOW);
     }
@@ -37953,6 +38158,7 @@ var Search_keyBoardOn = false;
 //Variable initialization end
 
 function Search_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_HideWarningDialog();
     Main_HideElement('label_refresh');
     Main_IconLoad('label_thumb', 'icon-return', STR_GOBACK);
@@ -38265,19 +38471,6 @@ var Settings_value = {
             'zh',
             'other'
         ],
-        defaultValue: 1
-    },
-    app_lang: {
-        values: [
-            'English [EN]',
-            'Español - Spanish [ES]',
-            'Français - French [FR]',
-            'Português - Portuguese [PT-BR]',
-            'Русский - Russian [RU]',
-            'Türkçe - Turkish [TR]',
-            'Українська - Ukrainian [UK-UA]'
-        ],
-        apply_values: ['en_US', 'es_Us'],
         defaultValue: 1
     },
     loadAll_lang: {
@@ -38978,81 +39171,10 @@ var Settings_value = {
     }
 };
 
-function Settings_GenerateClock() {
-    var clock = [],
-        time = 43200,
-        i = 0;
-
-    for (i; i < 48; i++) {
-        clock.push('-' + Play_timeS(time));
-        time -= 900;
-    }
-
-    clock.push(Play_timeS(0));
-    time = 900;
-
-    for (i = 0; i < 48; i++) {
-        clock.push(Play_timeS(time));
-        time += 900;
-    }
-
-    return clock;
-}
-
-function Settings_GetVolumes() {
-    var array = [],
-        i = 0;
-
-    for (i = 0; i < 101; i += Settings_VolumeScale) {
-        array.push(i + '%');
-    }
-
-    return array;
-}
-
 var Settings_GetnotificationTimeMs = [
     0, 600000, 1200000, 1800000, 2700000, 3600000, 7200000, 10800000, 14400000, 18000000, 21600000, 25200000, 28800000, 32400000, 36000000, 39600000,
     43200000, 46800000, 50400000, 54000000, 57600000, 61200000, 64800000, 68400000, 72000000, 75600000, 79200000, 82800000, 86400000
 ];
-
-function Settings_GetnotificationTime(min, hour, hours) {
-    var array = [0, '10 ' + min, '20 ' + min, '30 ' + min, '45 ' + min, '1 ' + hour],
-        i = 0;
-
-    for (i = 2; i < 25; i++) {
-        array.push(i + hours);
-    }
-
-    return array;
-}
-
-function Settings_GetPreviewDelay(ms, sec) {
-    var i = 0,
-        len = Settings_PreviewDelay.length,
-        array = [],
-        time;
-
-    for (i; i < len; i++) {
-        if (Settings_PreviewDelay[i] < 1000) time = Settings_PreviewDelay[i] + ms;
-        else time = Settings_PreviewDelay[i] / 1000 + sec;
-
-        array.push(time);
-    }
-
-    return array;
-}
-
-function Settings_GetBitrates(values) {
-    var i = 0,
-        len = values.length,
-        array = [];
-
-    for (i; i < len; i++) {
-        array.push(values[i] + ' Mbps');
-    }
-
-    return array;
-}
 
 var Settings_value_keys = [];
 var Settings_positions_length = 0;
@@ -39063,6 +39185,7 @@ var Settings_PaneFocusNav = true;
 //Variable initialization end
 
 function Settings_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_addEventListener('keydown', Settings_handleKeyDown);
     ScreensObj_SetTopLable(STR_SETTINGS);
     Main_ShowElement('settings_holder');
@@ -39438,21 +39561,6 @@ function Settings_SetLang() {
 }
 
 function Settings_RestoreAppLang() {
-    var lang = Main_getItemString('app_lang_string', Settings_value.app_lang.apply_values[Settings_Obj_default('app_lang')]),
-        i = 0,
-        array = Settings_value.app_lang.apply_values,
-        len = array.length;
-
-    for (i; i < len; i++) {
-        if (Main_A_equals_B(array[i], lang)) {
-            var key = 'app_lang';
-            Settings_value[key].defaultValue = i;
-            Main_setItem(key, Settings_Obj_default(key) + 1);
-
-            break;
-        }
-    }
-
     Settings_SetAppLang();
 }
 
@@ -39488,632 +39596,342 @@ function Settings_UpdateString() {
     Main_SaveValues();
 }
 
-function Settings_CheckPageLang(app_lang) {
-    var device_lang = app_lang;
-
-    device_lang = window.navigator.userLanguage || window.navigator.language;
-
-    if (device_lang) device_lang = device_lang.replace('-', '_');
-    else return device_lang;
-
-    if (Main_A_includes_B(Settings_value.app_lang.apply_values, device_lang)) {
-        var index = 0,
-            len = Settings_value.app_lang.apply_values.length;
-
-        for (index; index < len; index++) {
-            if (Settings_value.app_lang.apply_values[index] === device_lang) break;
-        }
-
-        Settings_value.app_lang.defaultValue = index;
-        Main_setItem('app_lang', Settings_Obj_default('app_lang') + 1);
-
-        device_lang = device_lang;
-    }
-
-    return device_lang;
+function Settings_CheckPageLang() {
+    return 'es_ES';
 }
 
 var Settings_burn_in_protectionId;
-function Settings_burn_in_protection_start() {
-    if (!Settings_Obj_default('burn_in_protection')) {
-        Main_clearInterval(Settings_burn_in_protectionId);
-        return;
-    }
-
-    Settings_burn_in_protectionId = Main_setInterval(Settings_burn_in_protection, 20 * 60 * 1000, Settings_burn_in_protectionId);
-}
-
-function Settings_burn_in_protection() {
-    if (Play_ScreeIsOff) {
-        return;
-    }
-    Settings_ScreenOff();
-
-    Main_setTimeout(function () {
-        Settings_ScreenOn();
-    }, 50); //show for a few frames to refresh the OLED screen
-}
-
-function Settings_ScreenOff() {
-    Main_ShowElement('burn_in_protection');
-}
-
-function Settings_ScreenOn() {
-    Main_HideElement('burn_in_protection');
-}
-
-function Settings_SetDpad() {
-    Settings_DpadOpacity();
-    //prevent call OSInterface simultaneously, as the last may not work
-    Main_setTimeout(function () {
-        Settings_DpadPOsition();
-    }, 100);
-}
-
-function Settings_Obj_values(key) {
-    return Settings_value[key].values[Settings_Obj_default(key)];
-}
-
-function Settings_Obj_default(key) {
-    return Settings_value[key].defaultValue;
-}
-
-function Settings_Obj_length(key) {
-    return Settings_value[key].values.length - 1;
-}
-
-function Settings_inputFocus(position) {
-    var key = Settings_value_keys[position];
-    Main_AddClass(key, 'settings_value_focus');
-    Main_AddClass(key + '_div', 'settings_div_focus');
-    Settings_Setarrows(position);
-    Settings_ScrollTable();
-}
-
-function Settings_RemoveInputFocus() {
-    Settings_RemoveInputFocusKey(Settings_value_keys[Settings_cursorY]);
-}
-
-function Settings_RemoveInputFocusKey(key) {
-    PlayUtils.removeArrowsOpacity(
-        Main_getElementById(key + '_arrow_left'),
-        Main_getElementById(key + '_arrow_right')
-    );
-    Main_RemoveClass(key, 'settings_value_focus');
-    Main_RemoveClass(key + '_div', 'settings_div_focus');
-}
-
-function Settings_ChangeSettings(position, skipDefault) {
-    var key = Settings_value_keys[position];
-    Main_setItem(key, Settings_Obj_default(key) + 1);
-    Main_textContent(key, Settings_Obj_values(key));
-    Settings_Setarrows(position);
-
-    if (!skipDefault) {
-        Settings_SetDefault(key);
-    }
-}
-
-function Settings_Setarrows(position) {
-    Settings_SetarrowsKey(Settings_value_keys[position]);
-}
-
-function Settings_SetarrowsKey(key) {
-    if (!Settings_Obj_length(key)) return;
-
-    var currentValue = Settings_Obj_default(key);
-    var maxValue = Settings_Obj_length(key);
-
-    PlayUtils.setArrowsOpacity(
-        Main_getElementById(key + '_arrow_left'),
-        Main_getElementById(key + '_arrow_right'),
-        currentValue,
-        maxValue
-    );
-}
-
-function Settings_SetDefault(position) {
-    if (position === 'content_lang') Settings_SetLang();
-    else if (position === 'app_lang') Settings_UpdateString();
-    else if (position === 'live_notification') Settings_notification();
-    else if (position === 'title_notification') Settings_notification_title();
-    else if (position === 'game_notification') Settings_notification_game();
-    else if (position === 'live_notification_background') Settings_notification_background();
-    else if (position === 'live_notification_position') Settings_notification_position();
-    else if (position === 'repeat_notification') Settings_notification_repeat();
-    else if (position === 'since_notification') Settings_notification_sicetime();
-    else if (position === 'ping_warn') Settings_SetPingWarning();
-    else if (position === 'app_animations') Settings_SetAnimations();
-    else if (position === 'key_up_timeout') Screens_KeyUptimeout = Settings_Obj_values('key_up_timeout');
-    else if (position === 'av1_codec' || position === 'hevc_codec') Settings_ExtraCodecs(true);
-    else if (position === 'end_dialog_counter') Play_EndSettingsCounter = Settings_Obj_default('end_dialog_counter');
-    else if (position === 'default_quality') Play_SetQuality();
-    else if (position === 'speed_adjust') Settings_SetSpeed_adjust();
-    else if (position === 'seek_preview') PlayVod_SetPreviewType();
-    else if (position === 'check_source') OSInterface_SetCheckSource(Settings_Obj_default('check_source') === 1);
-    else if (position === 'thumb_quality') Main_SetThumb();
-    else if (position === 'preview_others_volume_new') OSInterface_SetPreviewOthersAudio(Settings_Obj_default('preview_others_volume_new'));
-    else if (position === 'preview_volume_new') OSInterface_SetPreviewAudio(Settings_Obj_default('preview_volume_new'));
-    else if (position === 'screen_preview_volume') Play_AudioReset(0, true);
-    else if (position === 'preview_sizes') OSInterface_SetPreviewSize(Settings_Obj_default('preview_sizes'));
-    else if (position === 'enable_embed') enable_embed = Settings_value.enable_embed.defaultValue;
-    else if (position === 'enable_mature') Settings_checkMature();
-    else if (position === 'global_font_offset') {
-        calculateFontSize();
-        AddUser_UpdateSidePanelAfterShow();
-        UserLiveFeed_ResetAddCellsize();
-        Sidepannel_Scroll(true);
-    } else if (position === 'hide_screen_counter') Settings_ShowCounter();
-    else if (position === 'round_images') Settings_UpdateRoundImages();
-    else if (position === 'hide_main_clock') Settings_HideMainClock();
-    else if (position === 'hide_player_clock') Settings_HidePlayerClock();
-    else if (position === 'burn_in_protection') Settings_burn_in_protection_start();
-    else if (position === 'hide_main_screen_title') Settings_HideScreenTitle();
-    else if (position === 'hide_etc_help_text') Settings_HideEtcHelp();
-    else if (position === 'clock_offset' || position === 'clock_style') {
-        Settings_SetClock();
-        Main_updateClock();
-    } else if (position === 'bitrate_main') Settings_SetResBitRate(1);
-    else if (position === 'bitrate_min') Settings_SetResBitRate(2);
-    else if (position === 'res_max') Settings_SetResBitRate(1);
-    else if (position === 'res_min') Settings_SetResBitRate(2);
-    else if (position === 'dpad_opacity') Settings_DpadOpacity();
-    else if (position === 'dpad_position') Settings_DpadPOsition();
-    else if (position === 'PP_workaround') Settings_PP_Workaround();
-    else if (position === 'proxy_timeout') Settings_set_proxy_timeout();
-    else if (position === 'ttv_lolProxy') Settings_set_all_proxy('ttv_lolProxy');
-    else if (position === 'k_twitch') Settings_set_all_proxy('k_twitch');
-    else if (position === 'T1080') Settings_set_all_proxy('T1080');
-    else if (position === 'vod_seek_min') Settings_check_min_seek();
-    else if (position === 'vod_seek_max') Settings_check_max_seek();
-    else if (position === 'auto_minimize_inactive') Settings_SetAutoMinimizeTimeout();
-    else if (position === 'sync_enabled') Settings_DialogBackupSyncRefresh();
-    else if (
-        position === 'block_qualities_43' ||
-        position === 'block_qualities_21' ||
-        position === 'block_qualities_16' ||
-        position === 'block_qualities_14' ||
-        position === 'block_qualities_10' ||
-        position === 'block_qualities_9' ||
-        position === 'block_qualities_7' ||
-        position === 'block_qualities_4' ||
-        position === 'block_qualities_3'
-    ) {
-        Settings_QualitiesCheck();
-    }
-}
-
 var Settings_cursorYBackup;
 var Settings_enable_matureBackup;
 var Settings_isMature;
-function Settings_checkMature() {
-    var enabled = Settings_value.enable_mature.defaultValue;
-    Settings_enable_matureBackup = enabled;
-    Settings_isMature = false;
+var proxyArray = ['k_twitch', 'ttv_lolProxy', 'T1080', 'custom_proxy'];
+var proxyArrayFull = ['k_twitch', 'ttv_lolProxy', 'T1080', 'custom_proxy', 'disabled'];
+var proxyType = 'disabled';
 
-    if (enabled) {
-        if (Main_values.Password_data) {
-            Main_OpenPassword();
+var Settings_AutoMinimizeTime = 15;
+var Settings_AutoMinimizeId;
+var Settings_AutoMinimizeWarningId;
+
+var Settings_CurY = 0;
+
+//t = current time
+//b = start value
+//c = change in value
+//d = duration
+Math.easeInOutQuad = function (t, b, c, d) {
+    t /= d / 2;
+    if (t < 1) return (c / 2) * t * t + b;
+    t--;
+    return (-c / 2) * (t * (t - 2) - 1) + b;
+};
+
+var Settings_CodecsValue = [];
+var Settings_CodecsPos;
+var Settings_DisableCodecs = [];
+var Settings_DisableQualities = [];
+var Settings_DisableQualitiesLen = 0;
+var Settings_CodecsDialogSet = false;
+
+var Settings_ProxyUrlDialogInputId;
+
+function Settings_UpdateSettings(click) {
+    Settings_value.update_background.values = [STR_YES, STR_NO];
+    Settings_value.update_show.values = STR_UPDATE_SHOW_ARRAY;
+
+    var obj = {
+        update_background: {
+            defaultValue: Settings_value.update_background.defaultValue,
+            values: Settings_value.update_background.values,
+            title: STR_UPDATE_CHECK_FOR,
+            summary: null
+        },
+        update_show: {
+            defaultValue: Settings_value.update_show.defaultValue,
+            values: Settings_value.update_show.values,
+            title: STR_UPDATE_SHOW,
+            summary: null
         }
-    } else if (!Main_values.Password_data) {
-        Users_RemoveCursor = 0;
-        Settings_isMature = true;
-        Users_RemoveCursorSet();
-        Main_innerHTML('main_dialog_remove', STR_MATURE_PROTECT);
-        Main_textContent('yes_no_dialog_button_no', STR_NO);
-        Main_textContent('yes_no_dialog_button_yes', STR_YES);
-        Main_ShowElement('yes_no_dialog');
-        Main_removeEventListener('keydown', Settings_handleKeyDown);
-        Main_addEventListener('keydown', Settings_checkMatureKeyDown);
+    };
+
+    Settings_DialogShow(obj, STR_UPDATE_OPT, click);
+}
+
+function Settings_PlayerEnd(click) {
+    var yes_no = [STR_NO, STR_YES];
+    Settings_value.open_host.values = yes_no;
+    Settings_value.play_stay.values = yes_no;
+    Settings_value.clip_autoPlayNext.values = yes_no;
+    Settings_value.end_dialog_counter.values[0] = STR_END_DIALOG_DISABLE;
+
+    var obj = {
+        open_host: {
+            defaultValue: Settings_value.open_host.defaultValue,
+            values: Settings_value.open_host.values,
+            title: STR_OPEN_HOST_SETTINGS,
+            summary: null
+        },
+        play_stay: {
+            defaultValue: Settings_value.play_stay.defaultValue,
+            values: Settings_value.play_stay.values,
+            title: STR_ALWAYS_STAY,
+            summary: null
+        },
+        clip_autoPlayNext: {
+            defaultValue: Settings_value.clip_autoPlayNext.defaultValue,
+            values: Settings_value.clip_autoPlayNext.values,
+            title: STR_AUTO_PLAY_NEXT,
+            summary: null
+        },
+        end_dialog_counter: {
+            defaultValue: Settings_value.end_dialog_counter.defaultValue,
+            values: Settings_value.end_dialog_counter.values,
+            title: STR_END_DIALOG_SETTINGS,
+            summary: STR_END_DIALOG_SETTINGS_SUMMARY
+        }
+    };
+    Settings_DialogShow(obj, STR_END_DIALOG_OPT, click);
+}
+
+var Settings_RemoveBackupPos = 0;
+
+var Settings_DialogValue = [];
+var Settings_DialogPos = 0;
+var Settings_DialogScrollCenter = 0;
+
+var Settings_DialogRestoreBackupShowing = false;
+
+/*
+ * SmartTwitchTV - Backup/sync account dialogs
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_DialogBackupSyncRefresh() {
+    var divArray = ['sync_users', 'sync_history', 'sync_settings'],
+        element,
+        div;
+
+    for (var i = 0; i < divArray.length; i++) {
+        element = divArray[i] + '_div';
+        div = Main_getElementById(element);
+
+        if (!div) {
+            continue;
+        }
+
+        if (Settings_value.sync_enabled.defaultValue && Main_A_includes_B(div.className, 'hideimp')) {
+            Main_RemoveClassWithEle(div, 'hideimp');
+
+            Settings_DialogValue.push(divArray[i]);
+        } else if (!Settings_value.sync_enabled.defaultValue) {
+            Main_AddClassWithEle(div, 'hideimp');
+
+            var index = Settings_DialogValue.indexOf(divArray[i]);
+
+            if (index > -1) {
+                Settings_DialogValue.splice(index, 1);
+            }
+        }
     }
 }
 
-function Settings_setMature(enabled) {
-    var enabledInt = enabled ? 1 : 0;
-    Settings_value.enable_mature.defaultValue = enabledInt;
-    Settings_ChangeSettings(Settings_cursorYBackup, true);
+function Settings_DialogBackupSync(click) {
+    var yes_no = [STR_NO, STR_YES];
+    Settings_value.backup_enabled.values = yes_no;
+    Settings_value.sync_enabled.values = yes_no;
+    Settings_value.sync_users.values = yes_no;
+    Settings_value.sync_history.values = yes_no;
+    Settings_value.sync_settings.values = yes_no;
+
+    var obj = {
+        backup_account: {
+            defaultValue: Settings_value.backup_account.defaultValue,
+            values: Settings_value.backup_account.values,
+            title: GDriveConfig.accessToken ? STR_BACKUP_ACCOUNT_REMOVE : STR_BACKUP_ACCOUNT_ADD,
+            summary: GDriveConfig.accessToken ? null : STR_BACKUP_ACCOUNT_ADD_SUMMARY,
+            keyenter: true
+        },
+        backup_enabled: {
+            defaultValue: Settings_value.backup_enabled.defaultValue,
+            values: Settings_value.backup_enabled.values,
+            title: STR_BACKUP_ENABLE,
+            summary: STR_BACKUP_ENABLE_SUMMARY
+        },
+        sync_enabled: {
+            defaultValue: Settings_value.sync_enabled.defaultValue,
+            values: Settings_value.sync_enabled.values,
+            title: STR_BACKUP_SYNC_ENABLE,
+            summary: STR_BACKUP_SYNC_ENABLE_SUMMARY
+        },
+        sync_users: {
+            defaultValue: Settings_value.sync_users.defaultValue,
+            values: Settings_value.sync_users.values,
+            title: STR_BACKUP_SYNC_USER,
+            summary: null
+        },
+        sync_history: {
+            defaultValue: Settings_value.sync_history.defaultValue,
+            values: Settings_value.sync_history.values,
+            title: STR_BACKUP_SYNC_HISTORY,
+            summary: null
+        },
+        sync_settings: {
+            defaultValue: Settings_value.sync_settings.defaultValue,
+            values: Settings_value.sync_settings.values,
+            title: STR_BACKUP_SYNC_SETTINGS,
+            summary: STR_BACKUP_SYNC_SETTINGS_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(
+        obj,
+        STR_BACKUP_SYNC +
+            STR_BR +
+            (GDriveConfig.userEmail
+                ? '<div style="min-height: 15vh;margin:0.6em;" > <img style="width: 7%; border-radius: 50%;" src="' +
+                  GDriveConfig.userImgURL +
+                  '" onerror="this.onerror=null;this.src=\'' +
+                  IMG_404_LOGO +
+                  '\';" /> <div > ' +
+                  DefaultMakeLink(GDriveConfig.userEmail, 'mailto:') +
+                  ' </div></div>'
+                : '') +
+            STR_BR +
+            STR_BACKUP_SYNC_SUMMARY +
+            STR_BR +
+            STR_BR +
+            STR_BACKUP_NAME +
+            STR_SPACE_HTML +
+            '<spam class="class_bold">' +
+            GDriveFileName +
+            '</spam>' +
+            STR_SPACE_HTML +
+            STR_SPACE_HTML +
+            (GDriveConfig.backupSize ? STR_BACKUP_SIZE + STR_SPACE + '<spam class="class_bold">' + GDriveConfig.backupSize + '</spam>' : ''),
+        click
+    );
+
+    Settings_DialogBackupSyncRefresh();
 }
 
-function Settings_checkMatureKeyDown(event) {
+function Settings_RemoveBackupAccount() {
+    Main_innerHTML('main_dialog_remove', STR_DIV_TITLE + STR_BACKUP_ACCOUNT_REMOVE + '</div>');
+
+    Main_textContent('yes_no_dialog_button_no', STR_NO);
+    Main_textContent('yes_no_dialog_button_yes', STR_YES);
+    Settings_DialoghandleKeyReturnAfter();
+    Settings_RemoveBackupPos = 0;
+
+    Main_ShowElement('yes_no_dialog');
+
+    Main_addEventListener('keydown', Settings_handleRemoveDrive);
+}
+
+function Settings_RemoveBackupAccountDone() {
+    Main_HideElement('yes_no_dialog');
+    Main_removeEventListener('keydown', Settings_handleRemoveDrive);
+    Main_addEventListener('keydown', Settings_handleKeyDown);
+}
+
+function Settings_handleRemoveDrive(event) {
     switch (event.keyCode) {
+        case KEY_KEYBOARD_BACKSPACE:
+        case KEY_RETURN:
+            Settings_RemoveBackupAccountDone();
+            break;
         case KEY_LEFT:
-            Users_RemoveCursor--;
-            if (Users_RemoveCursor < 0) Users_RemoveCursor = 1;
-            Users_RemoveCursorSet();
+            Settings_handleRemoveDriveLeft();
             break;
         case KEY_RIGHT:
-            Users_RemoveCursor++;
-            if (Users_RemoveCursor > 1) Users_RemoveCursor = 0;
-            Users_RemoveCursorSet();
+            Main_RemoveClass('yes_no_dialog_button_no', 'button_dialog_focused');
+            Main_AddClass('yes_no_dialog_button_yes', 'button_dialog_focused');
+            Settings_RemoveBackupPos = 1;
             break;
         case KEY_ENTER:
-            Settings_checkMatureKeyEnter();
+            Settings_RemoveBackupAccountDone();
+            if (Settings_RemoveBackupPos) {
+                Settings_handleRemoveDriveLeft();
+                GDriveClean();
+            }
             break;
         default:
             break;
     }
 }
 
-function Settings_checkMatureKeyEnter() {
-    Main_removeEventListener('keydown', Settings_checkMatureKeyDown);
-    Main_HideElement('yes_no_dialog');
-
-    if (Users_RemoveCursor) {
-        Main_OpenPassword();
-    } else {
-        Main_addEventListener('keydown', Settings_handleKeyDown);
-    }
+function Settings_handleRemoveDriveLeft() {
+    Main_AddClass('yes_no_dialog_button_no', 'button_dialog_focused');
+    Main_RemoveClass('yes_no_dialog_button_yes', 'button_dialog_focused');
+    Settings_RemoveBackupPos = 0;
 }
 
-var proxyArray = ['k_twitch', 'ttv_lolProxy', 'T1080', 'custom_proxy'];
-var proxyArrayFull = ['k_twitch', 'ttv_lolProxy', 'T1080', 'custom_proxy', 'disabled'];
-var proxyType = 'disabled';
+function Settings_DialogAddBackupAccount() {
+    Main_innerHTML('backup_dialog_text', STR_BACKUP_ACCOUNT_MAIN_0);
 
-function Settings_set_all_proxy(current) {
-    var currentEnable = Settings_Obj_default(current) === 1,
-        enabledProxy = '',
-        i = 0,
-        len = proxyArray.length;
+    Main_ShowElement('backup_dialog');
+    GDriveStart();
+}
 
-    if (currentEnable) {
-        Settings_proxy_set_current(current);
-        Main_Log('Proxy: set_all_proxy current=' + current + ' url=' + proxy_url + ' has_token=' + proxy_has_token + ' has_parameter=' + proxy_has_parameter);
+function Settings_BackupDialogExit(event) {
+    if (Main_isElementShowing('backup_dialog')) {
+        if (event.keyCode === KEY_ENTER || event.keyCode === KEY_RETURN || event.keyCode === KEY_KEYBOARD_BACKSPACE) {
+            Main_HideElement('backup_dialog');
 
-        for (i; i < len; i++) {
-            if (proxyArray[i] !== current && Settings_Obj_default(proxyArray[i]) === 1) {
-                Settings_DialogRightLeftAfter(proxyArray[i], -1, true);
-            }
+            Main_clearTimeout(GDriveCheckCodeId);
+
+            return true;
         }
     }
+    return false;
+}
 
-    for (i = 0; i < len; i++) {
-        if (Settings_Obj_default(proxyArray[i]) === 1) {
-            enabledProxy = proxyArray[i];
-            break;
+function Settings_DialogShowRestoreBackup(click) {
+    Settings_DialogRestoreBackupShowing = true;
+
+    var yes_no = [STR_NO, STR_YES];
+    Settings_value.sync_history.values = yes_no;
+    Settings_value.sync_settings.values = yes_no;
+    Settings_value.sync_users.values = yes_no;
+
+    var obj = {
+        sync_users: {
+            defaultValue: Settings_value.sync_users.defaultValue,
+            values: Settings_value.sync_users.values,
+            title: STR_BACKUP_RESTORE_USER,
+            summary: null
+        },
+        sync_history: {
+            defaultValue: Settings_value.sync_history.defaultValue,
+            values: Settings_value.sync_history.values,
+            title: STR_BACKUP_RESTORE_HISTORY,
+            summary: null
+        },
+        sync_settings: {
+            defaultValue: Settings_value.sync_settings.defaultValue,
+            values: Settings_value.sync_settings.values,
+            title: STR_BACKUP_RESTORE_SETTINGS,
+            summary: null
         }
-    }
+    };
 
-    use_proxy = enabledProxy !== '';
-    if (use_proxy) {
-        Settings_proxy_set_current(enabledProxy);
-    } else {
-        Play_AdFilterBase = '';
-        proxy_url = '';
-        proxy_headers = null;
-        proxy_has_parameter = false;
-        proxy_has_token = false;
-        proxy_is_forward_proxy = false;
-    }
-
-    Main_Log('Proxy: set_all_proxy enabled=' + use_proxy + ' proxy=' + enabledProxy);
-    Settings_proxy_set_Type();
-    if (use_proxy && proxy_is_forward_proxy) {
-        OSInterface_SetProxyUrl(proxy_url);
-    } else {
-        OSInterface_SetProxyUrl('');
-    }
-    Settings_proxy_set_ad_filter_base();
+    Settings_DialogShow(
+        obj,
+        STR_BACKUP_SYNC_RESTORE + STR_BR + STR_BR + STR_BACKUP_SYNC_RESTORE_SUMMARY + STR_BR + STR_BR + STR_BACKUP_RESTORE_SUMMARY + STR_BR,
+        click
+    );
+    Main_textContent('dialog_setting_close_text', '');
 }
 
-function Settings_proxy_set_ad_filter_base() {
-    Play_AdFilterBase = '';
-    if (!use_proxy || !proxy_is_forward_proxy || !Play_AdFilterEnabled || !proxy_url) return;
-
-    var proxyMatch = proxy_url.match(/^(https?):\/\/([^\/:?#]+)/);
-    if (!proxyMatch) {
-        Main_Log('AdFilter: failed to parse proxy_url: ' + proxy_url);
-        return;
-    }
-
-    Play_AdFilterBase = proxyMatch[1] + '://' + proxyMatch[2] + ':8120';
-    Main_Log('AdFilter: base URL set to ' + Play_AdFilterBase);
-}
-
-function Settings_proxy_set_start() {
-    var i = 0,
-        len = proxyArray.length,
-        enabledProxy = '';
-    use_proxy = false;
-    Play_AdFilterBase = '';
-    proxy_url = '';
-    proxy_headers = null;
-    proxy_has_parameter = false;
-    proxy_has_token = false;
-    proxy_is_forward_proxy = false;
-    for (i; i < len; i++) {
-        if (Settings_Obj_default(proxyArray[i]) === 1) {
-            enabledProxy = proxyArray[i];
-            break;
-        }
-    }
-    if (enabledProxy) {
-        use_proxy = true;
-        Settings_proxy_set_current(enabledProxy);
-        Main_Log('Proxy: init proxy=' + enabledProxy + ' url=' + proxy_url + ' has_token=' + proxy_has_token + ' has_parameter=' + proxy_has_parameter + ' timeout=' + proxy_timeout);
-    }
-    Settings_proxy_set_Type();
-    if (use_proxy && proxy_is_forward_proxy) {
-        OSInterface_SetProxyUrl(proxy_url);
-    } else {
-        OSInterface_SetProxyUrl('');
-    }
-    Settings_proxy_set_ad_filter_base();
-    Main_Log('Proxy: use_proxy=' + use_proxy + ' proxyType=' + proxyType);
-}
-
-function Settings_proxy_set_Type() {
-    proxyType = proxyArrayFull[Settings_get_enabled_Proxy()];
-}
-
-function Settings_proxy_set_current(current) {
-    if (current === 'T1080') {
-        proxy_url = T1080_proxy;
-        proxy_headers = null;
-        proxy_has_parameter = true;
-        proxy_has_token = true;
-        proxy_is_forward_proxy = true;
-    } else if (current === 'k_twitch') {
-        proxy_url = ktwitch_proxy;
-        proxy_headers = null;
-        proxy_has_parameter = true;
-        proxy_has_token = true;
-        proxy_is_forward_proxy = false;
-    } else if (current === 'custom_proxy') {
-        proxy_url = Main_getItemJson('custom_proxy_url', '');
-        proxy_headers = null;
-        proxy_has_parameter = Settings_Obj_default('custom_proxy_has_parameter') === 1;
-        proxy_has_token = Settings_Obj_default('custom_proxy_has_token') === 1;
-        proxy_is_forward_proxy = false;
-    } else {
-        proxy_url = Play_live_ttv_lol_links;
-        proxy_headers = ttv_lol_headers;
-        proxy_has_parameter = true;
-        proxy_has_token = false;
-        proxy_is_forward_proxy = false;
+function Settings_DialogRestoreBackupShowingCheck() {
+    if (Settings_DialogRestoreBackupShowing) {
+        Settings_DialogRestoreBackupShowing = false;
+        GDriveBackupAndSyncRunRestore();
     }
 }
 
-function Settings_set_proxy_timeout() {
-    proxy_timeout = Settings_Obj_values('proxy_timeout') * 1000;
-}
-
-function Settings_get_enabled_Proxy() {
-    if (Settings_Obj_default('k_twitch') === 1) {
-        return 0;
-    }
-    if (Settings_Obj_default('ttv_lolProxy') === 1) {
-        return 1;
-    }
-    if (Settings_Obj_default('T1080') === 1) {
-        return 2;
-    }
-    if (Settings_Obj_default('custom_proxy') === 1) {
-        return 3;
-    }
-
-    return 4;
-}
-
-function Settings_check_min_seek() {
-    if (Settings_value.vod_seek_min.defaultValue >= Settings_value.vod_seek_max.defaultValue) {
-        Settings_value.vod_seek_min.defaultValue = Settings_value.vod_seek_max.defaultValue;
-
-        var key = 'vod_seek_min';
-        Main_setItem(key, Settings_Obj_default(key) + 1);
-        Main_textContent(key, Settings_Obj_values(key));
-        Main_SetStyleById(key + '_arrow_right', 'opacity', '0.2');
-    }
-}
-
-function Settings_check_max_seek() {
-    if (Settings_value.vod_seek_max.defaultValue <= Settings_value.vod_seek_min.defaultValue) {
-        Settings_value.vod_seek_max.defaultValue = Settings_value.vod_seek_min.defaultValue;
-
-        var key = 'vod_seek_max';
-        Main_setItem(key, Settings_Obj_default(key) + 1);
-        Main_textContent(key, Settings_Obj_values(key));
-        Main_SetStyleById(key + '_arrow_left', 'opacity', '0.2');
-    }
-}
-
-function Settings_notification_check_any_enable() {
-    if (!Settings_Obj_default('live_notification') && !Settings_Obj_default('title_notification') && !Settings_Obj_default('game_notification')) {
-        OSInterface_StopNotificationService();
-        return false;
-    }
-
-    return true;
-}
-
-function Settings_set_all_notification() {
-    OSInterface_SetNotificationLive(Settings_Obj_default('live_notification') === 1);
-    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
-    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
-    OSInterface_SetNotificationGame(Settings_Obj_default('game_notification') === 1);
-}
-
-function Settings_notification() {
-    OSInterface_SetNotificationLive(Settings_Obj_default('live_notification') === 1);
-    Settings_notification_background();
-}
-
-function Settings_notification_title() {
-    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
-    Settings_notification_background();
-}
-
-function Settings_notification_game() {
-    OSInterface_SetNotificationGame(Settings_Obj_default('game_notification') === 1);
-    Settings_notification_background();
-}
-
-function Settings_notification_background() {
-    var enabled = Settings_Obj_default('live_notification_background') === 1 && Settings_notification_check_any_enable();
-
-    OSInterface_upNotificationState(enabled);
-
-    if (enabled && !OSInterface_hasNotificationPermission()) {
-        OSInterface_showToast(STR_NOTIFICATION_BACKGROUND_WARNING);
-    }
-}
-
-function Settings_notification_position() {
-    OSInterface_SetNotificationPosition(Settings_Obj_default('live_notification_position'));
-}
-
-function Settings_notification_repeat() {
-    OSInterface_SetNotificationRepeat(Settings_Obj_values('repeat_notification'));
-}
-
-function Settings_notification_sicetime() {
-    OSInterface_SetNotificationSinceTime(Settings_GetnotificationTimeMs[Settings_Obj_default('since_notification')]);
-}
-
-function Settings_SetPingWarning() {
-    OSInterface_Settings_SetPingWarning(Settings_value.ping_warn.defaultValue === 1);
-}
-
-function Settings_PP_Workaround() {
-    OSInterface_msetPlayer(!Settings_Obj_default('PP_workaround'), Play_isFullScreen);
-}
-
-function Settings_DpadOpacity() {
-    OSInterface_SetKeysOpacity(Settings_Obj_default('dpad_opacity'));
-}
-
-function Settings_DpadPOsition() {
-    OSInterface_SetKeysPosition(Settings_Obj_default('dpad_position'));
-}
-
-function Settings_GetAutoRefreshTimeout() {
-    return Settings_GetnotificationTimeMs[Settings_Obj_default('auto_refresh_screen')];
-}
-
-function Settings_GetAutoMinimizeTimeout() {
-    return Settings_GetnotificationTimeMs[Settings_Obj_default('auto_minimize_inactive')];
-}
-
-function Settings_SetAutoMinimizeTimeout() {
-    var timeout = Settings_GetAutoMinimizeTimeout();
-
-    if (timeout) {
-        Settings_SetWarningAutoMinimize();
-        Main_addEventListener('keyup', Settings_SetWarningAutoMinimize);
-    } else {
-        Settings_DisableAutoMinimizeTimeout();
-    }
-}
-
-var Settings_AutoMinimizeTime = 15;
-var Settings_AutoMinimizeId;
-var Settings_AutoMinimizeWarningId;
-
-function Settings_SetWarningAutoMinimize() {
-    Settings_AutoMinimizeId = Main_setTimeout(Settings_StartWarningAutoMinimize, Settings_GetAutoMinimizeTimeout(), Settings_AutoMinimizeId);
-}
-
-function Settings_StartWarningAutoMinimize() {
-    Settings_DisableAutoMinimizeTimeout();
-    Main_removeEventListener('keyup', Settings_SetWarningAutoMinimize);
-
-    window.addEventListener('keydown', Settings_MinimizePreventClickfun, true);
-    window.addEventListener('keyup', Settings_MinimizePreventClickfun, true);
-    window.addEventListener('keypress', Settings_MinimizePreventClickfun, true);
-
-    Settings_AutoMinimizeTime = 15;
-
-    Settings_CheckAutoMinimizeEnd();
-    Main_ShowElement('minimize_warning');
-}
-
-function Settings_CheckAutoMinimizeEnd() {
-    if (Settings_AutoMinimizeTime > 0) {
-        Settings_AutoMinimizeWarningId = Main_setTimeout(Settings_CheckAutoMinimizeEnd, 1000, Settings_AutoMinimizeWarningId);
-
-        Main_innerHTML(
-            'minimize_warning',
-            STR_INACTIVE_WARNING.replace('%x', Settings_AutoMinimizeTime + (Settings_AutoMinimizeTime > 1 ? STR_SECONDS : STR_SECOND))
-        );
-    } else {
-        Settings_DisableAutoMinimizeTimeout();
-
-        if (Main_IsOn_OSInterface) OSInterface_mclose(false);
-    }
-
-    Settings_AutoMinimizeTime--;
-}
-
-function Settings_MinimizePreventClickfun(e) {
-    e.stopPropagation();
-    Settings_DisableAutoMinimizeTimeout();
-    Settings_SetAutoMinimizeTimeout();
-}
-
-function Settings_DisableAutoMinimizeTimeout() {
-    Main_clearTimeout(Settings_AutoMinimizeId);
-    Main_clearTimeout(Settings_AutoMinimizeWarningId);
-    Main_HideElement('minimize_warning');
-
-    Main_removeEventListener('keyup', Settings_SetWarningAutoMinimize);
-
-    window.removeEventListener('keydown', Settings_MinimizePreventClickfun, true);
-    window.removeEventListener('keyup', Settings_MinimizePreventClickfun, true);
-    window.removeEventListener('keypress', Settings_MinimizePreventClickfun, true);
-}
-
-function Settings_SetAnimations() {
-    var i,
-        array,
-        len,
-        classes = [
-            'screen_holder',
-            'screen_holder_channel',
-            'screen_holder_switch',
-            'screen_holder_user',
-            'screen_holder_games',
-            'animate_height_transition_channel',
-            'animate_height_transition_games',
-            'animate_height_transition',
-            'side_panel_holder_ani',
-            'scenefeed_background',
-            'side_panel_fix',
-            'side_panel_movel',
-            'side_panel',
-            'side_panel_inner',
-            'side_panel_feed_thumb',
-            'user_feed',
-            'inner_progress_bar',
-            'inner_progress_bar_muted'
-        ],
-        animate = Settings_Obj_default('app_animations'),
-        mtransition = animate ? '' : 'none';
-
-    SettingsColor_SetAnimationStyle(Main_getItemInt('SettingsColor_ColorsObj' + SettingsColor_ColorsObjStyles, 0));
-
-    classes.forEach(function (classe) {
-        array = document.getElementsByClassName(classe);
-        i = 0;
-        len = array.length;
-        for (i; i < len; i++) array[i].style.transition = mtransition;
-    });
-
-    if (UserLiveFeed_DataObj.length) UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
-
-    array = document.getElementsByClassName(Main_classThumb);
-
-    try {
-        //Array.prototype maybe not supported by all browsers
-        Array.prototype.forEach.call(array, function (el) {
-            el.classList.remove(Main_classThumb);
-        });
-    } catch (e) {
-        Main_Log('Settings_SetAnimations Array.prototype crash ' + e);
-    }
-
-    Main_classThumb = animate ? 'stream_thumbnail_focused' : 'stream_thumbnail_focused_no_ani';
-    UserLiveFeed_FocusClass = animate ? 'feed_thumbnail_focused' : 'feed_thumbnail_focused_no_ani';
-    Screens_SettingDoAnimations = animate;
-}
+/*
+ * SmartTwitchTV - Codec selection, bitrate and qualities
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
 
 function Settings_SetResBitRate(whocall) {
     if (Main_IsOn_OSInterface) {
@@ -40176,251 +39994,6 @@ function Settings_ExtraCodecs(showWarning) {
 
     play_ExtraCodecsValues = ExtraCodecsValuesArray.join(',');
 }
-
-function Settings_SetClock() {
-    var time = Settings_Obj_default('clock_offset');
-    Main_ClockOffset = time < 48 ? (48 - time) * -900000 : (time - 48) * 900000;
-}
-
-function Settings_HideMainClock() {
-    Settings_HideElem('clock_holder', Settings_Obj_default('hide_main_clock') === 1);
-}
-
-function Settings_HidePlayerClock() {
-    Settings_HideElem('stream_clock', Settings_Obj_default('hide_player_clock') === 1);
-}
-
-function Settings_HideScreenTitle() {
-    Settings_HideElem('top_lable', Settings_Obj_default('hide_main_screen_title') === 1);
-}
-
-function Settings_HideEtcHelp() {
-    var hide = Settings_Obj_default('hide_etc_help_text') === 1;
-    var eleArray = ['top_lable_etc', 'label_thumb', 'icon_feed_refresh', 'feed_last_refresh', 'feed_end', 'icon_feed_back', 'side_panel_top_text'];
-    var i = 0,
-        len = eleArray.length;
-
-    for (i; i < len; i++) {
-        Settings_HideElem(eleArray[i], hide);
-    }
-
-    if (hide) Main_AddClass('side_panel_row_0', 'hide');
-    else Main_RemoveClass('side_panel_row_0', 'hide');
-
-    Sidepannel_Scroll_Offset = hide ? 1 : 0;
-}
-
-function Settings_ShowCounter() {
-    var hide = Settings_Obj_default('hide_screen_counter') === 1;
-
-    Settings_HideElem('dialog_counter_text', hide);
-    Settings_HideElem('feed_counter', hide);
-    Settings_HideElem('sidepannel_counter', hide);
-}
-
-function Settings_UpdateRoundImages() {
-    Main_innerHTML(
-        'round_images_css',
-        Settings_Obj_default('round_images')
-            ? 'img.side_panel_channel_img {border-radius: 50%;}' +
-                  'img.stream_img_channels {border-radius: 50%;}' +
-                  'img.stream_info_icon {border-radius: 50%;}' +
-                  'img.thumb_info_icon {border-radius: 50%;}' +
-                  'img.panel_pp_img {border-radius: 50%;}' +
-                  'img.multi_info_img {border-radius: 50%;}' +
-                  'img.multi_info_img_big {border-radius: 50%;}' +
-                  //'img.stream_img_channel_logo {border-radius: 50%;}' +//Let this square so we an have a reference of what is square or not by default
-                  'img.side_panel_new_img {border-radius: 50%;}'
-            : ''
-    );
-}
-
-function Settings_HideElem(elem, hide) {
-    if (hide) Main_AddClass(elem, 'opacity_zero');
-    else Main_RemoveClass(elem, 'opacity_zero');
-}
-
-var Settings_CurY = 0;
-
-function Settings_ScrollDown() {
-    Settings_Do_ScrollDown('settings_main');
-}
-
-function Settings_ScrollUp() {
-    Settings_Do_ScrollUp('settings_main');
-}
-
-function Settings_Do_ScrollDown(docId) {
-    var doc = Main_getElementById(docId);
-    doc.scrollTop = doc.scrollHeight;
-    if (Settings_Obj_default('app_animations')) {
-        var position = doc.scrollTop;
-        doc.scrollTop = 0;
-        scrollTo(doc, position, 200);
-    }
-}
-
-function Settings_Do_ScrollUp(docId) {
-    var doc = Main_getElementById(docId);
-    if (Settings_Obj_default('app_animations')) scrollTo(doc, 0, 200);
-    else doc.scrollTop = 0;
-}
-
-function Settings_ScrollTable() {
-    var scrolPos = 14,
-        offset = 1, //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
-        localPos = Settings_cursorY - Settings_PaneStarts[Settings_Pane];
-
-    if (Settings_CurY < localPos && localPos === scrolPos + offset) {
-        Settings_ScrollDown();
-    } else if (Settings_CurY > localPos && localPos === scrolPos - 1 + offset) {
-        Settings_ScrollUp();
-    }
-
-    Settings_CurY = localPos;
-}
-
-function Settings_ScrollTableReset() {
-    Main_getElementById('settings_main').scrollTop = 0;
-    Settings_CurY = 0;
-}
-
-function scrollTo(element, to, duration) {
-    var start = element.scrollTop,
-        change = to - start,
-        currentTime = 0,
-        increment = 3;
-
-    var animateScroll = function () {
-        currentTime += increment;
-        var val = Math.easeInOutQuad(currentTime, start, change, duration);
-        element.scrollTop = val;
-        if (currentTime < duration) {
-            setTimeout(animateScroll, increment);
-        }
-    };
-    animateScroll();
-}
-
-//t = current time
-//b = start value
-//c = change in value
-//d = duration
-Math.easeInOutQuad = function (t, b, c, d) {
-    t /= d / 2;
-    if (t < 1) return (c / 2) * t * t + b;
-    t--;
-    return (-c / 2) * (t * (t - 2) - 1) + b;
-};
-
-function Settings_handleKeyLeft(key) {
-    if (Settings_Obj_default(key) > 0) {
-        Settings_value[key].defaultValue -= 1;
-        Settings_ChangeSettings(Settings_cursorY);
-    }
-}
-
-function Settings_handleKeyRight(key) {
-    if (Settings_Obj_default(key) < Settings_Obj_length(key)) {
-        Settings_value[key].defaultValue += 1;
-        Settings_ChangeSettings(Settings_cursorY);
-    }
-}
-
-function Settings_handleKeyDown(event) {
-    // Nav pane focused: Up/Down changes category, Right/Enter enters it.
-    if (Settings_PaneFocusNav) {
-        switch (event.keyCode) {
-            case KEY_KEYBOARD_BACKSPACE:
-            case KEY_RETURN:
-                if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
-                else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
-                else {
-                    Settings_exit();
-                    Main_SwitchScreen();
-                }
-                break;
-            case KEY_UP:
-                if (Settings_Pane > 0) Settings_PaneShow(Settings_Pane - 1);
-                break;
-            case KEY_DOWN:
-                if (Settings_Pane < Settings_PaneStarts.length - 1) Settings_PaneShow(Settings_Pane + 1);
-                break;
-            case KEY_RIGHT:
-            case KEY_ENTER:
-                Settings_PaneFocusNav = false;
-                Settings_NavFocus();
-                Settings_inputFocus(Settings_cursorY);
-                break;
-        }
-        return;
-    }
-
-    // Content pane focused.
-    switch (event.keyCode) {
-        case KEY_KEYBOARD_BACKSPACE:
-        case KEY_RETURN:
-            if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
-            else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
-            else Settings_GoNav();
-            break;
-        case KEY_LEFT:
-            if (Settings_Obj_default(Settings_value_keys[Settings_cursorY]) > 0) {
-                Settings_handleKeyLeft(Settings_value_keys[Settings_cursorY]);
-            } else {
-                Settings_GoNav();
-            }
-            break;
-        case KEY_RIGHT:
-            Settings_handleKeyRight(Settings_value_keys[Settings_cursorY]);
-            break;
-        case KEY_UP:
-            if (Settings_cursorY > Settings_PaneStarts[Settings_Pane]) {
-                Settings_RemoveInputFocus();
-                Settings_cursorY--;
-                Settings_inputFocus(Settings_cursorY);
-            }
-            break;
-        case KEY_DOWN:
-            if (Settings_cursorY < Settings_PaneLast()) {
-                Settings_RemoveInputFocus();
-                Settings_cursorY++;
-                Settings_inputFocus(Settings_cursorY);
-            }
-            break;
-        case KEY_ENTER:
-            Settings_KeyEnter();
-            break;
-        default:
-            break;
-    }
-}
-
-function Settings_KeyEnter(click) {
-    if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'playerend_opt')) Settings_PlayerEnd(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'blocked_codecs')) Settings_CodecsShow(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'player_extracodecs')) Settings_DialogShowExtraCodecs(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'player_bitrate')) Settings_DialogShowBitrate(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'proxy_settings')) Settings_DialogShowProxy(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'vod_seek')) Settings_vod_seek(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'block_qualities')) Settings_block_qualities(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'preview_settings')) Settings_DialogShowSmallPayer(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'livenotification_opt')) Settings_DialogShowNotification(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'dpad_opt')) Settings_DialogShowDpad(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'ui_opt')) Settings_DialogShowUIOpt(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'custom_opt')) Settings_DialogShowCustomOpt(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'warnings_opt')) Settings_DialogShowWarnings(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'update_settings')) Settings_UpdateSettings(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'chat_opt')) Settings_DialogShowChat(click);
-    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'backup_sync')) Settings_DialogBackupSync(click);
-}
-
-var Settings_CodecsValue = [];
-var Settings_CodecsPos;
-var Settings_DisableCodecs = [];
-var Settings_DisableQualities = [];
-var Settings_DisableQualitiesLen = 0;
-var Settings_CodecsDialogSet = false;
 
 function Settings_CodecsShow(click) {
     Main_removeEventListener('keydown', Settings_handleKeyDown);
@@ -40508,14 +40081,6 @@ function Settings_decoderType(codec) {
     else if (Main_A_includes_B(codec, 'av01')) return ' - AV1';
 
     return '';
-}
-
-function Settings_handleKeyDownReturn() {
-    Settings_RemoveInputFocusKey(Settings_CodecsValue[Settings_CodecsPos].nameType);
-    Main_HideElement('dialog_codecs');
-    Main_removeEventListener('keydown', Settings_handleKeyDownCodecs);
-    Main_addEventListener('keydown', Settings_handleKeyDown);
-    Main_SetStyleById('settings_codec_container_scroll', 'transform', '');
 }
 
 function Settings_handleKeyDownCodecsLeft() {
@@ -40950,1334 +40515,6 @@ function Settings_Qualities() {
     }
 }
 
-function Settings_ForceEnableAnimations() {
-    Settings_value.app_animations.defaultValue = 1;
-    Main_setItem('app_animations', 2);
-    Settings_SetAnimations();
-}
-
-function Settings_DialogShowProxy(click) {
-    var array_no_yes = [STR_NO, STR_YES];
-    Settings_value.ttv_lolProxy.values = array_no_yes;
-    Settings_value.k_twitch.values = array_no_yes;
-    Settings_value.T1080.values = array_no_yes;
-    Settings_value.custom_proxy.values = array_no_yes;
-    Settings_value.custom_proxy_has_token.values = array_no_yes;
-    Settings_value.custom_proxy_has_parameter.values = array_no_yes;
-
-    var custom_url_display = Main_getItemJson('custom_proxy_url', '') || '(not set)';
-
-    var obj = {
-        T1080: {
-            defaultValue: Settings_value.T1080.defaultValue,
-            values: Settings_value.T1080.values,
-            title: STR_T1080,
-            summary: STR_T1080_SUMMARY
-        },
-        ttv_lolProxy: {
-            defaultValue: Settings_value.ttv_lolProxy.defaultValue,
-            values: Settings_value.ttv_lolProxy.values,
-            title: STR_TTV_LOL,
-            summary: STR_TTV_LOL_SUMMARY
-        },
-        k_twitch: {
-            defaultValue: Settings_value.k_twitch.defaultValue,
-            values: Settings_value.k_twitch.values,
-            title: STR_K_TWITCH,
-            summary: STR_K_TWITCH_SUMMARY
-        },
-        custom_proxy: {
-            defaultValue: Settings_value.custom_proxy.defaultValue,
-            values: Settings_value.custom_proxy.values,
-            title: STR_CUSTOM_PROXY + ' (' + custom_url_display + ')',
-            summary: STR_CUSTOM_PROXY_SUMMARY
-        },
-        custom_proxy_has_token: {
-            defaultValue: Settings_value.custom_proxy_has_token.defaultValue,
-            values: Settings_value.custom_proxy_has_token.values,
-            title: STR_CUSTOM_PROXY_HAS_TOKEN,
-            summary: STR_CUSTOM_PROXY_HAS_TOKEN_SUMMARY
-        },
-        custom_proxy_has_parameter: {
-            defaultValue: Settings_value.custom_proxy_has_parameter.defaultValue,
-            values: Settings_value.custom_proxy_has_parameter.values,
-            title: STR_CUSTOM_PROXY_HAS_PARAMETER,
-            summary: STR_CUSTOM_PROXY_HAS_PARAMETER_SUMMARY
-        },
-        proxy_timeout: {
-            defaultValue: Settings_value.proxy_timeout.defaultValue,
-            values: Settings_value.proxy_timeout.values,
-            title: STR_PROXY_TIMEOUT,
-            summary: STR_PROXY_TIMEOUT_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(obj, PROXY_SETTINGS + STR_BR + PROXY_SETTINGS_SUMMARY + STR_BR + STR_BR + STR_CUSTOM_PROXY_URL + ': ' + custom_url_display, click);
-}
-
-var Settings_ProxyUrlDialogInputId;
-
-function Settings_CustomProxyShowURLDialog() {
-    var currentUrl = Main_getItemJson('custom_proxy_url', '');
-
-    Main_innerHTML('proxy_url_title', STR_CUSTOM_PROXY_URL);
-    Main_getElementById('proxy_url_input').value = currentUrl;
-    Main_innerHTML('proxy_url_help', STR_CUSTOM_PROXY_URL_PROMPT + '<br><br>' + STR_ENTER + ' = OK  |  ' + STR_CANCEL);
-
-    Main_removeEventListener('keydown', Settings_DialoghandleKeyDown);
-    Main_removeEventListener('keydown', Settings_handleKeyDown);
-    Main_addEventListener('keydown', Settings_ProxyUrlDialogHandleKey);
-
-    Main_ShowElement('dialog_proxy_url');
-
-    Settings_ProxyUrlDialogInputId = Main_setTimeout(function () {
-        Main_getElementById('proxy_url_input').focus();
-    }, 300, Settings_ProxyUrlDialogInputId);
-}
-
-function Settings_ProxyUrlDialogHandleKey(event) {
-    switch (event.keyCode) {
-        case KEY_ENTER:
-            var newUrl = Main_getElementById('proxy_url_input').value;
-            Main_setItem('custom_proxy_url', JSON.stringify(newUrl));
-            Settings_CustomProxyUrlDialogClose();
-            Settings_DialogShowProxy(true);
-            break;
-        case KEY_RETURN:
-        case KEY_KEYBOARD_BACKSPACE:
-            Settings_CustomProxyUrlDialogClose();
-            Settings_DialogShowProxy(true);
-            break;
-    }
-}
-
-function Settings_CustomProxyUrlDialogClose() {
-    Main_clearTimeout(Settings_ProxyUrlDialogInputId);
-    Main_removeEventListener('keydown', Settings_ProxyUrlDialogHandleKey);
-    Main_getElementById('proxy_url_input').blur();
-    Main_HideElement('dialog_proxy_url');
-}
-
-function Settings_DialogShowExtraCodecs(click) {
-    var dis_ena = [STR_DISABLED, STR_ENABLED];
-    Settings_value.av1_codec.values = dis_ena;
-    Settings_value.hevc_codec.values = dis_ena;
-
-    var obj = {
-        hevc_codec: {
-            defaultValue: Settings_value.hevc_codec.defaultValue,
-            values: Settings_value.hevc_codec.values,
-            title: STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_PLAYER_CODEC_HEVC
-        },
-
-        av1_codec: {
-            defaultValue: Settings_value.av1_codec.defaultValue,
-            values: Settings_value.av1_codec.values,
-            title: STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_PLAYER_CODEC_AV1
-        }
-    };
-
-    var red = '#ec0000',
-        green = '#00c900';
-
-    Settings_DialogShow(
-        obj,
-        STR_DIV_TITLE +
-            STR_PLAYER_EXTRA_CODEC +
-            '</div>' +
-            STR_BR +
-            STR_PLAYER_EXTRA_CODEC_SUMMARY +
-            STR_BR +
-            STR_BR +
-            STR_PLAYER_EXTRA_CODEC_SUMMARY1 +
-            STR_BR +
-            STR_BR +
-            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA +
-            STR_BR +
-            STR_BR +
-            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA3 +
-            STR_BR +
-            STR_BR +
-            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA2 +
-            STR_BR +
-            STR_BR +
-            '<div class="about_text_title" ' +
-            '<span style="color: ' +
-            (Settings_HEVCSupported ? green : red) +
-            ';"> HEVC -' +
-            STR_SPACE_HTML +
-            (Settings_HEVCSupported ? STR_PLAYER_CODEC_SUPPORTED : STR_PLAYER_CODEC_NOT_SUPPORTED) +
-            STR_BR +
-            STR_BR +
-            '</span><span style="color: ' +
-            (Settings_AV1Supported ? green : red) +
-            ';"> AV1 -' +
-            STR_SPACE_HTML +
-            (Settings_AV1Supported ? STR_PLAYER_CODEC_SUPPORTED : STR_PLAYER_CODEC_NOT_SUPPORTED) +
-            '</span></div>',
-        click
-    );
-}
-
-function Settings_DialogShowBitrate(click) {
-    Settings_value.res_max.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
-    Settings_value.res_min.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
-
-    Settings_value.bitrate_main.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
-    Settings_value.bitrate_min.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
-
-    var obj = {
-        res_max: {
-            defaultValue: Settings_value.res_max.defaultValue,
-            values: Settings_value.res_max.values,
-            title: STR_PLAYER_RES_MAIN,
-            summary: null
-        },
-        res_min: {
-            defaultValue: Settings_value.res_min.defaultValue,
-            values: Settings_value.res_min.values,
-            title: STR_PLAYER_RES_SMALL,
-            summary: null
-        },
-        bitrate_main: {
-            defaultValue: Settings_value.bitrate_main.defaultValue,
-            values: Settings_value.bitrate_main.values,
-            title: STR_PLAYER_BITRATE_MAIN,
-            summary: null
-        },
-        bitrate_min: {
-            defaultValue: Settings_value.bitrate_min.defaultValue,
-            values: Settings_value.bitrate_min.values,
-            title: STR_PLAYER_BITRATE_SMALL,
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(
-        obj,
-        STR_PLAYER_BITRATE + STR_BR + STR_BR + STR_PLAYER_BITRATE_SUMMARY + STR_BR + STR_BR + STR_PLAYER_BITRATE_SUMMARY_ETC,
-        click
-    );
-}
-
-function Settings_vod_seek(click) {
-    var obj = {
-        vod_seek_min: {
-            defaultValue: Settings_value.vod_seek_min.defaultValue,
-            values: Settings_value.vod_seek_min.values,
-            title: STR_VOD_SEEK_MIN,
-            summary: null
-        },
-        vod_seek_max: {
-            defaultValue: Settings_value.vod_seek_max.defaultValue,
-            values: Settings_value.vod_seek_max.values,
-            title: STR_VOD_SEEK_MAX,
-            summary: null
-        },
-        vod_seek_time: {
-            defaultValue: Settings_value.vod_seek_time.defaultValue,
-            values: Settings_value.vod_seek_time.values,
-            title: STR_VOD_SEEK_TIME,
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(obj, STR_VOD_SEEK + STR_BR + STR_BR + STR_VOD_SEEK_SUMMARY, click);
-}
-
-function Settings_DialogShowSmallPayer(click) {
-    var array_no_yes = [STR_NO, STR_YES];
-    Settings_value.show_feed_player.values = array_no_yes;
-    Settings_value.disable_feed_player_multi.values = array_no_yes;
-    Settings_value.show_side_player.values = array_no_yes;
-    Settings_value.show_live_player.values = array_no_yes;
-    Settings_value.show_vod_player.values = array_no_yes;
-    Settings_value.show_clip_player.values = array_no_yes;
-    Settings_value.auto_clip_preview.values = array_no_yes;
-
-    Settings_value.preview_screen_sizes.values = STR_PREVIEW_SIZE_SCREEN_ARRAY;
-    Settings_value.preview_sizes.values = STR_PREVIEW_SIZE_ARRAY;
-
-    var obj = {
-        show_feed_player: {
-            defaultValue: Settings_value.show_feed_player.defaultValue,
-            values: Settings_value.show_feed_player.values,
-            title: STR_SHOW_FEED_PLAYER,
-            summary: STR_SHOW_FEED_PLAYER_SUMMARY
-        },
-        show_side_player: {
-            defaultValue: Settings_value.show_side_player.defaultValue,
-            values: Settings_value.show_side_player.values,
-            title: STR_SHOW_SIDE_PLAYER,
-            summary: null
-        },
-        show_live_player: {
-            defaultValue: Settings_value.show_live_player.defaultValue,
-            values: Settings_value.show_live_player.values,
-            title: STR_SHOW_LIVE_PLAYER,
-            summary: null
-        },
-        show_vod_player: {
-            defaultValue: Settings_value.show_vod_player.defaultValue,
-            values: Settings_value.show_vod_player.values,
-            title: STR_SHOW_VOD_PLAYER,
-            summary: null
-        },
-        show_clip_player: {
-            defaultValue: Settings_value.show_clip_player.defaultValue,
-            values: Settings_value.show_clip_player.values,
-            title: STR_SHOW_CLIP_PLAYER,
-            summary: null
-        },
-        preview_screen_sizes: {
-            defaultValue: Settings_value.preview_screen_sizes.defaultValue,
-            values: Settings_value.preview_screen_sizes.values,
-            title: STR_PREVIEW_SIZE_SCREEN,
-            summary: STR_PREVIEW_SIZE_SCREEN_SUMMARY
-        },
-        preview_sizes: {
-            defaultValue: Settings_value.preview_sizes.defaultValue,
-            values: Settings_value.preview_sizes.values,
-            title: STR_PREVIEW_SIZE,
-            summary: STR_PREVIEW_SIZE_SUMMARY
-        },
-        screen_preview_volume: {
-            defaultValue: Settings_value.screen_preview_volume.defaultValue,
-            values: Settings_value.screen_preview_volume.values,
-            title: STR_PREVIEW_VOLUME_SCREEN,
-            summary: STR_PREVIEW_VOLUME_SCREEN_SUMMARY
-        },
-        preview_volume_new: {
-            defaultValue: Settings_value.preview_volume_new.defaultValue,
-            values: Settings_value.preview_volume_new.values,
-            title: STR_PREVIEW_VOLUME,
-            summary: STR_PREVIEW_VOLUME_SUMMARY
-        },
-        preview_others_volume_new: {
-            defaultValue: Settings_value.preview_others_volume_new.defaultValue,
-            values: Settings_value.preview_others_volume_new.values,
-            title: STR_PREVIEW_OTHERS_VOLUME,
-            summary: STR_PREVIEW_OTHERS_VOLUME_SUMMARY
-        },
-        show_feed_player_delay: {
-            defaultValue: Settings_value.show_feed_player_delay.defaultValue,
-            values: Settings_value.show_feed_player_delay.values,
-            title: STR_SIDE_PANEL_PLAYER_DELAY,
-            summary: STR_SIDE_PANEL_PLAYER_DELAY_SUMMARY
-        },
-        disable_feed_player_multi: {
-            defaultValue: Settings_value.disable_feed_player_multi.defaultValue,
-            values: Settings_value.disable_feed_player_multi.values,
-            title: STR_DISABLED_FEED_PLAYER_MULTI,
-            summary: STR_DISABLED_FEED_PLAYER_MULTI_SUMMARY
-        },
-        auto_clip_preview: {
-            defaultValue: Settings_value.auto_clip_preview.defaultValue,
-            values: Settings_value.auto_clip_preview.values,
-            title: STR_AUTO_PLAY_NEXT,
-            summary: STR_PREVIEW_CLIP_NEXT
-        }
-    };
-
-    Settings_DialogShow(obj, STR_SIDE_PANEL_PLAYER, click);
-}
-
-function Settings_DialogShowNotification(click) {
-    Settings_value.live_notification.values = [STR_NO, STR_YES];
-    Settings_value.live_notification_background.values = [STR_NO, STR_YES];
-    Settings_value.title_notification.values = [STR_NO, STR_YES];
-    Settings_value.game_notification.values = [STR_NO, STR_YES];
-    Settings_value.live_notification_position.values = STR_NOTIFICATION_POS_ARRAY;
-    Settings_value.since_notification.values[0] = STR_DISABLED;
-
-    var obj = {
-        live_notification: {
-            defaultValue: Settings_value.live_notification.defaultValue,
-            values: Settings_value.live_notification.values,
-            title: STR_NOW_LIVE_SHOW,
-            summary: null
-        },
-        title_notification: {
-            defaultValue: Settings_value.title_notification.defaultValue,
-            values: Settings_value.title_notification.values,
-            title: STR_TITLE_CHANGE_SHOW,
-            summary: null
-        },
-        game_notification: {
-            defaultValue: Settings_value.game_notification.defaultValue,
-            values: Settings_value.game_notification.values,
-            title: STR_GAME_CHANGE_SHOW,
-            summary: null
-        },
-        live_notification_position: {
-            defaultValue: Settings_value.live_notification_position.defaultValue,
-            values: Settings_value.live_notification_position.values,
-            title: STR_NOTIFICATION_POS,
-            summary: null
-        },
-        repeat_notification: {
-            defaultValue: Settings_value.repeat_notification.defaultValue,
-            values: Settings_value.repeat_notification.values,
-            title: STR_NOTIFICATION_REPEAT,
-            summary: STR_NOTIFICATION_REPEAT_SUMMARY
-        },
-        since_notification: {
-            defaultValue: Settings_value.since_notification.defaultValue,
-            values: Settings_value.since_notification.values,
-            title: STR_NOTIFICATION_SINCE,
-            summary: STR_NOTIFICATION_SINCE_SUMMARY
-        },
-        live_notification_background: {
-            defaultValue: Settings_value.live_notification_background.defaultValue,
-            values: Settings_value.live_notification_background.values,
-            title: STR_NOTIFICATION_BACKGROUND,
-            summary: STR_NOTIFICATION_BACKGROUND_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(obj, STR_NOTIFICATION_OPT, click);
-}
-
-function Settings_DialogShowDpad(click) {
-    var obj = {
-        dpad_position: {
-            defaultValue: Settings_value.dpad_position.defaultValue,
-            values: Settings_value.dpad_position.values,
-            title: STR_DPAD_POSTION,
-            summary: null
-        },
-        dpad_opacity: {
-            defaultValue: Settings_value.dpad_opacity.defaultValue,
-            values: Settings_value.dpad_opacity.values,
-            title: STR_DPAD_OPACITY,
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(obj, STR_DPAD_OPT, click);
-}
-
-function Settings_DialogShowUIOpt(click) {
-    Settings_value.app_animations.values = [STR_NO, STR_YES];
-    Settings_value.videos_animation.values = [STR_NO, STR_YES];
-    Settings_value.hide_screen_counter.values = [STR_NO, STR_YES];
-    Settings_value.burn_in_protection.values = [STR_NO, STR_YES];
-    Settings_value.hide_main_clock.values = [STR_NO, STR_YES];
-    Settings_value.hide_player_clock.values = [STR_NO, STR_YES];
-    Settings_value.hide_main_screen_title.values = [STR_NO, STR_YES];
-    Settings_value.hide_etc_help_text.values = [STR_NO, STR_YES];
-    Settings_value.round_images.values = [STR_NO, STR_YES];
-
-    Settings_value.thumb_quality.values = [STR_VERY_LOW, STR_LOW, STR_NORMAL, STR_HIGH, STR_VERY_HIGH];
-
-    var obj = {
-        thumb_background: {
-            defaultValue: Settings_value.thumb_background.defaultValue,
-            values: Settings_value.thumb_background.values,
-            title: STR_THUMB_STYLE,
-            summary: null,
-            keyenter: true
-        },
-        thumb_quality: {
-            defaultValue: Settings_value.thumb_quality.defaultValue,
-            values: Settings_value.thumb_quality.values,
-            title: STR_THUMB_RESOLUTION,
-            summary: STR_THUMB_RESOLUTION_SUMMARY
-        },
-        app_animations: {
-            defaultValue: Settings_value.app_animations.defaultValue,
-            values: Settings_value.app_animations.values,
-            title: STR_APP_ANIMATIONS,
-            summary: STR_APP_ANIMATIONS_SUMMARY
-        },
-        videos_animation: {
-            defaultValue: Settings_value.videos_animation.defaultValue,
-            values: Settings_value.videos_animation.values,
-            title: STR_VIDEOS_ANIMATION,
-            summary: STR_VIDEOS_ANIMATION_SUMMARY
-        },
-        global_font_offset: {
-            defaultValue: Settings_value.global_font_offset.defaultValue,
-            values: Settings_value.global_font_offset.values,
-            title: STR_GLOBAL_FONT,
-            summary: STR_GLOBAL_FONT_SUMMARY
-        },
-        round_images: {
-            defaultValue: Settings_value.round_images.defaultValue,
-            values: Settings_value.round_images.values,
-            title: STR_ROUND_IMAGES,
-            summary: STR_ROUND_IMAGES_SUMMARY
-        },
-        clock_offset: {
-            defaultValue: Settings_value.clock_offset.defaultValue,
-            values: Settings_value.clock_offset.values,
-            title: STR_CLOCK_OFFSET,
-            summary: STR_CLOCK_OFFSET_SUMMARY
-        },
-        clock_style: {
-            defaultValue: Settings_value.clock_style.defaultValue,
-            values: Settings_value.clock_style.values,
-            title: STR_CLOCK_AM_PM,
-            summary: STR_CLOCK_AM_PM_SUMMARY
-        },
-        hide_main_clock: {
-            defaultValue: Settings_value.hide_main_clock.defaultValue,
-            values: Settings_value.hide_main_clock.values,
-            title: STR_HIDE_MAIN_CLOCK,
-            summary: null
-        },
-        hide_screen_counter: {
-            defaultValue: Settings_value.hide_screen_counter.defaultValue,
-            values: Settings_value.hide_screen_counter.values,
-            title: STR_SCREEN_COUNTER,
-            summary: STR_SCREEN_COUNTER_SUMMARY
-        },
-        hide_player_clock: {
-            defaultValue: Settings_value.hide_player_clock.defaultValue,
-            values: Settings_value.hide_player_clock.values,
-            title: STR_HIDE_PLAYER_CLOCK,
-            summary: null
-        },
-        hide_main_screen_title: {
-            defaultValue: Settings_value.hide_main_screen_title.defaultValue,
-            values: Settings_value.hide_main_screen_title.values,
-            title: STR_HIDE_MAIN_SCREEN_TITLE,
-            summary: STR_HIDE_MAIN_SCREEN_TITLE_SUMMARY
-        },
-        hide_etc_help_text: {
-            defaultValue: Settings_value.hide_etc_help_text.defaultValue,
-            values: Settings_value.hide_etc_help_text.values,
-            title: STR_HIDE_ETC_HELP_INFO,
-            summary: STR_HIDE_ETC_HELP_INFO_SUMMARY
-        },
-        burn_in_protection: {
-            defaultValue: Settings_value.burn_in_protection.defaultValue,
-            values: Settings_value.burn_in_protection.values,
-            title: STR_OLED_BURN_IN,
-            summary: STR_OLED_BURN_IN_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(obj, STR_UI_SETTINGS, click);
-}
-
-function Settings_DialogShowCustomOpt(click) {
-    Settings_value.auto_refresh_background.values = [STR_NO, STR_YES];
-    Settings_value.auto_refresh_screen.values[0] = STR_DISABLED;
-    Settings_value.auto_minimize_inactive.values[0] = STR_DISABLED;
-
-    Settings_value.live_feed_sort.values = [
-        STR_VIWES_MOST,
-        STR_VIWES_LOWEST,
-        STR_NAME_A_Z,
-        STR_NAME_Z_A,
-        STR_GAME_A_Z,
-        STR_GAME_Z_A,
-        STR_CREATED_NEWEST,
-        STR_CREATED_OLDEST
-    ];
-
-    var obj = {
-        live_feed_sort: {
-            defaultValue: Settings_value.live_feed_sort.defaultValue,
-            values: Settings_value.live_feed_sort.values,
-            title: STR_LIVE_FEED_SORT,
-            summary: STR_LIVE_FEED_SORT_SUMMARY
-        },
-        auto_minimize_inactive: {
-            defaultValue: Settings_value.auto_minimize_inactive.defaultValue,
-            values: Settings_value.auto_minimize_inactive.values,
-            title: STR_INACTIVE_SETTINGS,
-            summary: STR_INACTIVE_SETTINGS_SUMMARY
-        },
-        auto_refresh_screen: {
-            defaultValue: Settings_value.auto_refresh_screen.defaultValue,
-            values: Settings_value.auto_refresh_screen.values,
-            title: STR_AUTO_REFRESH,
-            summary: STR_AUTO_REFRESH_SUMMARY
-        },
-        auto_refresh_background: {
-            defaultValue: Settings_value.auto_refresh_background.defaultValue,
-            values: Settings_value.auto_refresh_background.values,
-            title: STR_AUTO_REFRESH_BACKGROUND,
-            summary: STR_AUTO_REFRESH_BACKGROUND_SUMMARY
-        },
-        key_up_timeout: {
-            defaultValue: Settings_value.key_up_timeout.defaultValue,
-            values: Settings_value.key_up_timeout.values,
-            title: STR_KEY_UP_TIMEOUT,
-            summary: STR_KEY_UP_TIMEOUT_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(obj, STR_GENERAL_CUSTOM, click);
-}
-
-function Settings_DialogShowWarnings(click) {
-    Settings_value.accessibility_warn.values = [STR_NO, STR_YES];
-    Settings_value.ping_warn.values = [STR_NO, STR_YES];
-    Settings_value.live_warn.values = [STR_NO, STR_YES];
-
-    var obj = {
-        accessibility_warn: {
-            defaultValue: Settings_value.accessibility_warn.defaultValue,
-            values: Settings_value.accessibility_warn.values,
-            title: STR_SETTINGS_ACCESSIBILITY,
-            summary: STR_SETTINGS_ACCESSIBILITY_SUMMARY + STR_SPACE_HTML + STR_ACCESSIBILITY_WARN_EXTRA + STR_SPACE_HTML + STR_APP_LAG
-        },
-        ping_warn: {
-            defaultValue: Settings_value.ping_warn.defaultValue,
-            values: Settings_value.ping_warn.values,
-            title: STR_PING_WARNING,
-            summary: STR_PING_WARNING_SUMMARY
-        },
-        live_warn: {
-            defaultValue: Settings_value.live_warn.defaultValue,
-            values: Settings_value.live_warn.values,
-            title: STR_SHOW_ISLIVE_WARNING,
-            summary: STR_SHOW_ISLIVE_WARNING_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(obj, STR_WARNINGS, click);
-}
-
-function Settings_UpdateSettings(click) {
-    Settings_value.update_background.values = [STR_YES, STR_NO];
-    Settings_value.update_show.values = STR_UPDATE_SHOW_ARRAY;
-
-    var obj = {
-        update_background: {
-            defaultValue: Settings_value.update_background.defaultValue,
-            values: Settings_value.update_background.values,
-            title: STR_UPDATE_CHECK_FOR,
-            summary: null
-        },
-        update_show: {
-            defaultValue: Settings_value.update_show.defaultValue,
-            values: Settings_value.update_show.values,
-            title: STR_UPDATE_SHOW,
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(obj, STR_UPDATE_OPT, click);
-}
-
-function Settings_PlayerEnd(click) {
-    var yes_no = [STR_NO, STR_YES];
-    Settings_value.open_host.values = yes_no;
-    Settings_value.play_stay.values = yes_no;
-    Settings_value.clip_autoPlayNext.values = yes_no;
-    Settings_value.end_dialog_counter.values[0] = STR_END_DIALOG_DISABLE;
-
-    var obj = {
-        open_host: {
-            defaultValue: Settings_value.open_host.defaultValue,
-            values: Settings_value.open_host.values,
-            title: STR_OPEN_HOST_SETTINGS,
-            summary: null
-        },
-        play_stay: {
-            defaultValue: Settings_value.play_stay.defaultValue,
-            values: Settings_value.play_stay.values,
-            title: STR_ALWAYS_STAY,
-            summary: null
-        },
-        clip_autoPlayNext: {
-            defaultValue: Settings_value.clip_autoPlayNext.defaultValue,
-            values: Settings_value.clip_autoPlayNext.values,
-            title: STR_AUTO_PLAY_NEXT,
-            summary: null
-        },
-        end_dialog_counter: {
-            defaultValue: Settings_value.end_dialog_counter.defaultValue,
-            values: Settings_value.end_dialog_counter.values,
-            title: STR_END_DIALOG_SETTINGS,
-            summary: STR_END_DIALOG_SETTINGS_SUMMARY
-        }
-    };
-    Settings_DialogShow(obj, STR_END_DIALOG_OPT, click);
-}
-
-function Settings_DialogBackupSyncRefresh() {
-    var divArray = ['sync_users', 'sync_history', 'sync_settings'],
-        element,
-        div;
-
-    for (var i = 0; i < divArray.length; i++) {
-        element = divArray[i] + '_div';
-        div = Main_getElementById(element);
-
-        if (!div) {
-            continue;
-        }
-
-        if (Settings_value.sync_enabled.defaultValue && Main_A_includes_B(div.className, 'hideimp')) {
-            Main_RemoveClassWithEle(div, 'hideimp');
-
-            Settings_DialogValue.push(divArray[i]);
-        } else if (!Settings_value.sync_enabled.defaultValue) {
-            Main_AddClassWithEle(div, 'hideimp');
-
-            var index = Settings_DialogValue.indexOf(divArray[i]);
-
-            if (index > -1) {
-                Settings_DialogValue.splice(index, 1);
-            }
-        }
-    }
-}
-
-function Settings_DialogBackupSync(click) {
-    var yes_no = [STR_NO, STR_YES];
-    Settings_value.backup_enabled.values = yes_no;
-    Settings_value.sync_enabled.values = yes_no;
-    Settings_value.sync_users.values = yes_no;
-    Settings_value.sync_history.values = yes_no;
-    Settings_value.sync_settings.values = yes_no;
-
-    var obj = {
-        backup_account: {
-            defaultValue: Settings_value.backup_account.defaultValue,
-            values: Settings_value.backup_account.values,
-            title: GDriveConfig.accessToken ? STR_BACKUP_ACCOUNT_REMOVE : STR_BACKUP_ACCOUNT_ADD,
-            summary: GDriveConfig.accessToken ? null : STR_BACKUP_ACCOUNT_ADD_SUMMARY,
-            keyenter: true
-        },
-        backup_enabled: {
-            defaultValue: Settings_value.backup_enabled.defaultValue,
-            values: Settings_value.backup_enabled.values,
-            title: STR_BACKUP_ENABLE,
-            summary: STR_BACKUP_ENABLE_SUMMARY
-        },
-        sync_enabled: {
-            defaultValue: Settings_value.sync_enabled.defaultValue,
-            values: Settings_value.sync_enabled.values,
-            title: STR_BACKUP_SYNC_ENABLE,
-            summary: STR_BACKUP_SYNC_ENABLE_SUMMARY
-        },
-        sync_users: {
-            defaultValue: Settings_value.sync_users.defaultValue,
-            values: Settings_value.sync_users.values,
-            title: STR_BACKUP_SYNC_USER,
-            summary: null
-        },
-        sync_history: {
-            defaultValue: Settings_value.sync_history.defaultValue,
-            values: Settings_value.sync_history.values,
-            title: STR_BACKUP_SYNC_HISTORY,
-            summary: null
-        },
-        sync_settings: {
-            defaultValue: Settings_value.sync_settings.defaultValue,
-            values: Settings_value.sync_settings.values,
-            title: STR_BACKUP_SYNC_SETTINGS,
-            summary: STR_BACKUP_SYNC_SETTINGS_SUMMARY
-        }
-    };
-
-    Settings_DialogShow(
-        obj,
-        STR_BACKUP_SYNC +
-            STR_BR +
-            (GDriveConfig.userEmail
-                ? '<div style="min-height: 15vh;margin:0.6em;" > <img style="width: 7%; border-radius: 50%;" src="' +
-                  GDriveConfig.userImgURL +
-                  '" onerror="this.onerror=null;this.src=\'' +
-                  IMG_404_LOGO +
-                  '\';" /> <div > ' +
-                  DefaultMakeLink(GDriveConfig.userEmail, 'mailto:') +
-                  ' </div></div>'
-                : '') +
-            STR_BR +
-            STR_BACKUP_SYNC_SUMMARY +
-            STR_BR +
-            STR_BR +
-            STR_BACKUP_NAME +
-            STR_SPACE_HTML +
-            '<spam class="class_bold">' +
-            GDriveFileName +
-            '</spam>' +
-            STR_SPACE_HTML +
-            STR_SPACE_HTML +
-            (GDriveConfig.backupSize ? STR_BACKUP_SIZE + STR_SPACE + '<spam class="class_bold">' + GDriveConfig.backupSize + '</spam>' : ''),
-        click
-    );
-
-    Settings_DialogBackupSyncRefresh();
-}
-
-var Settings_RemoveBackupPos = 0;
-
-function Settings_RemoveBackupAccount() {
-    Main_innerHTML('main_dialog_remove', STR_DIV_TITLE + STR_BACKUP_ACCOUNT_REMOVE + '</div>');
-
-    Main_textContent('yes_no_dialog_button_no', STR_NO);
-    Main_textContent('yes_no_dialog_button_yes', STR_YES);
-    Settings_DialoghandleKeyReturnAfter();
-    Settings_RemoveBackupPos = 0;
-
-    Main_ShowElement('yes_no_dialog');
-
-    Main_addEventListener('keydown', Settings_handleRemoveDrive);
-}
-
-function Settings_RemoveBackupAccountDone() {
-    Main_HideElement('yes_no_dialog');
-    Main_removeEventListener('keydown', Settings_handleRemoveDrive);
-    Main_addEventListener('keydown', Settings_handleKeyDown);
-}
-
-function Settings_handleRemoveDrive(event) {
-    switch (event.keyCode) {
-        case KEY_KEYBOARD_BACKSPACE:
-        case KEY_RETURN:
-            Settings_RemoveBackupAccountDone();
-            break;
-        case KEY_LEFT:
-            Settings_handleRemoveDriveLeft();
-            break;
-        case KEY_RIGHT:
-            Main_RemoveClass('yes_no_dialog_button_no', 'button_dialog_focused');
-            Main_AddClass('yes_no_dialog_button_yes', 'button_dialog_focused');
-            Settings_RemoveBackupPos = 1;
-            break;
-        case KEY_ENTER:
-            Settings_RemoveBackupAccountDone();
-            if (Settings_RemoveBackupPos) {
-                Settings_handleRemoveDriveLeft();
-                GDriveClean();
-            }
-            break;
-        default:
-            break;
-    }
-}
-
-function Settings_handleRemoveDriveLeft() {
-    Main_AddClass('yes_no_dialog_button_no', 'button_dialog_focused');
-    Main_RemoveClass('yes_no_dialog_button_yes', 'button_dialog_focused');
-    Settings_RemoveBackupPos = 0;
-}
-
-function Settings_DialogAddBackupAccount() {
-    Main_innerHTML('backup_dialog_text', STR_BACKUP_ACCOUNT_MAIN_0);
-
-    Main_ShowElement('backup_dialog');
-    GDriveStart();
-}
-
-function Settings_DialogShowChat(click) {
-    var yes_no = [STR_NO, STR_YES];
-    Settings_value.highlight_rewards.values = yes_no;
-    Settings_value.highlight_first.values = yes_no;
-    Settings_value.chat_show_badges.values = yes_no;
-    Settings_value.chat_show_badges_mod.values = yes_no;
-    Settings_value.chat_show_badges_vip.values = yes_no;
-    Settings_value.chat_show_badges_shared.values = yes_no;
-    Settings_value.highlight_atstreamer.values = yes_no;
-    Settings_value.highlight_streamer.values = yes_no;
-    Settings_value.highlight_mod.values = yes_no;
-    Settings_value.highlight_atuser.values = yes_no;
-    Settings_value.highlight_user_send.values = yes_no;
-    Settings_value.show_sub.values = yes_no;
-    Settings_value.highlight_bits.values = yes_no;
-    Settings_value.show_actions.values = yes_no;
-    Settings_value.chat_bot.values = yes_no;
-    Settings_value.chat_individual_background.values = [STR_DISABLED, STR_ENABLED, STR_BRIGHT_MODE, STR_DARK_MODE];
-    Settings_value.chat_logging.values = yes_no;
-    Settings_value.disabled_shared.values = yes_no;
-
-    Settings_value.individual_lines.values = yes_no;
-    Settings_value.chat_nickcolor.values = yes_no;
-    Settings_value.chat_line_animation.values = yes_no;
-    Settings_value.chat_timestamp.values = yes_no;
-    Settings_value.chat_showUserNotice.values = yes_no;
-    Settings_value.clear_chat.values = yes_no;
-    Settings_value.show_chatters.values = [STR_DISABLED, STR_SHOW_IN_CHAT_CHATTERS, STR_SHOW_IN_CHAT_VIEWERS];
-
-    var obj = {
-        chat_logging: {
-            defaultValue: Settings_value.chat_logging.defaultValue,
-            values: Settings_value.chat_logging.values,
-            title: STR_CHAT_LOGGING,
-            summary: STR_CHAT_LOGGING_SUMMARY
-        },
-        disabled_shared: {
-            defaultValue: Settings_value.disabled_shared.defaultValue,
-            values: Settings_value.disabled_shared.values,
-            title: STR_DISABLE_SHARED_CHAT,
-            summary: STR_DISABLE_SHARED_CHAT_SUMMARY
-        },
-        chat_line_animation: {
-            defaultValue: Settings_value.chat_line_animation.defaultValue,
-            values: Settings_value.chat_line_animation.values,
-            title: STR_CHAT_LINE_ANIMATION,
-            summary: null
-        },
-        individual_lines: {
-            defaultValue: Settings_value.individual_lines.defaultValue,
-            values: Settings_value.individual_lines.values,
-            title: STR_CHAT_INDIVIDUAL_LINE,
-            summary: null
-        },
-        chat_individual_background: {
-            defaultValue: Settings_value.chat_individual_background.defaultValue,
-            values: Settings_value.chat_individual_background.values,
-            title: STR_CHAT_INDIVIDUAL_BACKGROUND,
-            summary: STR_CHAT_INDIVIDUAL_BACKGROUND_SUMMARY
-        },
-        chat_timestamp: {
-            defaultValue: Settings_value.chat_timestamp.defaultValue,
-            values: Settings_value.chat_timestamp.values,
-            title: STR_CHAT_TIMESTAMP,
-            summary: null
-        },
-        chat_showUserNotice: {
-            defaultValue: Settings_value.chat_showUserNotice.defaultValue,
-            values: Settings_value.chat_showUserNotice.values,
-            title: STR_CHAT_USER_NOTICE,
-            summary: STR_CHAT_USER_NOTICE_SUMMARY
-        },
-        show_chatters: {
-            defaultValue: Settings_value.show_chatters.defaultValue,
-            values: Settings_value.show_chatters.values,
-            title: STR_SHOW_IN_CHAT,
-            summary: STR_SHOW_IN_CHAT_SUMMARY
-        },
-        chat_nickcolor: {
-            defaultValue: Settings_value.chat_nickcolor.defaultValue,
-            values: Settings_value.chat_nickcolor.values,
-            title: STR_CHAT_NICK_COLOR,
-            summary: STR_CHAT_NICK_COLOR_SUMMARY
-        },
-        highlight_rewards: {
-            defaultValue: Settings_value.highlight_rewards.defaultValue,
-            values: Settings_value.highlight_rewards.values,
-            title: STR_CHAT_HIGHLIGHT_REDEEMED,
-            summary: null
-        },
-        highlight_first: {
-            defaultValue: Settings_value.highlight_first.defaultValue,
-            values: Settings_value.highlight_first.values,
-            title: STR_CHAT_HIGHLIGHT_FIRST,
-            summary: null
-        },
-        highlight_mod: {
-            defaultValue: Settings_value.highlight_mod.defaultValue,
-            values: Settings_value.highlight_mod.values,
-            title: STR_CHAT_HIGHLIGHT_MOD_MSG,
-            summary: null
-        },
-        highlight_streamer: {
-            defaultValue: Settings_value.highlight_streamer.defaultValue,
-            values: Settings_value.highlight_streamer.values,
-            title: STR_CHAT_HIGHLIGHT_STREAMER_MSG,
-            summary: null
-        },
-        highlight_atstreamer: {
-            defaultValue: Settings_value.highlight_atstreamer.defaultValue,
-            values: Settings_value.highlight_atstreamer.values,
-            title: STR_CHAT_HIGHLIGHT_STREAMER,
-            summary: null
-        },
-        highlight_atuser: {
-            defaultValue: Settings_value.highlight_atuser.defaultValue,
-            values: Settings_value.highlight_atuser.values,
-            title: STR_CHAT_HIGHLIGHT_USER,
-            summary: null
-        },
-        highlight_user_send: {
-            defaultValue: Settings_value.highlight_user_send.defaultValue,
-            values: Settings_value.highlight_user_send.values,
-            title: STR_CHAT_HIGHLIGHT_USER_SEND,
-            summary: null
-        },
-        show_sub: {
-            defaultValue: Settings_value.show_sub.defaultValue,
-            values: Settings_value.show_sub.values,
-            title: STR_CHAT_SHOW_SUB,
-            summary: null
-        },
-        highlight_bits: {
-            defaultValue: Settings_value.highlight_bits.defaultValue,
-            values: Settings_value.highlight_bits.values,
-            title: STR_CHAT_HIGHLIGHT_BIT,
-            summary: null
-        },
-        clear_chat: {
-            defaultValue: Settings_value.clear_chat.defaultValue,
-            values: Settings_value.clear_chat.values,
-            title: STR_CHAT_CLEAR_MSG,
-            summary: STR_CHAT_CLEAR_MSG_SUMMARY
-        },
-        show_actions: {
-            defaultValue: Settings_value.show_actions.defaultValue,
-            values: Settings_value.show_actions.values,
-            title: STR_CHAT_HIGHLIGHT_ACTIONS,
-            summary: STR_CHAT_HIGHLIGHT_ACTIONS_SUMMARY
-        },
-        chat_bot: {
-            defaultValue: Settings_value.chat_bot.defaultValue,
-            values: Settings_value.chat_bot.values,
-            title: STR_CHAT_BOTS,
-            summary: null
-        },
-        chat_show_badges: {
-            defaultValue: Settings_value.chat_show_badges.defaultValue,
-            values: Settings_value.chat_show_badges.values,
-            title: STR_CHAT_SHOW_BADGES,
-            summary: null
-        },
-        chat_show_badges_mod: {
-            defaultValue: Settings_value.chat_show_badges_mod.defaultValue,
-            values: Settings_value.chat_show_badges_mod.values,
-            title: STR_CHAT_SHOW_BADGES_MOD,
-            summary: null
-        },
-        chat_show_badges_vip: {
-            defaultValue: Settings_value.chat_show_badges_vip.defaultValue,
-            values: Settings_value.chat_show_badges_vip.values,
-            title: STR_CHAT_SHOW_BADGES_VIP,
-            summary: null
-        },
-        chat_show_badges_shared: {
-            defaultValue: Settings_value.chat_show_badges_shared.defaultValue,
-            values: Settings_value.chat_show_badges_shared.values,
-            title: STR_CHAT_SHOW_BADGES_SHARED,
-            summary: null
-        }
-    };
-
-    //Use off set if there is too many options
-    //Ajust the value as per setting option by trying diff Global app font size offset
-    var fontOffset = Settings_Obj_default('global_font_offset') + 4,
-        offset = Object.keys(obj).length - fontOffset;
-
-    Settings_DialogShow(obj, STR_CHAT_OPTIONS, click, offset);
-}
-
-function Settings_block_qualities(click) {
-    var array_ena_dis = [STR_BLOCKED_NOT, STR_BLOCKED];
-    Settings_value.block_qualities_43.values = array_ena_dis;
-    Settings_value.block_qualities_21.values = array_ena_dis;
-    Settings_value.block_qualities_16.values = array_ena_dis;
-    Settings_value.block_qualities_14.values = array_ena_dis;
-    Settings_value.block_qualities_10.values = array_ena_dis;
-    Settings_value.block_qualities_9.values = array_ena_dis;
-    Settings_value.block_qualities_7.values = array_ena_dis;
-    Settings_value.block_qualities_4.values = array_ena_dis;
-    Settings_value.block_qualities_3.values = array_ena_dis;
-
-    var obj = {
-        block_qualities_43: {
-            defaultValue: Settings_value.block_qualities_43.defaultValue,
-            values: Settings_value.block_qualities_43.values,
-            title: '42XXp to 46XXp 8k',
-            summary: null
-        },
-        block_qualities_21: {
-            defaultValue: Settings_value.block_qualities_21.defaultValue,
-            values: Settings_value.block_qualities_21.values,
-            title: '17XXp to 22XXp 4k',
-            summary: null
-        },
-        block_qualities_16: {
-            defaultValue: Settings_value.block_qualities_16.defaultValue,
-            values: Settings_value.block_qualities_16.values,
-            title: '15XXp to 17XXp 2.5k',
-            summary: null
-        },
-        block_qualities_14: {
-            defaultValue: Settings_value.block_qualities_14.defaultValue,
-            values: Settings_value.block_qualities_14.values,
-            title: '14XXp 2k',
-            summary: null
-        },
-        block_qualities_10: {
-            defaultValue: Settings_value.block_qualities_10.defaultValue,
-            values: Settings_value.block_qualities_10.values,
-            title: '10XXp',
-            summary: null
-        },
-        block_qualities_9: {
-            defaultValue: Settings_value.block_qualities_9.defaultValue,
-            values: Settings_value.block_qualities_9.values,
-            title: '9XXp',
-            summary: null
-        },
-        block_qualities_7: {
-            defaultValue: Settings_value.block_qualities_7.defaultValue,
-            values: Settings_value.block_qualities_7.values,
-            title: '7XXp',
-            summary: null
-        },
-        block_qualities_4: {
-            defaultValue: Settings_value.block_qualities_4.defaultValue,
-            values: Settings_value.block_qualities_4.values,
-            title: '4XXp',
-            summary: null
-        },
-        block_qualities_3: {
-            defaultValue: Settings_value.block_qualities_3.defaultValue,
-            values: Settings_value.block_qualities_3.values,
-            title: '3XXp',
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(obj, STR_BLOCK_RES + STR_BR + STR_BR + STR_BLOCK_RES_SUMMARY + STR_BR + STR_BR + STR_BLOCK_RES_SUMMARY_EXTRA, click);
-}
-
-function Settings_Dialog_isVisible() {
-    return Main_isElementShowing('dialog_settings');
-}
-
-var Settings_DialogValue = [];
-var Settings_DialogPos = 0;
-var Settings_DialogScrollCenter = 0;
-
-function Settings_DialogShow(obj, title, click, scroll) {
-    Main_removeEventListener('keydown', Settings_handleKeyDown);
-
-    var dialogContent = title + STR_BR,
-        dialogScroollHolder =
-            '<div id="settings_scroll_container" class="' +
-            (scroll ? 'settings_scroll_container' : '') +
-            '"><div id="settings_scroll_container_scroll" class="side_panel_holder_ani">';
-
-    Settings_DialogValue = [];
-
-    for (var property in obj) {
-        Settings_DialogValue.push(property);
-        if (obj[property].keyenter) {
-            dialogScroollHolder += Settings_Content(property, [STR_ENTER_TO_OPEN], obj[property].title, obj[property].summary);
-        } else {
-            dialogScroollHolder += obj[property].summary
-                ? Settings_DivOptionWithSummary(property, obj[property].title, obj[property].summary, 73)
-                : Settings_DivOptionNoSummary(property, obj[property].title);
-        }
-    }
-
-    dialogScroollHolder += '</div></div>';
-
-    Main_innerHTML(
-        'dialog_settings_text',
-        dialogContent +
-            dialogScroollHolder +
-            '<div id="dialog_setting_close_text" class="about_text_title">' +
-            (click ? STR_CLOSE_THIS_BROWSER : STR_CLOSE_THIS) +
-            '</div>'
-    );
-
-    Settings_DialogScrollCenter = scroll ? scroll : 0;
-    Settings_DialogPos = 0;
-    Main_AddClass(Settings_DialogValue[0], 'settings_value_focus');
-    Main_AddClass(Settings_DialogValue[0] + '_div', 'settings_div_focus');
-    Settings_SetarrowsKey(Settings_DialogValue[0]);
-
-    Main_ShowElement('dialog_settings');
-    Main_addEventListener('keydown', Settings_DialoghandleKeyDown);
-}
-
-function Settings_DialoghandleKeyReturn() {
-    Settings_DialoghandleKeyReturnAfter();
-    Main_addEventListener('keydown', Settings_handleKeyDown);
-}
-
-function Settings_DialoghandleKeyReturnAfter() {
-    Settings_RemoveInputFocusKey(Settings_DialogValue[Settings_DialogPos]);
-    Main_HideElement('dialog_settings');
-    Main_removeEventListener('keydown', Settings_DialoghandleKeyDown);
-
-    var i = 0,
-        len = proxyArrayFull.length;
-    for (i; i < len; i++) {
-        if (Settings_DialogValue.indexOf(proxyArrayFull[i]) !== -1) {
-            Settings_proxy_set_start();
-            Settings_set_proxy_timeout();
-            break;
-        }
-    }
-}
-
-function Settings_DialoghandleKeyLeft() {
-    var key = Settings_DialogValue[Settings_DialogPos];
-    if (Settings_Obj_default(key) > 0) Settings_DialogRightLeft(-1);
-}
-
-function Settings_DialoghandleKeyRight() {
-    var key = Settings_DialogValue[Settings_DialogPos];
-    if (Settings_Obj_default(key) < Settings_Obj_length(key)) Settings_DialogRightLeft(1);
-}
-
-function Settings_BackupDialogExit(event) {
-    if (Main_isElementShowing('backup_dialog')) {
-        if (event.keyCode === KEY_ENTER || event.keyCode === KEY_RETURN || event.keyCode === KEY_KEYBOARD_BACKSPACE) {
-            Main_HideElement('backup_dialog');
-
-            Main_clearTimeout(GDriveCheckCodeId);
-
-            return true;
-        }
-    }
-    return false;
-}
-
-function Settings_DialoghandleKeyDown(event) {
-    if (Settings_BackupDialogExit(event)) {
-        return;
-    }
-
-    switch (event.keyCode) {
-        case KEY_ENTER:
-            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'thumb_background')) {
-                SettingsColor_DialogColorsShow();
-                break;
-            }
-
-            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'backup_account')) {
-                if (GDriveConfig.accessToken) {
-                    Settings_RemoveBackupAccount();
-                } else {
-                    Settings_DialogAddBackupAccount();
-                }
-
-                break;
-            }
-
-            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'custom_proxy')) {
-                Settings_CustomProxyShowURLDialog();
-                break;
-            }
-
-            Settings_DialogRestoreBackupShowingCheck();
-
-        /* falls through */
-        case KEY_KEYBOARD_BACKSPACE:
-        case KEY_RETURN:
-            Settings_DialogRestoreBackupShowingCheck();
-
-            Settings_DialoghandleKeyReturn();
-            break;
-        case KEY_LEFT:
-            Settings_DialoghandleKeyLeft();
-            break;
-        case KEY_RIGHT:
-            Settings_DialoghandleKeyRight();
-            break;
-        case KEY_UP:
-            if (Settings_DialogPos > 0) {
-                Settings_DialogUpDown(-1);
-
-                Settings_ScrollConatiner('settings_scroll_container_scroll', Settings_DialogPos);
-            }
-            break;
-        case KEY_DOWN:
-            if (Settings_DialogPos < Settings_DialogValue.length - 1) {
-                Settings_DialogUpDown(1);
-
-                Settings_ScrollConatiner('settings_scroll_container_scroll', Settings_DialogPos);
-            }
-            break;
-        default:
-            break;
-    }
-}
-
-function Settings_ScrollConatiner(div, pos) {
-    if (!Settings_DialogScrollCenter) {
-        return;
-    }
-
-    var center = Settings_DialogScrollCenter,
-        doc = Main_getElementById(div),
-        value = 0,
-        offset = 0;
-
-    if (pos > center) {
-        value = Main_getElementById(Settings_DialogValue[pos - center - offset] + '_div').offsetTop;
-    }
-
-    doc.style.transform = 'translateY(-' + value / BodyfontSize + 'em)';
-}
-
-function Settings_DialogUpDown(offset) {
-    Settings_RemoveInputFocusKey(Settings_DialogValue[Settings_DialogPos]);
-    Settings_DialogPos += offset;
-    Settings_DialogUpDownAfter();
-}
-
-function Settings_DialogUpDownAfter() {
-    var key = Settings_DialogValue[Settings_DialogPos];
-    Main_AddClass(key, 'settings_value_focus');
-    Main_AddClass(key + '_div', 'settings_div_focus');
-    Settings_SetarrowsKey(key);
-}
-
-function Settings_DialogRightLeft(offset) {
-    var key = Settings_DialogValue[Settings_DialogPos];
-    Settings_DialogRightLeftAfter(key, offset);
-}
-
-function Settings_DialogRightLeftAfter(key, offset, skipDefault) {
-    Settings_value[key].defaultValue += offset;
-
-    Main_setItem(key, Settings_Obj_default(key) + 1);
-    Main_textContent(key, Settings_Obj_values(key));
-
-    if (!skipDefault) {
-        Settings_SetarrowsKey(key);
-        Settings_SetDefault(key);
-    }
-}
-
-var Settings_DialogRestoreBackupShowing = false;
-function Settings_DialogShowRestoreBackup(click) {
-    Settings_DialogRestoreBackupShowing = true;
-
-    var yes_no = [STR_NO, STR_YES];
-    Settings_value.sync_history.values = yes_no;
-    Settings_value.sync_settings.values = yes_no;
-    Settings_value.sync_users.values = yes_no;
-
-    var obj = {
-        sync_users: {
-            defaultValue: Settings_value.sync_users.defaultValue,
-            values: Settings_value.sync_users.values,
-            title: STR_BACKUP_RESTORE_USER,
-            summary: null
-        },
-        sync_history: {
-            defaultValue: Settings_value.sync_history.defaultValue,
-            values: Settings_value.sync_history.values,
-            title: STR_BACKUP_RESTORE_HISTORY,
-            summary: null
-        },
-        sync_settings: {
-            defaultValue: Settings_value.sync_settings.defaultValue,
-            values: Settings_value.sync_settings.values,
-            title: STR_BACKUP_RESTORE_SETTINGS,
-            summary: null
-        }
-    };
-
-    Settings_DialogShow(
-        obj,
-        STR_BACKUP_SYNC_RESTORE + STR_BR + STR_BR + STR_BACKUP_SYNC_RESTORE_SUMMARY + STR_BR + STR_BR + STR_BACKUP_RESTORE_SUMMARY + STR_BR,
-        click
-    );
-    Main_textContent('dialog_setting_close_text', '');
-}
-
-function Settings_DialogRestoreBackupShowingCheck() {
-    if (Settings_DialogRestoreBackupShowing) {
-        Settings_DialogRestoreBackupShowing = false;
-        GDriveBackupAndSyncRunRestore();
-    }
-}
-
 /*
  * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
  *
@@ -42305,8 +40542,8 @@ var SettingsColor_DefaultColors = [
         //Default
         'rgba(0,0,0,0)', //background (transparent)
         'rgba(255,255,255,1)', //TextColor
-        'rgba(145,70,255,1)', //border (Twitch purple #9146FF)
-        'rgba(123,47,247,1)' //progressColor (#7B2FF7)
+        'rgba(255,255,255,1)', //border (Apple TV white focus)
+        'rgba(145,70,255,1)' //progressColor (Twitch accent #9146FF)
     ],
     [], //Custom
     [
@@ -43043,6 +41280,1963 @@ function SettingsColor_ColorSetarrowsKey(pos, currentValue, maxValue) {
         currentValue,
         maxValue
     );
+}
+
+/*
+ * SmartTwitchTV - Settings dialogs (proxy URL, codecs, UI, chat, warnings)
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_DialogShowProxy(click) {
+    var array_no_yes = [STR_NO, STR_YES];
+    Settings_value.ttv_lolProxy.values = array_no_yes;
+    Settings_value.k_twitch.values = array_no_yes;
+    Settings_value.T1080.values = array_no_yes;
+    Settings_value.custom_proxy.values = array_no_yes;
+    Settings_value.custom_proxy_has_token.values = array_no_yes;
+    Settings_value.custom_proxy_has_parameter.values = array_no_yes;
+
+    var custom_url_display = Main_getItemJson('custom_proxy_url', '') || '(not set)';
+
+    var obj = {
+        T1080: {
+            defaultValue: Settings_value.T1080.defaultValue,
+            values: Settings_value.T1080.values,
+            title: STR_T1080,
+            summary: STR_T1080_SUMMARY
+        },
+        ttv_lolProxy: {
+            defaultValue: Settings_value.ttv_lolProxy.defaultValue,
+            values: Settings_value.ttv_lolProxy.values,
+            title: STR_TTV_LOL,
+            summary: STR_TTV_LOL_SUMMARY
+        },
+        k_twitch: {
+            defaultValue: Settings_value.k_twitch.defaultValue,
+            values: Settings_value.k_twitch.values,
+            title: STR_K_TWITCH,
+            summary: STR_K_TWITCH_SUMMARY
+        },
+        custom_proxy: {
+            defaultValue: Settings_value.custom_proxy.defaultValue,
+            values: Settings_value.custom_proxy.values,
+            title: STR_CUSTOM_PROXY + ' (' + custom_url_display + ')',
+            summary: STR_CUSTOM_PROXY_SUMMARY
+        },
+        custom_proxy_has_token: {
+            defaultValue: Settings_value.custom_proxy_has_token.defaultValue,
+            values: Settings_value.custom_proxy_has_token.values,
+            title: STR_CUSTOM_PROXY_HAS_TOKEN,
+            summary: STR_CUSTOM_PROXY_HAS_TOKEN_SUMMARY
+        },
+        custom_proxy_has_parameter: {
+            defaultValue: Settings_value.custom_proxy_has_parameter.defaultValue,
+            values: Settings_value.custom_proxy_has_parameter.values,
+            title: STR_CUSTOM_PROXY_HAS_PARAMETER,
+            summary: STR_CUSTOM_PROXY_HAS_PARAMETER_SUMMARY
+        },
+        proxy_timeout: {
+            defaultValue: Settings_value.proxy_timeout.defaultValue,
+            values: Settings_value.proxy_timeout.values,
+            title: STR_PROXY_TIMEOUT,
+            summary: STR_PROXY_TIMEOUT_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(obj, PROXY_SETTINGS + STR_BR + PROXY_SETTINGS_SUMMARY + STR_BR + STR_BR + STR_CUSTOM_PROXY_URL + ': ' + custom_url_display, click);
+}
+
+function Settings_CustomProxyShowURLDialog() {
+    var currentUrl = Main_getItemJson('custom_proxy_url', '');
+
+    Main_innerHTML('proxy_url_title', STR_CUSTOM_PROXY_URL);
+    Main_getElementById('proxy_url_input').value = currentUrl;
+    Main_innerHTML('proxy_url_help', STR_CUSTOM_PROXY_URL_PROMPT + '<br><br>' + STR_ENTER + ' = OK  |  ' + STR_CANCEL);
+
+    Main_removeEventListener('keydown', Settings_DialoghandleKeyDown);
+    Main_removeEventListener('keydown', Settings_handleKeyDown);
+    Main_addEventListener('keydown', Settings_ProxyUrlDialogHandleKey);
+
+    Main_ShowElement('dialog_proxy_url');
+
+    Settings_ProxyUrlDialogInputId = Main_setTimeout(function () {
+        Main_getElementById('proxy_url_input').focus();
+    }, 300, Settings_ProxyUrlDialogInputId);
+}
+
+function Settings_ProxyUrlDialogHandleKey(event) {
+    switch (event.keyCode) {
+        case KEY_ENTER:
+            var newUrl = Main_getElementById('proxy_url_input').value;
+            Main_setItem('custom_proxy_url', JSON.stringify(newUrl));
+            Settings_CustomProxyUrlDialogClose();
+            Settings_DialogShowProxy(true);
+            break;
+        case KEY_RETURN:
+        case KEY_KEYBOARD_BACKSPACE:
+            Settings_CustomProxyUrlDialogClose();
+            Settings_DialogShowProxy(true);
+            break;
+    }
+}
+
+function Settings_CustomProxyUrlDialogClose() {
+    Main_clearTimeout(Settings_ProxyUrlDialogInputId);
+    Main_removeEventListener('keydown', Settings_ProxyUrlDialogHandleKey);
+    Main_getElementById('proxy_url_input').blur();
+    Main_HideElement('dialog_proxy_url');
+}
+
+function Settings_DialogShowExtraCodecs(click) {
+    var dis_ena = [STR_DISABLED, STR_ENABLED];
+    Settings_value.av1_codec.values = dis_ena;
+    Settings_value.hevc_codec.values = dis_ena;
+
+    var obj = {
+        hevc_codec: {
+            defaultValue: Settings_value.hevc_codec.defaultValue,
+            values: Settings_value.hevc_codec.values,
+            title: STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_PLAYER_CODEC_HEVC
+        },
+
+        av1_codec: {
+            defaultValue: Settings_value.av1_codec.defaultValue,
+            values: Settings_value.av1_codec.values,
+            title: STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_SPACE_HTML + STR_PLAYER_CODEC_AV1
+        }
+    };
+
+    var red = '#ec0000',
+        green = '#00c900';
+
+    Settings_DialogShow(
+        obj,
+        STR_DIV_TITLE +
+            STR_PLAYER_EXTRA_CODEC +
+            '</div>' +
+            STR_BR +
+            STR_PLAYER_EXTRA_CODEC_SUMMARY +
+            STR_BR +
+            STR_BR +
+            STR_PLAYER_EXTRA_CODEC_SUMMARY1 +
+            STR_BR +
+            STR_BR +
+            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA +
+            STR_BR +
+            STR_BR +
+            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA3 +
+            STR_BR +
+            STR_BR +
+            STR_PLAYER_EXTRA_CODEC_SUMMARY_EXTRA2 +
+            STR_BR +
+            STR_BR +
+            '<div class="about_text_title" ' +
+            '<span style="color: ' +
+            (Settings_HEVCSupported ? green : red) +
+            ';"> HEVC -' +
+            STR_SPACE_HTML +
+            (Settings_HEVCSupported ? STR_PLAYER_CODEC_SUPPORTED : STR_PLAYER_CODEC_NOT_SUPPORTED) +
+            STR_BR +
+            STR_BR +
+            '</span><span style="color: ' +
+            (Settings_AV1Supported ? green : red) +
+            ';"> AV1 -' +
+            STR_SPACE_HTML +
+            (Settings_AV1Supported ? STR_PLAYER_CODEC_SUPPORTED : STR_PLAYER_CODEC_NOT_SUPPORTED) +
+            '</span></div>',
+        click
+    );
+}
+
+function Settings_DialogShowBitrate(click) {
+    Settings_value.res_max.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
+    Settings_value.res_min.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
+
+    Settings_value.bitrate_main.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
+    Settings_value.bitrate_min.values[0] = STR_PLAYER_BITRATE_UNLIMITED;
+
+    var obj = {
+        res_max: {
+            defaultValue: Settings_value.res_max.defaultValue,
+            values: Settings_value.res_max.values,
+            title: STR_PLAYER_RES_MAIN,
+            summary: null
+        },
+        res_min: {
+            defaultValue: Settings_value.res_min.defaultValue,
+            values: Settings_value.res_min.values,
+            title: STR_PLAYER_RES_SMALL,
+            summary: null
+        },
+        bitrate_main: {
+            defaultValue: Settings_value.bitrate_main.defaultValue,
+            values: Settings_value.bitrate_main.values,
+            title: STR_PLAYER_BITRATE_MAIN,
+            summary: null
+        },
+        bitrate_min: {
+            defaultValue: Settings_value.bitrate_min.defaultValue,
+            values: Settings_value.bitrate_min.values,
+            title: STR_PLAYER_BITRATE_SMALL,
+            summary: null
+        }
+    };
+
+    Settings_DialogShow(
+        obj,
+        STR_PLAYER_BITRATE + STR_BR + STR_BR + STR_PLAYER_BITRATE_SUMMARY + STR_BR + STR_BR + STR_PLAYER_BITRATE_SUMMARY_ETC,
+        click
+    );
+}
+
+function Settings_vod_seek(click) {
+    var obj = {
+        vod_seek_min: {
+            defaultValue: Settings_value.vod_seek_min.defaultValue,
+            values: Settings_value.vod_seek_min.values,
+            title: STR_VOD_SEEK_MIN,
+            summary: null
+        },
+        vod_seek_max: {
+            defaultValue: Settings_value.vod_seek_max.defaultValue,
+            values: Settings_value.vod_seek_max.values,
+            title: STR_VOD_SEEK_MAX,
+            summary: null
+        },
+        vod_seek_time: {
+            defaultValue: Settings_value.vod_seek_time.defaultValue,
+            values: Settings_value.vod_seek_time.values,
+            title: STR_VOD_SEEK_TIME,
+            summary: null
+        }
+    };
+
+    Settings_DialogShow(obj, STR_VOD_SEEK + STR_BR + STR_BR + STR_VOD_SEEK_SUMMARY, click);
+}
+
+function Settings_DialogShowSmallPayer(click) {
+    var array_no_yes = [STR_NO, STR_YES];
+    Settings_value.show_feed_player.values = array_no_yes;
+    Settings_value.disable_feed_player_multi.values = array_no_yes;
+    Settings_value.show_side_player.values = array_no_yes;
+    Settings_value.show_live_player.values = array_no_yes;
+    Settings_value.show_vod_player.values = array_no_yes;
+    Settings_value.show_clip_player.values = array_no_yes;
+    Settings_value.auto_clip_preview.values = array_no_yes;
+
+    Settings_value.preview_screen_sizes.values = STR_PREVIEW_SIZE_SCREEN_ARRAY;
+    Settings_value.preview_sizes.values = STR_PREVIEW_SIZE_ARRAY;
+
+    var obj = {
+        show_feed_player: {
+            defaultValue: Settings_value.show_feed_player.defaultValue,
+            values: Settings_value.show_feed_player.values,
+            title: STR_SHOW_FEED_PLAYER,
+            summary: STR_SHOW_FEED_PLAYER_SUMMARY
+        },
+        show_side_player: {
+            defaultValue: Settings_value.show_side_player.defaultValue,
+            values: Settings_value.show_side_player.values,
+            title: STR_SHOW_SIDE_PLAYER,
+            summary: null
+        },
+        show_live_player: {
+            defaultValue: Settings_value.show_live_player.defaultValue,
+            values: Settings_value.show_live_player.values,
+            title: STR_SHOW_LIVE_PLAYER,
+            summary: null
+        },
+        show_vod_player: {
+            defaultValue: Settings_value.show_vod_player.defaultValue,
+            values: Settings_value.show_vod_player.values,
+            title: STR_SHOW_VOD_PLAYER,
+            summary: null
+        },
+        show_clip_player: {
+            defaultValue: Settings_value.show_clip_player.defaultValue,
+            values: Settings_value.show_clip_player.values,
+            title: STR_SHOW_CLIP_PLAYER,
+            summary: null
+        },
+        preview_screen_sizes: {
+            defaultValue: Settings_value.preview_screen_sizes.defaultValue,
+            values: Settings_value.preview_screen_sizes.values,
+            title: STR_PREVIEW_SIZE_SCREEN,
+            summary: STR_PREVIEW_SIZE_SCREEN_SUMMARY
+        },
+        preview_sizes: {
+            defaultValue: Settings_value.preview_sizes.defaultValue,
+            values: Settings_value.preview_sizes.values,
+            title: STR_PREVIEW_SIZE,
+            summary: STR_PREVIEW_SIZE_SUMMARY
+        },
+        screen_preview_volume: {
+            defaultValue: Settings_value.screen_preview_volume.defaultValue,
+            values: Settings_value.screen_preview_volume.values,
+            title: STR_PREVIEW_VOLUME_SCREEN,
+            summary: STR_PREVIEW_VOLUME_SCREEN_SUMMARY
+        },
+        preview_volume_new: {
+            defaultValue: Settings_value.preview_volume_new.defaultValue,
+            values: Settings_value.preview_volume_new.values,
+            title: STR_PREVIEW_VOLUME,
+            summary: STR_PREVIEW_VOLUME_SUMMARY
+        },
+        preview_others_volume_new: {
+            defaultValue: Settings_value.preview_others_volume_new.defaultValue,
+            values: Settings_value.preview_others_volume_new.values,
+            title: STR_PREVIEW_OTHERS_VOLUME,
+            summary: STR_PREVIEW_OTHERS_VOLUME_SUMMARY
+        },
+        show_feed_player_delay: {
+            defaultValue: Settings_value.show_feed_player_delay.defaultValue,
+            values: Settings_value.show_feed_player_delay.values,
+            title: STR_SIDE_PANEL_PLAYER_DELAY,
+            summary: STR_SIDE_PANEL_PLAYER_DELAY_SUMMARY
+        },
+        disable_feed_player_multi: {
+            defaultValue: Settings_value.disable_feed_player_multi.defaultValue,
+            values: Settings_value.disable_feed_player_multi.values,
+            title: STR_DISABLED_FEED_PLAYER_MULTI,
+            summary: STR_DISABLED_FEED_PLAYER_MULTI_SUMMARY
+        },
+        auto_clip_preview: {
+            defaultValue: Settings_value.auto_clip_preview.defaultValue,
+            values: Settings_value.auto_clip_preview.values,
+            title: STR_AUTO_PLAY_NEXT,
+            summary: STR_PREVIEW_CLIP_NEXT
+        }
+    };
+
+    Settings_DialogShow(obj, STR_SIDE_PANEL_PLAYER, click);
+}
+
+function Settings_DialogShowNotification(click) {
+    Settings_value.live_notification.values = [STR_NO, STR_YES];
+    Settings_value.live_notification_background.values = [STR_NO, STR_YES];
+    Settings_value.title_notification.values = [STR_NO, STR_YES];
+    Settings_value.game_notification.values = [STR_NO, STR_YES];
+    Settings_value.live_notification_position.values = STR_NOTIFICATION_POS_ARRAY;
+    Settings_value.since_notification.values[0] = STR_DISABLED;
+
+    var obj = {
+        live_notification: {
+            defaultValue: Settings_value.live_notification.defaultValue,
+            values: Settings_value.live_notification.values,
+            title: STR_NOW_LIVE_SHOW,
+            summary: null
+        },
+        title_notification: {
+            defaultValue: Settings_value.title_notification.defaultValue,
+            values: Settings_value.title_notification.values,
+            title: STR_TITLE_CHANGE_SHOW,
+            summary: null
+        },
+        game_notification: {
+            defaultValue: Settings_value.game_notification.defaultValue,
+            values: Settings_value.game_notification.values,
+            title: STR_GAME_CHANGE_SHOW,
+            summary: null
+        },
+        live_notification_position: {
+            defaultValue: Settings_value.live_notification_position.defaultValue,
+            values: Settings_value.live_notification_position.values,
+            title: STR_NOTIFICATION_POS,
+            summary: null
+        },
+        repeat_notification: {
+            defaultValue: Settings_value.repeat_notification.defaultValue,
+            values: Settings_value.repeat_notification.values,
+            title: STR_NOTIFICATION_REPEAT,
+            summary: STR_NOTIFICATION_REPEAT_SUMMARY
+        },
+        since_notification: {
+            defaultValue: Settings_value.since_notification.defaultValue,
+            values: Settings_value.since_notification.values,
+            title: STR_NOTIFICATION_SINCE,
+            summary: STR_NOTIFICATION_SINCE_SUMMARY
+        },
+        live_notification_background: {
+            defaultValue: Settings_value.live_notification_background.defaultValue,
+            values: Settings_value.live_notification_background.values,
+            title: STR_NOTIFICATION_BACKGROUND,
+            summary: STR_NOTIFICATION_BACKGROUND_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(obj, STR_NOTIFICATION_OPT, click);
+}
+
+function Settings_DialogShowDpad(click) {
+    var obj = {
+        dpad_position: {
+            defaultValue: Settings_value.dpad_position.defaultValue,
+            values: Settings_value.dpad_position.values,
+            title: STR_DPAD_POSTION,
+            summary: null
+        },
+        dpad_opacity: {
+            defaultValue: Settings_value.dpad_opacity.defaultValue,
+            values: Settings_value.dpad_opacity.values,
+            title: STR_DPAD_OPACITY,
+            summary: null
+        }
+    };
+
+    Settings_DialogShow(obj, STR_DPAD_OPT, click);
+}
+
+function Settings_DialogShowUIOpt(click) {
+    Settings_value.app_animations.values = [STR_NO, STR_YES];
+    Settings_value.videos_animation.values = [STR_NO, STR_YES];
+    Settings_value.hide_screen_counter.values = [STR_NO, STR_YES];
+    Settings_value.burn_in_protection.values = [STR_NO, STR_YES];
+    Settings_value.hide_main_clock.values = [STR_NO, STR_YES];
+    Settings_value.hide_player_clock.values = [STR_NO, STR_YES];
+    Settings_value.hide_main_screen_title.values = [STR_NO, STR_YES];
+    Settings_value.hide_etc_help_text.values = [STR_NO, STR_YES];
+    Settings_value.round_images.values = [STR_NO, STR_YES];
+
+    Settings_value.thumb_quality.values = [STR_VERY_LOW, STR_LOW, STR_NORMAL, STR_HIGH, STR_VERY_HIGH];
+
+    var obj = {
+        thumb_background: {
+            defaultValue: Settings_value.thumb_background.defaultValue,
+            values: Settings_value.thumb_background.values,
+            title: STR_THUMB_STYLE,
+            summary: null,
+            keyenter: true
+        },
+        thumb_quality: {
+            defaultValue: Settings_value.thumb_quality.defaultValue,
+            values: Settings_value.thumb_quality.values,
+            title: STR_THUMB_RESOLUTION,
+            summary: STR_THUMB_RESOLUTION_SUMMARY
+        },
+        app_animations: {
+            defaultValue: Settings_value.app_animations.defaultValue,
+            values: Settings_value.app_animations.values,
+            title: STR_APP_ANIMATIONS,
+            summary: STR_APP_ANIMATIONS_SUMMARY
+        },
+        videos_animation: {
+            defaultValue: Settings_value.videos_animation.defaultValue,
+            values: Settings_value.videos_animation.values,
+            title: STR_VIDEOS_ANIMATION,
+            summary: STR_VIDEOS_ANIMATION_SUMMARY
+        },
+        global_font_offset: {
+            defaultValue: Settings_value.global_font_offset.defaultValue,
+            values: Settings_value.global_font_offset.values,
+            title: STR_GLOBAL_FONT,
+            summary: STR_GLOBAL_FONT_SUMMARY
+        },
+        round_images: {
+            defaultValue: Settings_value.round_images.defaultValue,
+            values: Settings_value.round_images.values,
+            title: STR_ROUND_IMAGES,
+            summary: STR_ROUND_IMAGES_SUMMARY
+        },
+        clock_offset: {
+            defaultValue: Settings_value.clock_offset.defaultValue,
+            values: Settings_value.clock_offset.values,
+            title: STR_CLOCK_OFFSET,
+            summary: STR_CLOCK_OFFSET_SUMMARY
+        },
+        clock_style: {
+            defaultValue: Settings_value.clock_style.defaultValue,
+            values: Settings_value.clock_style.values,
+            title: STR_CLOCK_AM_PM,
+            summary: STR_CLOCK_AM_PM_SUMMARY
+        },
+        hide_main_clock: {
+            defaultValue: Settings_value.hide_main_clock.defaultValue,
+            values: Settings_value.hide_main_clock.values,
+            title: STR_HIDE_MAIN_CLOCK,
+            summary: null
+        },
+        hide_screen_counter: {
+            defaultValue: Settings_value.hide_screen_counter.defaultValue,
+            values: Settings_value.hide_screen_counter.values,
+            title: STR_SCREEN_COUNTER,
+            summary: STR_SCREEN_COUNTER_SUMMARY
+        },
+        hide_player_clock: {
+            defaultValue: Settings_value.hide_player_clock.defaultValue,
+            values: Settings_value.hide_player_clock.values,
+            title: STR_HIDE_PLAYER_CLOCK,
+            summary: null
+        },
+        hide_main_screen_title: {
+            defaultValue: Settings_value.hide_main_screen_title.defaultValue,
+            values: Settings_value.hide_main_screen_title.values,
+            title: STR_HIDE_MAIN_SCREEN_TITLE,
+            summary: STR_HIDE_MAIN_SCREEN_TITLE_SUMMARY
+        },
+        hide_etc_help_text: {
+            defaultValue: Settings_value.hide_etc_help_text.defaultValue,
+            values: Settings_value.hide_etc_help_text.values,
+            title: STR_HIDE_ETC_HELP_INFO,
+            summary: STR_HIDE_ETC_HELP_INFO_SUMMARY
+        },
+        burn_in_protection: {
+            defaultValue: Settings_value.burn_in_protection.defaultValue,
+            values: Settings_value.burn_in_protection.values,
+            title: STR_OLED_BURN_IN,
+            summary: STR_OLED_BURN_IN_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(obj, STR_UI_SETTINGS, click);
+}
+
+function Settings_DialogShowCustomOpt(click) {
+    Settings_value.auto_refresh_background.values = [STR_NO, STR_YES];
+    Settings_value.auto_refresh_screen.values[0] = STR_DISABLED;
+    Settings_value.auto_minimize_inactive.values[0] = STR_DISABLED;
+
+    Settings_value.live_feed_sort.values = [
+        STR_VIWES_MOST,
+        STR_VIWES_LOWEST,
+        STR_NAME_A_Z,
+        STR_NAME_Z_A,
+        STR_GAME_A_Z,
+        STR_GAME_Z_A,
+        STR_CREATED_NEWEST,
+        STR_CREATED_OLDEST
+    ];
+
+    var obj = {
+        live_feed_sort: {
+            defaultValue: Settings_value.live_feed_sort.defaultValue,
+            values: Settings_value.live_feed_sort.values,
+            title: STR_LIVE_FEED_SORT,
+            summary: STR_LIVE_FEED_SORT_SUMMARY
+        },
+        auto_minimize_inactive: {
+            defaultValue: Settings_value.auto_minimize_inactive.defaultValue,
+            values: Settings_value.auto_minimize_inactive.values,
+            title: STR_INACTIVE_SETTINGS,
+            summary: STR_INACTIVE_SETTINGS_SUMMARY
+        },
+        auto_refresh_screen: {
+            defaultValue: Settings_value.auto_refresh_screen.defaultValue,
+            values: Settings_value.auto_refresh_screen.values,
+            title: STR_AUTO_REFRESH,
+            summary: STR_AUTO_REFRESH_SUMMARY
+        },
+        auto_refresh_background: {
+            defaultValue: Settings_value.auto_refresh_background.defaultValue,
+            values: Settings_value.auto_refresh_background.values,
+            title: STR_AUTO_REFRESH_BACKGROUND,
+            summary: STR_AUTO_REFRESH_BACKGROUND_SUMMARY
+        },
+        key_up_timeout: {
+            defaultValue: Settings_value.key_up_timeout.defaultValue,
+            values: Settings_value.key_up_timeout.values,
+            title: STR_KEY_UP_TIMEOUT,
+            summary: STR_KEY_UP_TIMEOUT_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(obj, STR_GENERAL_CUSTOM, click);
+}
+
+function Settings_DialogShowWarnings(click) {
+    Settings_value.accessibility_warn.values = [STR_NO, STR_YES];
+    Settings_value.ping_warn.values = [STR_NO, STR_YES];
+    Settings_value.live_warn.values = [STR_NO, STR_YES];
+
+    var obj = {
+        accessibility_warn: {
+            defaultValue: Settings_value.accessibility_warn.defaultValue,
+            values: Settings_value.accessibility_warn.values,
+            title: STR_SETTINGS_ACCESSIBILITY,
+            summary: STR_SETTINGS_ACCESSIBILITY_SUMMARY + STR_SPACE_HTML + STR_ACCESSIBILITY_WARN_EXTRA + STR_SPACE_HTML + STR_APP_LAG
+        },
+        ping_warn: {
+            defaultValue: Settings_value.ping_warn.defaultValue,
+            values: Settings_value.ping_warn.values,
+            title: STR_PING_WARNING,
+            summary: STR_PING_WARNING_SUMMARY
+        },
+        live_warn: {
+            defaultValue: Settings_value.live_warn.defaultValue,
+            values: Settings_value.live_warn.values,
+            title: STR_SHOW_ISLIVE_WARNING,
+            summary: STR_SHOW_ISLIVE_WARNING_SUMMARY
+        }
+    };
+
+    Settings_DialogShow(obj, STR_WARNINGS, click);
+}
+
+function Settings_DialogShowChat(click) {
+    var yes_no = [STR_NO, STR_YES];
+    Settings_value.highlight_rewards.values = yes_no;
+    Settings_value.highlight_first.values = yes_no;
+    Settings_value.chat_show_badges.values = yes_no;
+    Settings_value.chat_show_badges_mod.values = yes_no;
+    Settings_value.chat_show_badges_vip.values = yes_no;
+    Settings_value.chat_show_badges_shared.values = yes_no;
+    Settings_value.highlight_atstreamer.values = yes_no;
+    Settings_value.highlight_streamer.values = yes_no;
+    Settings_value.highlight_mod.values = yes_no;
+    Settings_value.highlight_atuser.values = yes_no;
+    Settings_value.highlight_user_send.values = yes_no;
+    Settings_value.show_sub.values = yes_no;
+    Settings_value.highlight_bits.values = yes_no;
+    Settings_value.show_actions.values = yes_no;
+    Settings_value.chat_bot.values = yes_no;
+    Settings_value.chat_individual_background.values = [STR_DISABLED, STR_ENABLED, STR_BRIGHT_MODE, STR_DARK_MODE];
+    Settings_value.chat_logging.values = yes_no;
+    Settings_value.disabled_shared.values = yes_no;
+
+    Settings_value.individual_lines.values = yes_no;
+    Settings_value.chat_nickcolor.values = yes_no;
+    Settings_value.chat_line_animation.values = yes_no;
+    Settings_value.chat_timestamp.values = yes_no;
+    Settings_value.chat_showUserNotice.values = yes_no;
+    Settings_value.clear_chat.values = yes_no;
+    Settings_value.show_chatters.values = [STR_DISABLED, STR_SHOW_IN_CHAT_CHATTERS, STR_SHOW_IN_CHAT_VIEWERS];
+
+    var obj = {
+        chat_logging: {
+            defaultValue: Settings_value.chat_logging.defaultValue,
+            values: Settings_value.chat_logging.values,
+            title: STR_CHAT_LOGGING,
+            summary: STR_CHAT_LOGGING_SUMMARY
+        },
+        disabled_shared: {
+            defaultValue: Settings_value.disabled_shared.defaultValue,
+            values: Settings_value.disabled_shared.values,
+            title: STR_DISABLE_SHARED_CHAT,
+            summary: STR_DISABLE_SHARED_CHAT_SUMMARY
+        },
+        chat_line_animation: {
+            defaultValue: Settings_value.chat_line_animation.defaultValue,
+            values: Settings_value.chat_line_animation.values,
+            title: STR_CHAT_LINE_ANIMATION,
+            summary: null
+        },
+        individual_lines: {
+            defaultValue: Settings_value.individual_lines.defaultValue,
+            values: Settings_value.individual_lines.values,
+            title: STR_CHAT_INDIVIDUAL_LINE,
+            summary: null
+        },
+        chat_individual_background: {
+            defaultValue: Settings_value.chat_individual_background.defaultValue,
+            values: Settings_value.chat_individual_background.values,
+            title: STR_CHAT_INDIVIDUAL_BACKGROUND,
+            summary: STR_CHAT_INDIVIDUAL_BACKGROUND_SUMMARY
+        },
+        chat_timestamp: {
+            defaultValue: Settings_value.chat_timestamp.defaultValue,
+            values: Settings_value.chat_timestamp.values,
+            title: STR_CHAT_TIMESTAMP,
+            summary: null
+        },
+        chat_showUserNotice: {
+            defaultValue: Settings_value.chat_showUserNotice.defaultValue,
+            values: Settings_value.chat_showUserNotice.values,
+            title: STR_CHAT_USER_NOTICE,
+            summary: STR_CHAT_USER_NOTICE_SUMMARY
+        },
+        show_chatters: {
+            defaultValue: Settings_value.show_chatters.defaultValue,
+            values: Settings_value.show_chatters.values,
+            title: STR_SHOW_IN_CHAT,
+            summary: STR_SHOW_IN_CHAT_SUMMARY
+        },
+        chat_nickcolor: {
+            defaultValue: Settings_value.chat_nickcolor.defaultValue,
+            values: Settings_value.chat_nickcolor.values,
+            title: STR_CHAT_NICK_COLOR,
+            summary: STR_CHAT_NICK_COLOR_SUMMARY
+        },
+        highlight_rewards: {
+            defaultValue: Settings_value.highlight_rewards.defaultValue,
+            values: Settings_value.highlight_rewards.values,
+            title: STR_CHAT_HIGHLIGHT_REDEEMED,
+            summary: null
+        },
+        highlight_first: {
+            defaultValue: Settings_value.highlight_first.defaultValue,
+            values: Settings_value.highlight_first.values,
+            title: STR_CHAT_HIGHLIGHT_FIRST,
+            summary: null
+        },
+        highlight_mod: {
+            defaultValue: Settings_value.highlight_mod.defaultValue,
+            values: Settings_value.highlight_mod.values,
+            title: STR_CHAT_HIGHLIGHT_MOD_MSG,
+            summary: null
+        },
+        highlight_streamer: {
+            defaultValue: Settings_value.highlight_streamer.defaultValue,
+            values: Settings_value.highlight_streamer.values,
+            title: STR_CHAT_HIGHLIGHT_STREAMER_MSG,
+            summary: null
+        },
+        highlight_atstreamer: {
+            defaultValue: Settings_value.highlight_atstreamer.defaultValue,
+            values: Settings_value.highlight_atstreamer.values,
+            title: STR_CHAT_HIGHLIGHT_STREAMER,
+            summary: null
+        },
+        highlight_atuser: {
+            defaultValue: Settings_value.highlight_atuser.defaultValue,
+            values: Settings_value.highlight_atuser.values,
+            title: STR_CHAT_HIGHLIGHT_USER,
+            summary: null
+        },
+        highlight_user_send: {
+            defaultValue: Settings_value.highlight_user_send.defaultValue,
+            values: Settings_value.highlight_user_send.values,
+            title: STR_CHAT_HIGHLIGHT_USER_SEND,
+            summary: null
+        },
+        show_sub: {
+            defaultValue: Settings_value.show_sub.defaultValue,
+            values: Settings_value.show_sub.values,
+            title: STR_CHAT_SHOW_SUB,
+            summary: null
+        },
+        highlight_bits: {
+            defaultValue: Settings_value.highlight_bits.defaultValue,
+            values: Settings_value.highlight_bits.values,
+            title: STR_CHAT_HIGHLIGHT_BIT,
+            summary: null
+        },
+        clear_chat: {
+            defaultValue: Settings_value.clear_chat.defaultValue,
+            values: Settings_value.clear_chat.values,
+            title: STR_CHAT_CLEAR_MSG,
+            summary: STR_CHAT_CLEAR_MSG_SUMMARY
+        },
+        show_actions: {
+            defaultValue: Settings_value.show_actions.defaultValue,
+            values: Settings_value.show_actions.values,
+            title: STR_CHAT_HIGHLIGHT_ACTIONS,
+            summary: STR_CHAT_HIGHLIGHT_ACTIONS_SUMMARY
+        },
+        chat_bot: {
+            defaultValue: Settings_value.chat_bot.defaultValue,
+            values: Settings_value.chat_bot.values,
+            title: STR_CHAT_BOTS,
+            summary: null
+        },
+        chat_show_badges: {
+            defaultValue: Settings_value.chat_show_badges.defaultValue,
+            values: Settings_value.chat_show_badges.values,
+            title: STR_CHAT_SHOW_BADGES,
+            summary: null
+        },
+        chat_show_badges_mod: {
+            defaultValue: Settings_value.chat_show_badges_mod.defaultValue,
+            values: Settings_value.chat_show_badges_mod.values,
+            title: STR_CHAT_SHOW_BADGES_MOD,
+            summary: null
+        },
+        chat_show_badges_vip: {
+            defaultValue: Settings_value.chat_show_badges_vip.defaultValue,
+            values: Settings_value.chat_show_badges_vip.values,
+            title: STR_CHAT_SHOW_BADGES_VIP,
+            summary: null
+        },
+        chat_show_badges_shared: {
+            defaultValue: Settings_value.chat_show_badges_shared.defaultValue,
+            values: Settings_value.chat_show_badges_shared.values,
+            title: STR_CHAT_SHOW_BADGES_SHARED,
+            summary: null
+        }
+    };
+
+    //Use off set if there is too many options
+    //Ajust the value as per setting option by trying diff Global app font size offset
+    var fontOffset = Settings_Obj_default('global_font_offset') + 4,
+        offset = Object.keys(obj).length - fontOffset;
+
+    Settings_DialogShow(obj, STR_CHAT_OPTIONS, click, offset);
+}
+
+function Settings_block_qualities(click) {
+    var array_ena_dis = [STR_BLOCKED_NOT, STR_BLOCKED];
+    Settings_value.block_qualities_43.values = array_ena_dis;
+    Settings_value.block_qualities_21.values = array_ena_dis;
+    Settings_value.block_qualities_16.values = array_ena_dis;
+    Settings_value.block_qualities_14.values = array_ena_dis;
+    Settings_value.block_qualities_10.values = array_ena_dis;
+    Settings_value.block_qualities_9.values = array_ena_dis;
+    Settings_value.block_qualities_7.values = array_ena_dis;
+    Settings_value.block_qualities_4.values = array_ena_dis;
+    Settings_value.block_qualities_3.values = array_ena_dis;
+
+    var obj = {
+        block_qualities_43: {
+            defaultValue: Settings_value.block_qualities_43.defaultValue,
+            values: Settings_value.block_qualities_43.values,
+            title: '42XXp to 46XXp 8k',
+            summary: null
+        },
+        block_qualities_21: {
+            defaultValue: Settings_value.block_qualities_21.defaultValue,
+            values: Settings_value.block_qualities_21.values,
+            title: '17XXp to 22XXp 4k',
+            summary: null
+        },
+        block_qualities_16: {
+            defaultValue: Settings_value.block_qualities_16.defaultValue,
+            values: Settings_value.block_qualities_16.values,
+            title: '15XXp to 17XXp 2.5k',
+            summary: null
+        },
+        block_qualities_14: {
+            defaultValue: Settings_value.block_qualities_14.defaultValue,
+            values: Settings_value.block_qualities_14.values,
+            title: '14XXp 2k',
+            summary: null
+        },
+        block_qualities_10: {
+            defaultValue: Settings_value.block_qualities_10.defaultValue,
+            values: Settings_value.block_qualities_10.values,
+            title: '10XXp',
+            summary: null
+        },
+        block_qualities_9: {
+            defaultValue: Settings_value.block_qualities_9.defaultValue,
+            values: Settings_value.block_qualities_9.values,
+            title: '9XXp',
+            summary: null
+        },
+        block_qualities_7: {
+            defaultValue: Settings_value.block_qualities_7.defaultValue,
+            values: Settings_value.block_qualities_7.values,
+            title: '7XXp',
+            summary: null
+        },
+        block_qualities_4: {
+            defaultValue: Settings_value.block_qualities_4.defaultValue,
+            values: Settings_value.block_qualities_4.values,
+            title: '4XXp',
+            summary: null
+        },
+        block_qualities_3: {
+            defaultValue: Settings_value.block_qualities_3.defaultValue,
+            values: Settings_value.block_qualities_3.values,
+            title: '3XXp',
+            summary: null
+        }
+    };
+
+    Settings_DialogShow(obj, STR_BLOCK_RES + STR_BR + STR_BR + STR_BLOCK_RES_SUMMARY + STR_BR + STR_BR + STR_BLOCK_RES_SUMMARY_EXTRA, click);
+}
+
+function Settings_Dialog_isVisible() {
+    return Main_isElementShowing('dialog_settings');
+}
+
+function Settings_DialogShow(obj, title, click, scroll) {
+    Main_removeEventListener('keydown', Settings_handleKeyDown);
+
+    var dialogContent = title + STR_BR,
+        dialogScroollHolder =
+            '<div id="settings_scroll_container" class="' +
+            (scroll ? 'settings_scroll_container' : '') +
+            '"><div id="settings_scroll_container_scroll" class="side_panel_holder_ani">';
+
+    Settings_DialogValue = [];
+
+    for (var property in obj) {
+        Settings_DialogValue.push(property);
+        if (obj[property].keyenter) {
+            dialogScroollHolder += Settings_Content(property, [STR_ENTER_TO_OPEN], obj[property].title, obj[property].summary);
+        } else {
+            dialogScroollHolder += obj[property].summary
+                ? Settings_DivOptionWithSummary(property, obj[property].title, obj[property].summary, 73)
+                : Settings_DivOptionNoSummary(property, obj[property].title);
+        }
+    }
+
+    dialogScroollHolder += '</div></div>';
+
+    Main_innerHTML(
+        'dialog_settings_text',
+        dialogContent +
+            dialogScroollHolder +
+            '<div id="dialog_setting_close_text" class="about_text_title">' +
+            (click ? STR_CLOSE_THIS_BROWSER : STR_CLOSE_THIS) +
+            '</div>'
+    );
+
+    Settings_DialogScrollCenter = scroll ? scroll : 0;
+    Settings_DialogPos = 0;
+    Main_AddClass(Settings_DialogValue[0], 'settings_value_focus');
+    Main_AddClass(Settings_DialogValue[0] + '_div', 'settings_div_focus');
+    Settings_SetarrowsKey(Settings_DialogValue[0]);
+
+    Main_ShowElement('dialog_settings');
+    Main_addEventListener('keydown', Settings_DialoghandleKeyDown);
+}
+
+function Settings_DialoghandleKeyReturn() {
+    Settings_DialoghandleKeyReturnAfter();
+    Main_addEventListener('keydown', Settings_handleKeyDown);
+}
+
+function Settings_DialoghandleKeyReturnAfter() {
+    Settings_RemoveInputFocusKey(Settings_DialogValue[Settings_DialogPos]);
+    Main_HideElement('dialog_settings');
+    Main_removeEventListener('keydown', Settings_DialoghandleKeyDown);
+
+    var i = 0,
+        len = proxyArrayFull.length;
+    for (i; i < len; i++) {
+        if (Settings_DialogValue.indexOf(proxyArrayFull[i]) !== -1) {
+            Settings_proxy_set_start();
+            Settings_set_proxy_timeout();
+            break;
+        }
+    }
+}
+
+function Settings_DialoghandleKeyLeft() {
+    var key = Settings_DialogValue[Settings_DialogPos];
+    if (Settings_Obj_default(key) > 0) Settings_DialogRightLeft(-1);
+}
+
+function Settings_DialoghandleKeyRight() {
+    var key = Settings_DialogValue[Settings_DialogPos];
+    if (Settings_Obj_default(key) < Settings_Obj_length(key)) Settings_DialogRightLeft(1);
+}
+
+function Settings_DialoghandleKeyDown(event) {
+    if (Settings_BackupDialogExit(event)) {
+        return;
+    }
+
+    switch (event.keyCode) {
+        case KEY_ENTER:
+            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'thumb_background')) {
+                SettingsColor_DialogColorsShow();
+                break;
+            }
+
+            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'backup_account')) {
+                if (GDriveConfig.accessToken) {
+                    Settings_RemoveBackupAccount();
+                } else {
+                    Settings_DialogAddBackupAccount();
+                }
+
+                break;
+            }
+
+            if (Main_A_includes_B(Settings_DialogValue[Settings_DialogPos], 'custom_proxy')) {
+                Settings_CustomProxyShowURLDialog();
+                break;
+            }
+
+            Settings_DialogRestoreBackupShowingCheck();
+
+        /* falls through */
+        case KEY_KEYBOARD_BACKSPACE:
+        case KEY_RETURN:
+            Settings_DialogRestoreBackupShowingCheck();
+
+            Settings_DialoghandleKeyReturn();
+            break;
+        case KEY_LEFT:
+            Settings_DialoghandleKeyLeft();
+            break;
+        case KEY_RIGHT:
+            Settings_DialoghandleKeyRight();
+            break;
+        case KEY_UP:
+            if (Settings_DialogPos > 0) {
+                Settings_DialogUpDown(-1);
+
+                Settings_ScrollConatiner('settings_scroll_container_scroll', Settings_DialogPos);
+            }
+            break;
+        case KEY_DOWN:
+            if (Settings_DialogPos < Settings_DialogValue.length - 1) {
+                Settings_DialogUpDown(1);
+
+                Settings_ScrollConatiner('settings_scroll_container_scroll', Settings_DialogPos);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+function Settings_ScrollConatiner(div, pos) {
+    if (!Settings_DialogScrollCenter) {
+        return;
+    }
+
+    var center = Settings_DialogScrollCenter,
+        doc = Main_getElementById(div),
+        value = 0,
+        offset = 0;
+
+    if (pos > center) {
+        value = Main_getElementById(Settings_DialogValue[pos - center - offset] + '_div').offsetTop;
+    }
+
+    doc.style.transform = 'translateY(-' + value / BodyfontSize + 'em)';
+}
+
+function Settings_DialogUpDown(offset) {
+    Settings_RemoveInputFocusKey(Settings_DialogValue[Settings_DialogPos]);
+    Settings_DialogPos += offset;
+    Settings_DialogUpDownAfter();
+}
+
+function Settings_DialogUpDownAfter() {
+    var key = Settings_DialogValue[Settings_DialogPos];
+    Main_AddClass(key, 'settings_value_focus');
+    Main_AddClass(key + '_div', 'settings_div_focus');
+    Settings_SetarrowsKey(key);
+}
+
+function Settings_DialogRightLeft(offset) {
+    var key = Settings_DialogValue[Settings_DialogPos];
+    Settings_DialogRightLeftAfter(key, offset);
+}
+
+function Settings_DialogRightLeftAfter(key, offset, skipDefault) {
+    Settings_value[key].defaultValue += offset;
+
+    Main_setItem(key, Settings_Obj_default(key) + 1);
+    Main_textContent(key, Settings_Obj_values(key));
+
+    if (!skipDefault) {
+        Settings_SetarrowsKey(key);
+        Settings_SetDefault(key);
+    }
+}
+
+/*
+ * SmartTwitchTV - Setting value getters and form plumbing
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_GenerateClock() {
+    var clock = [],
+        time = 43200,
+        i = 0;
+
+    for (i; i < 48; i++) {
+        clock.push('-' + Play_timeS(time));
+        time -= 900;
+    }
+
+    clock.push(Play_timeS(0));
+    time = 900;
+
+    for (i = 0; i < 48; i++) {
+        clock.push(Play_timeS(time));
+        time += 900;
+    }
+
+    return clock;
+}
+
+function Settings_GetVolumes() {
+    var array = [],
+        i = 0;
+
+    for (i = 0; i < 101; i += Settings_VolumeScale) {
+        array.push(i + '%');
+    }
+
+    return array;
+}
+
+function Settings_GetnotificationTime(min, hour, hours) {
+    var array = [0, '10 ' + min, '20 ' + min, '30 ' + min, '45 ' + min, '1 ' + hour],
+        i = 0;
+
+    for (i = 2; i < 25; i++) {
+        array.push(i + hours);
+    }
+
+    return array;
+}
+
+function Settings_GetPreviewDelay(ms, sec) {
+    var i = 0,
+        len = Settings_PreviewDelay.length,
+        array = [],
+        time;
+
+    for (i; i < len; i++) {
+        if (Settings_PreviewDelay[i] < 1000) time = Settings_PreviewDelay[i] + ms;
+        else time = Settings_PreviewDelay[i] / 1000 + sec;
+
+        array.push(time);
+    }
+
+    return array;
+}
+
+function Settings_GetBitrates(values) {
+    var i = 0,
+        len = values.length,
+        array = [];
+
+    for (i; i < len; i++) {
+        array.push(values[i] + ' Mbps');
+    }
+
+    return array;
+}
+
+function Settings_Obj_values(key) {
+    return Settings_value[key].values[Settings_Obj_default(key)];
+}
+
+function Settings_Obj_default(key) {
+    return Settings_value[key].defaultValue;
+}
+
+function Settings_Obj_length(key) {
+    return Settings_value[key].values.length - 1;
+}
+
+function Settings_inputFocus(position) {
+    var key = Settings_value_keys[position];
+    Main_AddClass(key, 'settings_value_focus');
+    Main_AddClass(key + '_div', 'settings_div_focus');
+    Settings_Setarrows(position);
+    Settings_ScrollTable();
+}
+
+function Settings_RemoveInputFocus() {
+    Settings_RemoveInputFocusKey(Settings_value_keys[Settings_cursorY]);
+}
+
+function Settings_RemoveInputFocusKey(key) {
+    PlayUtils.removeArrowsOpacity(
+        Main_getElementById(key + '_arrow_left'),
+        Main_getElementById(key + '_arrow_right')
+    );
+    Main_RemoveClass(key, 'settings_value_focus');
+    Main_RemoveClass(key + '_div', 'settings_div_focus');
+}
+
+function Settings_ChangeSettings(position, skipDefault) {
+    var key = Settings_value_keys[position];
+    Main_setItem(key, Settings_Obj_default(key) + 1);
+    Main_textContent(key, Settings_Obj_values(key));
+    Settings_Setarrows(position);
+
+    if (!skipDefault) {
+        Settings_SetDefault(key);
+    }
+}
+
+function Settings_Setarrows(position) {
+    Settings_SetarrowsKey(Settings_value_keys[position]);
+}
+
+function Settings_SetarrowsKey(key) {
+    if (!Settings_Obj_length(key)) return;
+
+    var currentValue = Settings_Obj_default(key);
+    var maxValue = Settings_Obj_length(key);
+
+    PlayUtils.setArrowsOpacity(
+        Main_getElementById(key + '_arrow_left'),
+        Main_getElementById(key + '_arrow_right'),
+        currentValue,
+        maxValue
+    );
+}
+
+function Settings_SetDefault(position) {
+    if (position === 'content_lang') Settings_SetLang();
+    else if (position === 'app_lang') Settings_UpdateString();
+    else if (position === 'live_notification') Settings_notification();
+    else if (position === 'title_notification') Settings_notification_title();
+    else if (position === 'game_notification') Settings_notification_game();
+    else if (position === 'live_notification_background') Settings_notification_background();
+    else if (position === 'live_notification_position') Settings_notification_position();
+    else if (position === 'repeat_notification') Settings_notification_repeat();
+    else if (position === 'since_notification') Settings_notification_sicetime();
+    else if (position === 'ping_warn') Settings_SetPingWarning();
+    else if (position === 'app_animations') Settings_SetAnimations();
+    else if (position === 'key_up_timeout') Screens_KeyUptimeout = Settings_Obj_values('key_up_timeout');
+    else if (position === 'av1_codec' || position === 'hevc_codec') Settings_ExtraCodecs(true);
+    else if (position === 'end_dialog_counter') Play_EndSettingsCounter = Settings_Obj_default('end_dialog_counter');
+    else if (position === 'default_quality') Play_SetQuality();
+    else if (position === 'speed_adjust') Settings_SetSpeed_adjust();
+    else if (position === 'seek_preview') PlayVod_SetPreviewType();
+    else if (position === 'check_source') OSInterface_SetCheckSource(Settings_Obj_default('check_source') === 1);
+    else if (position === 'thumb_quality') Main_SetThumb();
+    else if (position === 'preview_others_volume_new') OSInterface_SetPreviewOthersAudio(Settings_Obj_default('preview_others_volume_new'));
+    else if (position === 'preview_volume_new') OSInterface_SetPreviewAudio(Settings_Obj_default('preview_volume_new'));
+    else if (position === 'screen_preview_volume') Play_AudioReset(0, true);
+    else if (position === 'preview_sizes') OSInterface_SetPreviewSize(Settings_Obj_default('preview_sizes'));
+    else if (position === 'enable_embed') enable_embed = Settings_value.enable_embed.defaultValue;
+    else if (position === 'enable_mature') Settings_checkMature();
+    else if (position === 'global_font_offset') {
+        calculateFontSize();
+        AddUser_UpdateSidePanelAfterShow();
+        UserLiveFeed_ResetAddCellsize();
+        Sidepannel_Scroll(true);
+    } else if (position === 'hide_screen_counter') Settings_ShowCounter();
+    else if (position === 'round_images') Settings_UpdateRoundImages();
+    else if (position === 'hide_main_clock') Settings_HideMainClock();
+    else if (position === 'hide_player_clock') Settings_HidePlayerClock();
+    else if (position === 'burn_in_protection') Settings_burn_in_protection_start();
+    else if (position === 'hide_main_screen_title') Settings_HideScreenTitle();
+    else if (position === 'hide_etc_help_text') Settings_HideEtcHelp();
+    else if (position === 'clock_offset' || position === 'clock_style') {
+        Settings_SetClock();
+        Main_updateClock();
+    } else if (position === 'bitrate_main') Settings_SetResBitRate(1);
+    else if (position === 'bitrate_min') Settings_SetResBitRate(2);
+    else if (position === 'res_max') Settings_SetResBitRate(1);
+    else if (position === 'res_min') Settings_SetResBitRate(2);
+    else if (position === 'dpad_opacity') Settings_DpadOpacity();
+    else if (position === 'dpad_position') Settings_DpadPOsition();
+    else if (position === 'PP_workaround') Settings_PP_Workaround();
+    else if (position === 'proxy_timeout') Settings_set_proxy_timeout();
+    else if (position === 'ttv_lolProxy') Settings_set_all_proxy('ttv_lolProxy');
+    else if (position === 'k_twitch') Settings_set_all_proxy('k_twitch');
+    else if (position === 'T1080') Settings_set_all_proxy('T1080');
+    else if (position === 'vod_seek_min') Settings_check_min_seek();
+    else if (position === 'vod_seek_max') Settings_check_max_seek();
+    else if (position === 'auto_minimize_inactive') Settings_SetAutoMinimizeTimeout();
+    else if (position === 'sync_enabled') Settings_DialogBackupSyncRefresh();
+    else if (
+        position === 'block_qualities_43' ||
+        position === 'block_qualities_21' ||
+        position === 'block_qualities_16' ||
+        position === 'block_qualities_14' ||
+        position === 'block_qualities_10' ||
+        position === 'block_qualities_9' ||
+        position === 'block_qualities_7' ||
+        position === 'block_qualities_4' ||
+        position === 'block_qualities_3'
+    ) {
+        Settings_QualitiesCheck();
+    }
+}
+
+function Settings_UpdateRoundImages() {
+    Main_innerHTML(
+        'round_images_css',
+        Settings_Obj_default('round_images')
+            ? 'img.side_panel_channel_img {border-radius: 50%;}' +
+                  'img.stream_img_channels {border-radius: 50%;}' +
+                  'img.stream_info_icon {border-radius: 50%;}' +
+                  'img.thumb_info_icon {border-radius: 50%;}' +
+                  'img.panel_pp_img {border-radius: 50%;}' +
+                  'img.multi_info_img {border-radius: 50%;}' +
+                  'img.multi_info_img_big {border-radius: 50%;}' +
+                  //'img.stream_img_channel_logo {border-radius: 50%;}' +//Let this square so we an have a reference of what is square or not by default
+                  'img.side_panel_new_img {border-radius: 50%;}'
+            : ''
+    );
+}
+
+function Settings_HideElem(elem, hide) {
+    if (hide) Main_AddClass(elem, 'opacity_zero');
+    else Main_RemoveClass(elem, 'opacity_zero');
+}
+
+/*
+ * SmartTwitchTV - Key bindings and scrolling
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_ScrollDown() {
+    Settings_Do_ScrollDown('settings_main');
+}
+
+function Settings_ScrollUp() {
+    Settings_Do_ScrollUp('settings_main');
+}
+
+function Settings_Do_ScrollDown(docId) {
+    var doc = Main_getElementById(docId);
+    doc.scrollTop = doc.scrollHeight;
+    if (Settings_Obj_default('app_animations')) {
+        var position = doc.scrollTop;
+        doc.scrollTop = 0;
+        scrollTo(doc, position, 200);
+    }
+}
+
+function Settings_Do_ScrollUp(docId) {
+    var doc = Main_getElementById(docId);
+    if (Settings_Obj_default('app_animations')) scrollTo(doc, 0, 200);
+    else doc.scrollTop = 0;
+}
+
+function Settings_ScrollTable() {
+    var scrolPos = 14,
+        offset = 1, //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
+        localPos = Settings_cursorY - Settings_PaneStarts[Settings_Pane];
+
+    if (Settings_CurY < localPos && localPos === scrolPos + offset) {
+        Settings_ScrollDown();
+    } else if (Settings_CurY > localPos && localPos === scrolPos - 1 + offset) {
+        Settings_ScrollUp();
+    }
+
+    Settings_CurY = localPos;
+}
+
+function Settings_ScrollTableReset() {
+    Main_getElementById('settings_main').scrollTop = 0;
+    Settings_CurY = 0;
+}
+
+function scrollTo(element, to, duration) {
+    var start = element.scrollTop,
+        change = to - start,
+        currentTime = 0,
+        increment = 3;
+
+    var animateScroll = function () {
+        currentTime += increment;
+        var val = Math.easeInOutQuad(currentTime, start, change, duration);
+        element.scrollTop = val;
+        if (currentTime < duration) {
+            setTimeout(animateScroll, increment);
+        }
+    };
+    animateScroll();
+}
+
+function Settings_handleKeyLeft(key) {
+    if (Settings_Obj_default(key) > 0) {
+        Settings_value[key].defaultValue -= 1;
+        Settings_ChangeSettings(Settings_cursorY);
+    }
+}
+
+function Settings_handleKeyRight(key) {
+    if (Settings_Obj_default(key) < Settings_Obj_length(key)) {
+        Settings_value[key].defaultValue += 1;
+        Settings_ChangeSettings(Settings_cursorY);
+    }
+}
+
+function Settings_handleKeyDown(event) {
+    // Nav pane focused: Up/Down changes category, Right/Enter enters it.
+    if (Settings_PaneFocusNav) {
+        switch (event.keyCode) {
+            case KEY_KEYBOARD_BACKSPACE:
+            case KEY_RETURN:
+                if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
+                else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
+                else {
+                    Settings_exit();
+                    Main_SwitchScreen();
+                }
+                break;
+            case KEY_UP:
+                if (Settings_Pane > 0) Settings_PaneShow(Settings_Pane - 1);
+                break;
+            case KEY_DOWN:
+                if (Settings_Pane < Settings_PaneStarts.length - 1) Settings_PaneShow(Settings_Pane + 1);
+                break;
+            case KEY_RIGHT:
+            case KEY_ENTER:
+                Settings_PaneFocusNav = false;
+                Settings_NavFocus();
+                Settings_inputFocus(Settings_cursorY);
+                break;
+        }
+        return;
+    }
+
+    // Content pane focused.
+    switch (event.keyCode) {
+        case KEY_KEYBOARD_BACKSPACE:
+        case KEY_RETURN:
+            if (Main_isAboutDialogVisible()) Main_HideAboutDialog();
+            else if (Main_isControlsDialogVisible()) Main_HideControlsDialog();
+            else Settings_GoNav();
+            break;
+        case KEY_LEFT:
+            if (Settings_Obj_default(Settings_value_keys[Settings_cursorY]) > 0) {
+                Settings_handleKeyLeft(Settings_value_keys[Settings_cursorY]);
+            } else {
+                Settings_GoNav();
+            }
+            break;
+        case KEY_RIGHT:
+            Settings_handleKeyRight(Settings_value_keys[Settings_cursorY]);
+            break;
+        case KEY_UP:
+            if (Settings_cursorY > Settings_PaneStarts[Settings_Pane]) {
+                Settings_RemoveInputFocus();
+                Settings_cursorY--;
+                Settings_inputFocus(Settings_cursorY);
+            }
+            break;
+        case KEY_DOWN:
+            if (Settings_cursorY < Settings_PaneLast()) {
+                Settings_RemoveInputFocus();
+                Settings_cursorY++;
+                Settings_inputFocus(Settings_cursorY);
+            }
+            break;
+        case KEY_ENTER:
+            Settings_KeyEnter();
+            break;
+        default:
+            break;
+    }
+}
+
+function Settings_KeyEnter(click) {
+    if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'playerend_opt')) Settings_PlayerEnd(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'blocked_codecs')) Settings_CodecsShow(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'player_extracodecs')) Settings_DialogShowExtraCodecs(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'player_bitrate')) Settings_DialogShowBitrate(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'proxy_settings')) Settings_DialogShowProxy(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'vod_seek')) Settings_vod_seek(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'block_qualities')) Settings_block_qualities(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'preview_settings')) Settings_DialogShowSmallPayer(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'livenotification_opt')) Settings_DialogShowNotification(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'dpad_opt')) Settings_DialogShowDpad(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'ui_opt')) Settings_DialogShowUIOpt(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'custom_opt')) Settings_DialogShowCustomOpt(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'warnings_opt')) Settings_DialogShowWarnings(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'update_settings')) Settings_UpdateSettings(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'chat_opt')) Settings_DialogShowChat(click);
+    else if (Main_A_includes_B(Settings_value_keys[Settings_cursorY], 'backup_sync')) Settings_DialogBackupSync(click);
+}
+
+function Settings_handleKeyDownReturn() {
+    Settings_RemoveInputFocusKey(Settings_CodecsValue[Settings_CodecsPos].nameType);
+    Main_HideElement('dialog_codecs');
+    Main_removeEventListener('keydown', Settings_handleKeyDownCodecs);
+    Main_addEventListener('keydown', Settings_handleKeyDown);
+    Main_SetStyleById('settings_codec_container_scroll', 'transform', '');
+}
+
+/*
+ * SmartTwitchTV - Toggles: mature, notifications, animations, dpad, clocks, timeouts
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_burn_in_protection_start() {
+    if (!Settings_Obj_default('burn_in_protection')) {
+        Main_clearInterval(Settings_burn_in_protectionId);
+        return;
+    }
+
+    Settings_burn_in_protectionId = Main_setInterval(Settings_burn_in_protection, 20 * 60 * 1000, Settings_burn_in_protectionId);
+}
+
+function Settings_burn_in_protection() {
+    if (Play_ScreeIsOff) {
+        return;
+    }
+    Settings_ScreenOff();
+
+    Main_setTimeout(function () {
+        Settings_ScreenOn();
+    }, 50); //show for a few frames to refresh the OLED screen
+}
+
+function Settings_ScreenOff() {
+    Main_ShowElement('burn_in_protection');
+}
+
+function Settings_ScreenOn() {
+    Main_HideElement('burn_in_protection');
+}
+
+function Settings_SetDpad() {
+    Settings_DpadOpacity();
+    //prevent call OSInterface simultaneously, as the last may not work
+    Main_setTimeout(function () {
+        Settings_DpadPOsition();
+    }, 100);
+}
+
+function Settings_checkMature() {
+    var enabled = Settings_value.enable_mature.defaultValue;
+    Settings_enable_matureBackup = enabled;
+    Settings_isMature = false;
+
+    if (enabled) {
+        if (Main_values.Password_data) {
+            Main_OpenPassword();
+        }
+    } else if (!Main_values.Password_data) {
+        Users_RemoveCursor = 0;
+        Settings_isMature = true;
+        Users_RemoveCursorSet();
+        Main_innerHTML('main_dialog_remove', STR_MATURE_PROTECT);
+        Main_textContent('yes_no_dialog_button_no', STR_NO);
+        Main_textContent('yes_no_dialog_button_yes', STR_YES);
+        Main_ShowElement('yes_no_dialog');
+        Main_removeEventListener('keydown', Settings_handleKeyDown);
+        Main_addEventListener('keydown', Settings_checkMatureKeyDown);
+    }
+}
+
+function Settings_setMature(enabled) {
+    var enabledInt = enabled ? 1 : 0;
+    Settings_value.enable_mature.defaultValue = enabledInt;
+    Settings_ChangeSettings(Settings_cursorYBackup, true);
+}
+
+function Settings_checkMatureKeyDown(event) {
+    switch (event.keyCode) {
+        case KEY_LEFT:
+            Users_RemoveCursor--;
+            if (Users_RemoveCursor < 0) Users_RemoveCursor = 1;
+            Users_RemoveCursorSet();
+            break;
+        case KEY_RIGHT:
+            Users_RemoveCursor++;
+            if (Users_RemoveCursor > 1) Users_RemoveCursor = 0;
+            Users_RemoveCursorSet();
+            break;
+        case KEY_ENTER:
+            Settings_checkMatureKeyEnter();
+            break;
+        default:
+            break;
+    }
+}
+
+function Settings_checkMatureKeyEnter() {
+    Main_removeEventListener('keydown', Settings_checkMatureKeyDown);
+    Main_HideElement('yes_no_dialog');
+
+    if (Users_RemoveCursor) {
+        Main_OpenPassword();
+    } else {
+        Main_addEventListener('keydown', Settings_handleKeyDown);
+    }
+}
+
+function Settings_check_min_seek() {
+    if (Settings_value.vod_seek_min.defaultValue >= Settings_value.vod_seek_max.defaultValue) {
+        Settings_value.vod_seek_min.defaultValue = Settings_value.vod_seek_max.defaultValue;
+
+        var key = 'vod_seek_min';
+        Main_setItem(key, Settings_Obj_default(key) + 1);
+        Main_textContent(key, Settings_Obj_values(key));
+        Main_SetStyleById(key + '_arrow_right', 'opacity', '0.2');
+    }
+}
+
+function Settings_check_max_seek() {
+    if (Settings_value.vod_seek_max.defaultValue <= Settings_value.vod_seek_min.defaultValue) {
+        Settings_value.vod_seek_max.defaultValue = Settings_value.vod_seek_min.defaultValue;
+
+        var key = 'vod_seek_max';
+        Main_setItem(key, Settings_Obj_default(key) + 1);
+        Main_textContent(key, Settings_Obj_values(key));
+        Main_SetStyleById(key + '_arrow_left', 'opacity', '0.2');
+    }
+}
+
+function Settings_notification_check_any_enable() {
+    if (!Settings_Obj_default('live_notification') && !Settings_Obj_default('title_notification') && !Settings_Obj_default('game_notification')) {
+        OSInterface_StopNotificationService();
+        return false;
+    }
+
+    return true;
+}
+
+function Settings_set_all_notification() {
+    OSInterface_SetNotificationLive(Settings_Obj_default('live_notification') === 1);
+    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
+    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
+    OSInterface_SetNotificationGame(Settings_Obj_default('game_notification') === 1);
+}
+
+function Settings_notification() {
+    OSInterface_SetNotificationLive(Settings_Obj_default('live_notification') === 1);
+    Settings_notification_background();
+}
+
+function Settings_notification_title() {
+    OSInterface_SetNotificationTitle(Settings_Obj_default('title_notification') === 1);
+    Settings_notification_background();
+}
+
+function Settings_notification_game() {
+    OSInterface_SetNotificationGame(Settings_Obj_default('game_notification') === 1);
+    Settings_notification_background();
+}
+
+function Settings_notification_background() {
+    var enabled = Settings_Obj_default('live_notification_background') === 1 && Settings_notification_check_any_enable();
+
+    OSInterface_upNotificationState(enabled);
+
+    if (enabled && !OSInterface_hasNotificationPermission()) {
+        OSInterface_showToast(STR_NOTIFICATION_BACKGROUND_WARNING);
+    }
+}
+
+function Settings_notification_position() {
+    OSInterface_SetNotificationPosition(Settings_Obj_default('live_notification_position'));
+}
+
+function Settings_notification_repeat() {
+    OSInterface_SetNotificationRepeat(Settings_Obj_values('repeat_notification'));
+}
+
+function Settings_notification_sicetime() {
+    OSInterface_SetNotificationSinceTime(Settings_GetnotificationTimeMs[Settings_Obj_default('since_notification')]);
+}
+
+function Settings_SetPingWarning() {
+    OSInterface_Settings_SetPingWarning(Settings_value.ping_warn.defaultValue === 1);
+}
+
+function Settings_PP_Workaround() {
+    OSInterface_msetPlayer(!Settings_Obj_default('PP_workaround'), Play_isFullScreen);
+}
+
+function Settings_DpadOpacity() {
+    OSInterface_SetKeysOpacity(Settings_Obj_default('dpad_opacity'));
+}
+
+function Settings_DpadPOsition() {
+    OSInterface_SetKeysPosition(Settings_Obj_default('dpad_position'));
+}
+
+function Settings_GetAutoRefreshTimeout() {
+    return Settings_GetnotificationTimeMs[Settings_Obj_default('auto_refresh_screen')];
+}
+
+function Settings_GetAutoMinimizeTimeout() {
+    return Settings_GetnotificationTimeMs[Settings_Obj_default('auto_minimize_inactive')];
+}
+
+function Settings_SetAutoMinimizeTimeout() {
+    var timeout = Settings_GetAutoMinimizeTimeout();
+
+    if (timeout) {
+        Settings_SetWarningAutoMinimize();
+        Main_addEventListener('keyup', Settings_SetWarningAutoMinimize);
+    } else {
+        Settings_DisableAutoMinimizeTimeout();
+    }
+}
+
+function Settings_SetWarningAutoMinimize() {
+    Settings_AutoMinimizeId = Main_setTimeout(Settings_StartWarningAutoMinimize, Settings_GetAutoMinimizeTimeout(), Settings_AutoMinimizeId);
+}
+
+function Settings_StartWarningAutoMinimize() {
+    Settings_DisableAutoMinimizeTimeout();
+    Main_removeEventListener('keyup', Settings_SetWarningAutoMinimize);
+
+    window.addEventListener('keydown', Settings_MinimizePreventClickfun, true);
+    window.addEventListener('keyup', Settings_MinimizePreventClickfun, true);
+    window.addEventListener('keypress', Settings_MinimizePreventClickfun, true);
+
+    Settings_AutoMinimizeTime = 15;
+
+    Settings_CheckAutoMinimizeEnd();
+    Main_ShowElement('minimize_warning');
+}
+
+function Settings_CheckAutoMinimizeEnd() {
+    if (Settings_AutoMinimizeTime > 0) {
+        Settings_AutoMinimizeWarningId = Main_setTimeout(Settings_CheckAutoMinimizeEnd, 1000, Settings_AutoMinimizeWarningId);
+
+        Main_innerHTML(
+            'minimize_warning',
+            STR_INACTIVE_WARNING.replace('%x', Settings_AutoMinimizeTime + (Settings_AutoMinimizeTime > 1 ? STR_SECONDS : STR_SECOND))
+        );
+    } else {
+        Settings_DisableAutoMinimizeTimeout();
+
+        if (Main_IsOn_OSInterface) OSInterface_mclose(false);
+    }
+
+    Settings_AutoMinimizeTime--;
+}
+
+function Settings_MinimizePreventClickfun(e) {
+    e.stopPropagation();
+    Settings_DisableAutoMinimizeTimeout();
+    Settings_SetAutoMinimizeTimeout();
+}
+
+function Settings_DisableAutoMinimizeTimeout() {
+    Main_clearTimeout(Settings_AutoMinimizeId);
+    Main_clearTimeout(Settings_AutoMinimizeWarningId);
+    Main_HideElement('minimize_warning');
+
+    Main_removeEventListener('keyup', Settings_SetWarningAutoMinimize);
+
+    window.removeEventListener('keydown', Settings_MinimizePreventClickfun, true);
+    window.removeEventListener('keyup', Settings_MinimizePreventClickfun, true);
+    window.removeEventListener('keypress', Settings_MinimizePreventClickfun, true);
+}
+
+function Settings_SetAnimations() {
+    var i,
+        array,
+        len,
+        classes = [
+            'screen_holder',
+            'screen_holder_channel',
+            'screen_holder_switch',
+            'screen_holder_user',
+            'screen_holder_games',
+            'animate_height_transition_channel',
+            'animate_height_transition_games',
+            'animate_height_transition',
+            'side_panel_holder_ani',
+            'scenefeed_background',
+            'side_panel_fix',
+            'side_panel_movel',
+            'side_panel',
+            'side_panel_inner',
+            'side_panel_feed_thumb',
+            'user_feed',
+            'inner_progress_bar',
+            'inner_progress_bar_muted'
+        ],
+        animate = Settings_Obj_default('app_animations'),
+        mtransition = animate ? '' : 'none';
+
+    SettingsColor_SetAnimationStyle(Main_getItemInt('SettingsColor_ColorsObj' + SettingsColor_ColorsObjStyles, 0));
+
+    classes.forEach(function (classe) {
+        array = document.getElementsByClassName(classe);
+        i = 0;
+        len = array.length;
+        for (i; i < len; i++) array[i].style.transition = mtransition;
+    });
+
+    if (UserLiveFeed_DataObj.length) UserLiveFeed_FeedRemoveFocus(UserLiveFeed_FeedPosX);
+
+    array = document.getElementsByClassName(Main_classThumb);
+
+    try {
+        //Array.prototype maybe not supported by all browsers
+        Array.prototype.forEach.call(array, function (el) {
+            el.classList.remove(Main_classThumb);
+        });
+    } catch (e) {
+        Main_Log('Settings_SetAnimations Array.prototype crash ' + e);
+    }
+
+    Main_classThumb = animate ? 'stream_thumbnail_focused' : 'stream_thumbnail_focused_no_ani';
+    UserLiveFeed_FocusClass = animate ? 'feed_thumbnail_focused' : 'feed_thumbnail_focused_no_ani';
+    Screens_SettingDoAnimations = animate;
+}
+
+function Settings_SetClock() {
+    var time = Settings_Obj_default('clock_offset');
+    Main_ClockOffset = time < 48 ? (48 - time) * -900000 : (time - 48) * 900000;
+}
+
+function Settings_HideMainClock() {
+    Settings_HideElem('clock_holder', Settings_Obj_default('hide_main_clock') === 1);
+}
+
+function Settings_HidePlayerClock() {
+    Settings_HideElem('stream_clock', Settings_Obj_default('hide_player_clock') === 1);
+}
+
+function Settings_HideScreenTitle() {
+    Settings_HideElem('top_lable', Settings_Obj_default('hide_main_screen_title') === 1);
+}
+
+function Settings_HideEtcHelp() {
+    var hide = Settings_Obj_default('hide_etc_help_text') === 1;
+    var eleArray = ['top_lable_etc', 'label_thumb', 'icon_feed_refresh', 'feed_last_refresh', 'feed_end', 'icon_feed_back', 'side_panel_top_text'];
+    var i = 0,
+        len = eleArray.length;
+
+    for (i; i < len; i++) {
+        Settings_HideElem(eleArray[i], hide);
+    }
+
+    if (hide) Main_AddClass('side_panel_row_0', 'hide');
+    else Main_RemoveClass('side_panel_row_0', 'hide');
+
+    Sidepannel_Scroll_Offset = hide ? 1 : 0;
+}
+
+function Settings_ShowCounter() {
+    var hide = Settings_Obj_default('hide_screen_counter') === 1;
+
+    Settings_HideElem('dialog_counter_text', hide);
+    Settings_HideElem('feed_counter', hide);
+    Settings_HideElem('sidepannel_counter', hide);
+}
+
+function Settings_ForceEnableAnimations() {
+    Settings_value.app_animations.defaultValue = 1;
+    Main_setItem('app_animations', 2);
+    Settings_SetAnimations();
+}
+
+/*
+ * SmartTwitchTV - Proxy configuration helpers
+ * Split from Settings.js (behaviour unchanged, functions stay global).
+ */
+
+function Settings_set_all_proxy(current) {
+    var currentEnable = Settings_Obj_default(current) === 1,
+        enabledProxy = '',
+        i = 0,
+        len = proxyArray.length;
+
+    if (currentEnable) {
+        Settings_proxy_set_current(current);
+        Main_Log('Proxy: set_all_proxy current=' + current + ' url=' + proxy_url + ' has_token=' + proxy_has_token + ' has_parameter=' + proxy_has_parameter);
+
+        for (i; i < len; i++) {
+            if (proxyArray[i] !== current && Settings_Obj_default(proxyArray[i]) === 1) {
+                Settings_DialogRightLeftAfter(proxyArray[i], -1, true);
+            }
+        }
+    }
+
+    for (i = 0; i < len; i++) {
+        if (Settings_Obj_default(proxyArray[i]) === 1) {
+            enabledProxy = proxyArray[i];
+            break;
+        }
+    }
+
+    use_proxy = enabledProxy !== '';
+    if (use_proxy) {
+        Settings_proxy_set_current(enabledProxy);
+    } else {
+        Play_AdFilterBase = '';
+        proxy_url = '';
+        proxy_headers = null;
+        proxy_has_parameter = false;
+        proxy_has_token = false;
+        proxy_is_forward_proxy = false;
+    }
+
+    Main_Log('Proxy: set_all_proxy enabled=' + use_proxy + ' proxy=' + enabledProxy);
+    Settings_proxy_set_Type();
+    if (use_proxy && proxy_is_forward_proxy) {
+        OSInterface_SetProxyUrl(proxy_url);
+    } else {
+        OSInterface_SetProxyUrl('');
+    }
+    Settings_proxy_set_ad_filter_base();
+}
+
+function Settings_proxy_set_ad_filter_base() {
+    Play_AdFilterBase = '';
+    if (!use_proxy || !proxy_is_forward_proxy || !Play_AdFilterEnabled || !proxy_url) return;
+
+    var proxyMatch = proxy_url.match(/^(https?):\/\/([^\/:?#]+)/);
+    if (!proxyMatch) {
+        Main_Log('AdFilter: failed to parse proxy_url: ' + proxy_url);
+        return;
+    }
+
+    Play_AdFilterBase = proxyMatch[1] + '://' + proxyMatch[2] + ':8120';
+    Main_Log('AdFilter: base URL set to ' + Play_AdFilterBase);
+}
+
+function Settings_proxy_set_start() {
+    var i = 0,
+        len = proxyArray.length,
+        enabledProxy = '';
+    use_proxy = false;
+    Play_AdFilterBase = '';
+    proxy_url = '';
+    proxy_headers = null;
+    proxy_has_parameter = false;
+    proxy_has_token = false;
+    proxy_is_forward_proxy = false;
+    for (i; i < len; i++) {
+        if (Settings_Obj_default(proxyArray[i]) === 1) {
+            enabledProxy = proxyArray[i];
+            break;
+        }
+    }
+    if (enabledProxy) {
+        use_proxy = true;
+        Settings_proxy_set_current(enabledProxy);
+        Main_Log('Proxy: init proxy=' + enabledProxy + ' url=' + proxy_url + ' has_token=' + proxy_has_token + ' has_parameter=' + proxy_has_parameter + ' timeout=' + proxy_timeout);
+    }
+    Settings_proxy_set_Type();
+    if (use_proxy && proxy_is_forward_proxy) {
+        OSInterface_SetProxyUrl(proxy_url);
+    } else {
+        OSInterface_SetProxyUrl('');
+    }
+    Settings_proxy_set_ad_filter_base();
+    Main_Log('Proxy: use_proxy=' + use_proxy + ' proxyType=' + proxyType);
+}
+
+function Settings_proxy_set_Type() {
+    proxyType = proxyArrayFull[Settings_get_enabled_Proxy()];
+}
+
+function Settings_proxy_set_current(current) {
+    if (current === 'T1080') {
+        proxy_url = T1080_proxy;
+        proxy_headers = null;
+        proxy_has_parameter = true;
+        proxy_has_token = true;
+        proxy_is_forward_proxy = true;
+    } else if (current === 'k_twitch') {
+        proxy_url = ktwitch_proxy;
+        proxy_headers = null;
+        proxy_has_parameter = true;
+        proxy_has_token = true;
+        proxy_is_forward_proxy = false;
+    } else if (current === 'custom_proxy') {
+        proxy_url = Main_getItemJson('custom_proxy_url', '');
+        proxy_headers = null;
+        proxy_has_parameter = Settings_Obj_default('custom_proxy_has_parameter') === 1;
+        proxy_has_token = Settings_Obj_default('custom_proxy_has_token') === 1;
+        proxy_is_forward_proxy = false;
+    } else {
+        proxy_url = Play_live_ttv_lol_links;
+        proxy_headers = ttv_lol_headers;
+        proxy_has_parameter = true;
+        proxy_has_token = false;
+        proxy_is_forward_proxy = false;
+    }
+}
+
+function Settings_set_proxy_timeout() {
+    proxy_timeout = Settings_Obj_values('proxy_timeout') * 1000;
+}
+
+function Settings_get_enabled_Proxy() {
+    if (Settings_Obj_default('k_twitch') === 1) {
+        return 0;
+    }
+    if (Settings_Obj_default('ttv_lolProxy') === 1) {
+        return 1;
+    }
+    if (Settings_Obj_default('T1080') === 1) {
+        return 2;
+    }
+    if (Settings_Obj_default('custom_proxy') === 1) {
+        return 3;
+    }
+
+    return 4;
 }
 
 /*
@@ -45396,6 +45590,1671 @@ function UserLiveFeed_ThumbInfoUpdate(obj, checkResult, check_1) {
 }
 
 /*
+ * SmartTwitchTV - Base load pipeline: channel live load, live/games success ends, backup data
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+function UserLiveFeedobj_loadChannelUserLive() {
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Main_OAuth_User_Headers,
+        UserLiveFeedobj_loadChannelUserLiveGetEnd,
+        noop_fun,
+        UserLiveFeedobj_UserLivePos,
+        UserLiveFeedobj_UserLivePos, //checkResult
+        'POST', //Method, null for get
+        userLiveQuery.replace(
+            '%y',
+            UserLiveFeed_obj[UserLiveFeedobj_UserLivePos].cursor ? ', after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_UserLivePos].cursor + '\\"' : ''
+        )
+    );
+}
+
+function UserLiveFeedobj_loadChannelUserLiveGetEnd(resultObj) {
+    if (resultObj.status === 200) {
+        UserLiveFeedobj_loadDataSuccess(resultObj.responseText);
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserLivePos);
+    }
+}
+
+function UserLiveFeedobj_loadDataSuccess(responseText) {
+    var pos = UserLiveFeedobj_UserLivePos,
+        responseObj = JSON.parse(responseText),
+        response = [],
+        hasData =
+            responseObj.data &&
+            responseObj.data.currentUser &&
+            responseObj.data.currentUser.followedLiveUsers &&
+            responseObj.data.currentUser.followedLiveUsers.edges;
+
+    if (hasData) {
+        UserLiveFeed_obj[pos].dataEnded = !responseObj.data.currentUser.followedLiveUsers.pageInfo.hasNextPage;
+
+        response = responseObj.data.currentUser.followedLiveUsers.edges;
+
+        UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
+
+        var i = 0,
+            len = response.length;
+
+        for (i; i < len; i++) {
+            response[i] = response[i].node;
+        }
+    } else {
+        UserLiveFeed_obj[pos].dataEnded = true;
+        UserLiveFeed_obj[pos].cursor = null;
+    }
+
+    UserLiveFeed_loadDataSuccessEnd(response);
+}
+
+function UserLiveFeed_loadDataSuccessEnd(response) {
+    //Main_Log('UserLiveFeedobj_loadDataSuccess');
+
+    var response_items,
+        sorting = Settings_Obj_default('live_feed_sort'),
+        stream,
+        id,
+        mArray,
+        i = 0,
+        itemsCount = UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos];
+
+    response_items = response.length;
+
+    if (response_items) {
+        var sorting_type1 = UserLiveFeedobj_FeedSort[sorting][0],
+            sorting_type2 = UserLiveFeedobj_FeedSort[sorting][1],
+            sorting_direction = UserLiveFeedobj_FeedSort[sorting][2];
+
+        if (sorting_direction) {
+            //A-Z
+            if (sorting_type1) {
+                response.sort(function (a, b) {
+                    return a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]
+                        ? -1
+                        : a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]
+                          ? 1
+                          : 0;
+                });
+            } else {
+                //views
+                response.sort(function (a, b) {
+                    return a.stream[sorting_type2] < b.stream[sorting_type2] ? -1 : a.stream[sorting_type2] > b.stream[sorting_type2] ? 1 : 0;
+                });
+            }
+        } else {
+            //Z-A
+            if (sorting_type1) {
+                response.sort(function (a, b) {
+                    return a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]
+                        ? -1
+                        : a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]
+                          ? 1
+                          : 0;
+                });
+            } else {
+                response.sort(function (a, b) {
+                    return a.stream[sorting_type2] > b.stream[sorting_type2] ? -1 : a.stream[sorting_type2] < b.stream[sorting_type2] ? 1 : 0;
+                });
+            }
+        }
+
+        for (i; i < response_items; i++) {
+            stream = response[i];
+            if (!stream || !stream.stream) {
+                continue;
+            }
+            id = stream.stream.broadcaster ? stream.stream.broadcaster.id : null;
+
+            if (id && !UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos].hasOwnProperty(id) && ScreensObj_CheckIsMature(stream.stream)) {
+                UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos][id] = itemsCount;
+
+                mArray = ScreensObj_LiveQueryCellArray(stream);
+
+                UserLiveFeed_PreloadImgs.push(mArray[0]);
+
+                UserLiveFeed_cell[UserLiveFeedobj_UserLivePos][itemsCount] = UserLiveFeedobj_CreatFeed(
+                    UserLiveFeedobj_UserLivePos,
+                    itemsCount,
+                    UserLiveFeedobj_UserLivePos + '_' + itemsCount,
+                    mArray
+                );
+
+                Sidepannel_Html += UserLiveFeedobj_CreateSideFeed(itemsCount, mArray);
+
+                itemsCount++;
+            }
+        }
+    }
+
+    Main_innerHTMLWithEle(Sidepannel_ScroolDoc, Sidepannel_Html);
+
+    UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos] = itemsCount;
+
+    Main_setTimeout(function () {
+        UserLiveFeedobj_AddBanner(UserLiveFeedobj_UserLivePos);
+
+        if (!UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos]) {
+            if (AddUser_UserHasToken()) {
+                UserLiveFeedobj_Empty(UserLiveFeedobj_UserLivePos);
+            } else {
+                UserLiveFeedobj_HolderDiv(UserLiveFeedobj_UserLivePos, STR_NOKUSER_WARNING);
+            }
+        }
+
+        UserLiveFeedobj_SetLastPosition(UserLiveFeedobj_UserLivePos);
+
+        Sidepannel_Positions = JSON.parse(JSON.stringify(UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos]));
+        if (Sidepannel_Positions.hasOwnProperty(Main_values.UserSidePannel_LastPositionId)) {
+            Sidepannel_PosFeed = Sidepannel_Positions[Main_values.UserSidePannel_LastPositionId];
+        } else {
+            Sidepannel_FindClosest();
+        }
+
+        Sidepannel_PreloadImgs();
+        UserLiveFeed_loadDataSuccessFinish(UserLiveFeedobj_UserLivePos);
+
+        if (Settings_notification_check_any_enable()) OSInterface_RunNotificationService();
+    }, 25);
+}
+
+function UserLiveFeedobj_SetLastPosition(pos) {
+    var total = UserLiveFeed_GetSize(pos);
+
+    if (UserLiveFeed_idObject[pos].hasOwnProperty(Main_values.UserLiveFeed_LastPositionId[pos])) {
+        UserLiveFeed_FeedPosY[pos] = UserLiveFeed_idObject[pos][Main_values.UserLiveFeed_LastPositionId[pos]];
+    } else if (Main_values.UserLiveFeed_LastPosition[pos] && total) {
+        var i = Main_values.UserLiveFeed_LastPosition[pos];
+
+        for (i; i >= 0; i--) {
+            if (UserLiveFeed_cell[pos][i]) {
+                UserLiveFeed_FeedPosY[pos] = i;
+                break;
+            }
+        }
+    }
+
+    //There is max total loaded positions, the scroll function only works well if there is at least 4 ahead
+    //Give 5 to make things work
+    if (UserLiveFeed_obj[pos].HasMore && UserLiveFeed_FeedPosY[pos] > total - 5 && total - 5 >= 0) {
+        UserLiveFeed_FeedPosY[pos] = total - 5;
+    }
+}
+
+function UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, pos, game) {
+    var responseObj = JSON.parse(responseText),
+        itemsCount = UserLiveFeed_itemsCount[pos],
+        response = responseObj[UserLiveFeed_obj[pos].StreamType],
+        total;
+
+    if (pos === UserLiveFeedobj_FeaturedPos) {
+        var hasData = responseObj.data && responseObj.data.featuredStreams;
+
+        response = hasData ? responseObj.data.featuredStreams : [];
+    } else if (UserLiveFeed_obj[pos].useHelix) {
+        UserLiveFeed_obj[pos].cursor = responseObj.pagination.cursor;
+
+        if (!UserLiveFeed_obj[pos].cursor || UserLiveFeed_obj[pos].cursor === '') {
+            UserLiveFeed_obj[pos].dataEnded = true;
+        }
+    } else {
+        total = responseObj._total;
+    }
+
+    if (game) {
+        if (UserLiveFeed_obj[pos].data[game]) {
+            UserLiveFeed_obj[pos].data[game].push.apply(UserLiveFeed_obj[pos].data[game], response);
+        } else {
+            UserLiveFeedobj_backupStartObj(pos, game);
+
+            UserLiveFeed_obj[pos].data[game] = response;
+            UserLiveFeed_obj[pos].backup[game].lastRefresh = new Date().getTime();
+            UserLiveFeed_obj[pos].backup[game].ContentLang = Main_ContentLang;
+        }
+
+        UserLiveFeed_obj[pos].backup[game].data = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].data[game]));
+    }
+
+    UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, total, pos, itemsCount, game);
+}
+
+function UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, total, pos, itemsCount, game) {
+    var response_items = response.length,
+        stream,
+        id,
+        mArray,
+        i = 0,
+        isHistory = pos === UserLiveFeedobj_UserHistoryPos,
+        isFeatured = pos === UserLiveFeedobj_FeaturedPos;
+
+    if (response_items) {
+        if (isFeatured) {
+            var sorting = Settings_Obj_default('live_feed_sort');
+
+            var sorting_type1 = UserLiveFeedobj_FeedFeatureSort[sorting][0],
+                sorting_type2 = UserLiveFeedobj_FeedFeatureSort[sorting][1],
+                sorting_direction = UserLiveFeedobj_FeedFeatureSort[sorting][2];
+
+            if (sorting_direction) {
+                //A-Z
+                if (sorting_type1) {
+                    response.sort(function (a, b) {
+                        //a or b stream may be null
+                        if (!a || !b || !a.stream || !b.stream || !a.stream[sorting_type1] || b.stream[sorting_type1]) {
+                            return 0;
+                        }
+                        if (a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]) {
+                            return -1;
+                        }
+                        if (a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]) {
+                            return 1;
+                        }
+                        return 0;
+                    });
+                } else {
+                    response.sort(function (a, b) {
+                        //a or b stream may be null
+                        if (!a || !b || !a.stream || !b.stream) {
+                            return 0;
+                        }
+                        if (a.stream[sorting_type2] < b.stream[sorting_type2]) {
+                            return -1;
+                        }
+                        if (a.stream[sorting_type2] > b.stream[sorting_type2]) {
+                            return 1;
+                        }
+                        return 0;
+                    });
+                }
+            } else {
+                //Z-A
+                if (sorting_type1) {
+                    response.sort(function (a, b) {
+                        //a or b stream may be null
+                        if (!a || !b || !a.stream || !b.stream || !a.stream[sorting_type1] || b.stream[sorting_type1]) {
+                            return 0;
+                        }
+                        if (a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]) {
+                            return -1;
+                        }
+                        if (a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]) {
+                            return 1;
+                        }
+
+                        return 0;
+                    });
+                } else {
+                    response.sort(function (a, b) {
+                        //a or b stream may be null
+                        if (!a || !b || !a.stream || !b.stream) {
+                            return 0;
+                        }
+                        if (a.stream[sorting_type2] > b.stream[sorting_type2]) {
+                            return -1;
+                        }
+                        if (a.stream[sorting_type2] < b.stream[sorting_type2]) {
+                            return 1;
+                        }
+                        return 0;
+                    });
+                }
+            }
+        }
+        var useHelix = UserLiveFeed_obj[pos].useHelix;
+
+        for (i; i < response_items; i++) {
+            if (isFeatured || isHistory) {
+                stream = response[i];
+
+                //stream or stream.stream may be null
+                if (!stream || !stream.stream || !stream.stream.broadcaster) {
+                    continue;
+                }
+
+                id = stream.stream.broadcaster.id;
+            } else {
+                stream = UserLiveFeed_obj[pos].cell(response[i]);
+                id = useHelix ? stream.user_id : stream.channel._id;
+            }
+
+            if (!UserLiveFeed_idObject[pos][id] && (isFeatured || isHistory || ScreensObj_CheckIsMature(stream))) {
+                mArray = isFeatured || isHistory ? ScreensObj_LiveQueryCellArray(stream) : ScreensObj_LiveCellArray(stream);
+
+                if (
+                    isHistory ||
+                    Screens_isNotBlocked(
+                        mArray[14],
+                        pos === UserLiveFeedobj_CurrentGamePos ? null : mArray[18],
+                        pos === UserLiveFeedobj_UserAGamesPos
+                    )
+                ) {
+                    UserLiveFeed_idObject[pos][id] = itemsCount;
+                    UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreatFeed(pos, itemsCount, pos + '_' + itemsCount, mArray);
+                    itemsCount++;
+                }
+            }
+        }
+    }
+
+    UserLiveFeed_itemsCount[pos] = itemsCount;
+
+    UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, total, response_items);
+
+    if (response_items && game) {
+        UserLiveFeedobj_loadDataBaseLiveBackup(pos, game);
+    }
+}
+
+function UserLiveFeedobj_backupStartObj(pos, game) {
+    if (!UserLiveFeed_obj[pos].backup[game]) {
+        UserLiveFeed_obj[pos].backup[game] = {};
+    }
+}
+
+function UserLiveFeedobj_loadDataBaseLiveBackup(pos, game) {
+    UserLiveFeedobj_backupStartObj(pos, game);
+
+    UserLiveFeed_obj[pos].backup[game].idObject = JSON.parse(JSON.stringify(UserLiveFeed_idObject[pos]));
+    UserLiveFeed_obj[pos].backup[game].DataObj = JSON.parse(JSON.stringify(UserLiveFeed_DataObj[pos]));
+    UserLiveFeed_obj[pos].backup[game].cell = Main_Slice(UserLiveFeed_cell[pos]);
+}
+
+function UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, total, response_items) {
+    if (UserLiveFeed_obj[pos].HasMore) {
+        UserLiveFeed_obj[pos].offset = UserLiveFeed_cell[pos].length;
+        UserLiveFeed_obj[pos].MaxOffset = total;
+
+        if (!response_items) {
+            UserLiveFeed_obj[pos].dataEnded = true;
+        } else if (UserLiveFeed_obj[pos].MaxOffset === null || typeof UserLiveFeed_obj[pos].MaxOffset === 'undefined') {
+            if (response_items < 90) {
+                UserLiveFeed_obj[pos].dataEnded = true;
+            }
+        } else {
+            if (UserLiveFeed_obj[pos].offset >= total) UserLiveFeed_obj[pos].dataEnded = true;
+        }
+    } else {
+        UserLiveFeedobj_AddBanner(pos);
+    }
+
+    if (!UserLiveFeed_itemsCount[pos]) {
+        if (
+            Settings_Obj_default('loadAll_lang') &&
+            UserLiveFeed_obj[pos].hasAllLang &&
+            !UserLiveFeed_obj[pos].LoadAllLangForced &&
+            Main_ContentLang !== ''
+        ) {
+            UserLiveFeed_obj[pos].cursor = null;
+            UserLiveFeed_obj[pos].load(true);
+            return;
+        } else {
+            UserLiveFeedobj_Empty(pos);
+        }
+    }
+
+    if (UserLiveFeed_obj[pos].loadingMore) {
+        UserLiveFeed_obj[pos].loadingMore = false;
+
+        if (pos === UserLiveFeed_FeedPosX) {
+            UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
+        }
+    } else {
+        Main_setTimeout(function () {
+            UserLiveFeedobj_SetLastPosition(pos);
+
+            UserLiveFeed_loadDataSuccessFinish(pos);
+        }, 25);
+    }
+
+    if (UserLiveFeed_obj[pos].LoadAllLangForced && UserLiveFeed_isPreviewShowing() && pos === UserLiveFeed_FeedPosX) {
+        Play_showWarningMiddleDialog(STR_LOAD_ALL_LANG_WARNING, 3000);
+    }
+}
+
+function UserLiveFeedobj_AddBanner() {
+    return null;
+}
+
+//Base game fun
+function UserLiveFeedobj_loadDataBaseGamesSuccess(responseText, pos, type) {
+    var responseObj = JSON.parse(responseText),
+        itemsCount = UserLiveFeed_itemsCount[pos],
+        response = responseObj[type],
+        total,
+        hasData;
+
+    if (pos === UserLiveFeedobj_UserGamesPos) {
+        hasData = responseObj.data && responseObj.data.user && responseObj.data.user.followedGames && responseObj.data.user.followedGames.nodes;
+
+        response = hasData ? response.user.followedGames.nodes : [];
+    } else if (UserLiveFeed_obj[pos].isQuery) {
+        hasData = responseObj.data && responseObj.data.games && responseObj.data.games.edges;
+
+        if (hasData) {
+            UserLiveFeed_obj[pos].dataEnded = !responseObj.data.games.pageInfo.hasNextPage;
+
+            response = responseObj.data.games.edges;
+
+            UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
+
+            var i = 0,
+                len = response.length;
+
+            for (i; i < len; i++) {
+                response[i] = response[i].node;
+            }
+        } else {
+            UserLiveFeed_obj[pos].dataEnded = true;
+            UserLiveFeed_obj[pos].cursor = null;
+        }
+    }
+
+    UserLiveFeedobj_loadDataGamesSuccessEnd(response, total, pos, itemsCount);
+}
+
+function UserLiveFeedobj_loadDataGamesSuccessEnd(response, total, pos, itemsCount) {
+    var response_items = response.length,
+        cell,
+        game,
+        i = 0,
+        isUserGames = pos === UserLiveFeedobj_UserGamesPos;
+
+    if (response_items) {
+        if (isUserGames) {
+            response.sort(function (a, b) {
+                if (!a || !b) {
+                    return 0;
+                }
+                if (a.displayName < b.displayName) {
+                    return -1;
+                }
+                if (a.displayName > b.displayName) {
+                    return 1;
+                }
+                return 0;
+            });
+        }
+
+        for (i; i < response_items; i++) {
+            cell = response[i];
+            game = cell;
+            if (!game) {
+                continue;
+            }
+            var id_cell = game.id;
+            var isNotBlocked = Screens_isNotBlocked(null, id_cell, isUserGames);
+
+            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id_cell) && isNotBlocked) {
+                UserLiveFeed_idObject[pos][id_cell] = itemsCount;
+
+                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreatGameFeed(pos, itemsCount, pos + '_' + itemsCount, [
+                    game.displayName, //0
+                    (cell.channelsCount ? Main_formatNumber(cell.channelsCount) : 0) +
+                        STR_SPACE_HTML +
+                        STR_CHANNELS +
+                        STR_BR +
+                        STR_FOR +
+                        (cell.viewersCount ? Main_formatNumber(cell.viewersCount) : 0) +
+                        STR_SPACE_HTML +
+                        Main_GetViewerStrings(cell.viewersCount ? cell.viewersCount : 0), //1
+                    id_cell, //2
+                    game.boxArtURL //3
+                ]);
+
+                itemsCount++;
+            }
+        }
+    } else UserLiveFeedobj_Empty(pos);
+
+    UserLiveFeed_itemsCount[pos] = itemsCount;
+
+    if (UserLiveFeed_obj[pos].loadingMore) {
+        UserLiveFeed_obj[pos].loadingMore = false;
+        if (pos === UserLiveFeed_FeedPosX) UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
+    } else {
+        Main_setTimeout(function () {
+            UserLiveFeedobj_SetLastPosition(pos);
+
+            UserLiveFeed_loadDataSuccessFinish(pos);
+        }, 25);
+    }
+}
+
+function UserLiveFeedobj_CheckOffset(pos) {
+    if (
+        UserLiveFeed_obj[pos].offset >= 900 ||
+        (UserLiveFeed_obj[pos].MaxOffset !== null &&
+            typeof UserLiveFeed_obj[pos].MaxOffset !== 'undefined' &&
+            UserLiveFeed_obj[pos].offset &&
+            UserLiveFeed_obj[pos].offset + 100 > UserLiveFeed_obj[pos].MaxOffset)
+    ) {
+        UserLiveFeed_obj[pos].dataEnded = true;
+    }
+}
+
+/*
+ * SmartTwitchTV - Feed sections: live, featured and current game
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+//Live Start
+function UserLiveFeedobj_Live() {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_LivePos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_LivePos);
+    UserLiveFeedobj_loadLive();
+}
+
+function UserLiveFeedobj_loadLive() {
+    var key = Main_Live,
+        pos = UserLiveFeedobj_LivePos;
+
+    if (
+        UserLiveFeed_obj[pos].neverLoaded &&
+        ScreenObj[key].data &&
+        UserLiveFeed_obj[pos].CheckContentLang &&
+        !Main_A_equals_B(UserLiveFeed_obj[pos].ContentLang, Main_ContentLang)
+    ) {
+        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(ScreenObj[key].data.slice(0, 100), null, pos, UserLiveFeed_itemsCount[pos]);
+    } else {
+        UserLiveFeedobj_BaseLoad(
+            Main_helix_api +
+                'streams?first=' +
+                Main_ItemsLimitMax +
+                (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
+                (Main_ContentLang !== '' ? '&language=' + Main_ContentLang : ''),
+            UserLiveFeedobj_loadDataLiveSuccess,
+            true,
+            pos
+        );
+    }
+    UserLiveFeed_obj[pos].neverLoaded = false;
+}
+
+function UserLiveFeedobj_LiveCell(cell) {
+    return cell;
+}
+
+function UserLiveFeedobj_loadDataLiveSuccess(responseText) {
+    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_LivePos);
+}
+
+function UserLiveFeedobj_ShowLive() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_LivePos - 1);
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_LivePos);
+}
+
+function UserLiveFeedobj_HideLive() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_LivePos].div.classList.add('hide');
+}
+
+//Featured Start
+function UserLiveFeedobj_Featured(LoadAllLangForced) {
+    UserLiveFeedobj_StartDefault(UserLiveFeedobj_FeaturedPos);
+    UserLiveFeed_obj[UserLiveFeedobj_FeaturedPos].LoadAllLangForced = LoadAllLangForced;
+
+    UserLiveFeedobj_loadFeatured();
+}
+
+function UserLiveFeedobj_loadFeatured() {
+    var key = Main_Featured,
+        pos = UserLiveFeedobj_FeaturedPos;
+
+    if (
+        UserLiveFeed_obj[pos].neverLoaded &&
+        ScreenObj[key].data &&
+        UserLiveFeed_obj[pos].CheckContentLang &&
+        !Main_A_equals_B(UserLiveFeed_obj[pos].ContentLang, Main_ContentLang)
+    ) {
+        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(ScreenObj[key].data.slice(0, 100), null, pos, UserLiveFeed_itemsCount[pos]);
+    } else {
+        var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? ',language:\\"' + Main_ContentLang + '\\"' : '';
+
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            UserLiveFeedobj_loadDataFeaturedSuccess,
+            noop_fun,
+            UserLiveFeedobj_FeaturedPos,
+            UserLiveFeedobj_FeaturedPos, //checkResult
+            'POST', //Method, null for get
+            featuredQuery.replace('%m', Settings_value.enable_mature.defaultValue ? 'true' : 'false').replace('%x', lang)
+        );
+    }
+
+    UserLiveFeed_obj[pos].neverLoaded = false;
+}
+
+function UserLiveFeedobj_FeaturedCell(cell) {
+    return cell.stream;
+}
+
+function UserLiveFeedobj_loadDataFeaturedSuccess(resultObj) {
+    if (resultObj.status === 200) {
+        UserLiveFeedobj_loadDataBaseLiveSuccess(resultObj.responseText, UserLiveFeedobj_FeaturedPos, 'data');
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_FeaturedPos);
+    }
+}
+
+function UserLiveFeedobj_ShowFeatured() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_FeaturedPos - 1);
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_FeaturedPos);
+}
+
+function UserLiveFeedobj_HideFeatured() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_FeaturedPos].div.classList.add('hide');
+}
+
+//Current game Start
+function UserLiveFeedobj_CurrentGame(LoadAllLangForced) {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].loadingMore) {
+        UserLiveFeedobj_StartDefault(UserLiveFeedobj_CurrentGamePos);
+    }
+    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].LoadAllLangForced = LoadAllLangForced;
+
+    UserLiveFeedobj_loadCurrentGame();
+}
+
+function UserLiveFeedobj_loadCurrentGame() {
+    UserLiveFeedobj_CurrentGameName = Play_data.data[18];
+
+    var game = UserLiveFeedobj_CurrentGameName,
+        pos = UserLiveFeedobj_CurrentGamePos;
+
+    if (
+        game &&
+        !UserLiveFeed_itemsCount[pos] &&
+        !UserLiveFeed_obj[pos].isReloadScreen &&
+        !UserLiveFeed_obj[pos].LoadAllLangForced &&
+        UserLiveFeedobj_CheckBackupData(pos, game)
+    ) {
+        UserLiveFeedobj_oldGameDataLoad(pos, game);
+    } else {
+        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
+            UserLiveFeedobj_backupStartObj(pos, game);
+
+            UserLiveFeed_obj[pos].data[game] = null;
+            UserLiveFeed_obj[pos].backup[game].cell = null;
+        }
+
+        if (Play_data.data[18]) {
+            UserLiveFeedobj_loadCurrentGameGetGames();
+        } else {
+            UserLiveFeedobj_loadCurrentGameGetGameId();
+        }
+    }
+
+    UserLiveFeed_obj[pos].isReloadScreen = false;
+}
+
+function UserLiveFeedobj_CheckBackupData(pos, game) {
+    return (
+        UserLiveFeed_obj[pos] &&
+        UserLiveFeed_obj[pos].backup[game] &&
+        UserLiveFeed_obj[pos].backup[game].data &&
+        UserLiveFeed_obj[pos].backup[game].data.length &&
+        UserLiveFeed_obj[pos].backup[game].ContentLang === Main_ContentLang &&
+        (!Settings_Obj_default('auto_refresh_screen') ||
+            new Date().getTime() < UserLiveFeed_obj[pos].backup[game].lastRefresh + Settings_GetAutoRefreshTimeout())
+    );
+}
+
+function UserLiveFeedobj_loadCurrentGameGetGames() {
+    var pos = UserLiveFeedobj_CurrentGamePos;
+
+    var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
+
+    UserLiveFeedobj_BaseLoad(
+        Main_helix_api +
+            'streams?game_id=' +
+            Play_data.data[18] +
+            '&first=' +
+            Main_ItemsLimitMax +
+            (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
+            lang,
+        UserLiveFeedobj_loadDataCurrentGameSuccess,
+        true,
+        pos
+    );
+}
+
+function UserLiveFeedobj_loadCurrentGameGetGameId() {
+    var theUrl = Main_helix_api + 'games?name=' + Play_data.data[3];
+
+    UserLiveFeedobj_BaseLoad(theUrl, UserLiveFeedobj_loadCurrentGameGetGamesSuccess, true, UserLiveFeedobj_CurrentGamePos);
+}
+
+function UserLiveFeedobj_loadCurrentGameGetGamesSuccess(responseText) {
+    var response = JSON.parse(responseText);
+
+    if (response.data && response.data.length) {
+        Play_data.data[18] = response.data[0].id;
+        UserLiveFeedobj_loadCurrentGameGetGames();
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_CurrentGamePos);
+    }
+}
+
+function UserLiveFeedobj_oldGameDataLoad(pos, game) {
+    UserLiveFeed_lastRefresh[pos] = UserLiveFeed_obj[pos].backup[game].lastRefresh;
+    UserLiveFeed_obj[pos].data[game] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].data));
+
+    if (UserLiveFeed_obj[pos].LastPositionGame[game]) {
+        Main_values.UserLiveFeed_LastPosition[pos] = UserLiveFeed_obj[pos].LastPositionGame[game];
+    }
+
+    if (UserLiveFeed_obj[pos].backup[game].cell) {
+        UserLiveFeed_idObject[pos] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].idObject));
+        UserLiveFeed_DataObj[pos] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].DataObj));
+        UserLiveFeed_cell[pos] = Main_Slice(UserLiveFeed_obj[pos].backup[game].cell);
+
+        UserLiveFeed_itemsCount[pos] = UserLiveFeed_cell[pos].length;
+
+        UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, null, UserLiveFeed_itemsCount[pos]);
+    } else {
+        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(UserLiveFeed_obj[pos].data[game], null, pos, UserLiveFeed_itemsCount[pos], game);
+    }
+}
+
+function UserLiveFeedobj_CurrentGameCell(cell) {
+    return cell;
+}
+
+function UserLiveFeedobj_loadDataCurrentGameSuccess(responseText) {
+    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_CurrentGamePos, UserLiveFeedobj_CurrentGameName);
+}
+
+function UserLiveFeedobj_ShowCurrentGame() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_CurrentGamePos - 1);
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_CurrentGamePos, !Main_A_equals_B_No_Case(UserLiveFeedobj_CurrentGameName, Play_data.data[18]));
+}
+
+function UserLiveFeedobj_HideCurrentGame() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].div.classList.add('hide');
+
+    UserLiveFeedobj_CurrentGameUpdateLastPositionGame();
+}
+
+function UserLiveFeedobj_CurrentGameUpdateLastPositionGame() {
+    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].LastPositionGame[Play_data.data[18]] = UserLiveFeed_FeedPosY[UserLiveFeedobj_CurrentGamePos];
+}
+
+/*
+ * SmartTwitchTV - Feed DOM creation: side feed, main feed, VOD feed, game feed
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+function UserLiveFeedobj_SetBottomText(pos) {
+    Play_HideWarningMidleDialog();
+
+    var i = 0,
+        len = UserLiveFeedobj_MAX - 1;
+    for (i; i < len; i++) {
+        Main_RemoveClass('feed_end_' + i, 'feed_end_name_focus');
+    }
+
+    Main_AddClass('feed_end_' + pos, 'feed_end_name_focus');
+
+    len = UserLiveFeedobj_MAX - 2;
+
+    Main_innerHTML('feed_end_0', UserLiveFeedobj_CurrentAGameEnable ? UserLiveFeedobj_CurrentAGameNameEnter : STR_GAMES);
+    Main_innerHTML('feed_end_2', Play_data.data[3] !== '' ? Play_data.data[3] : STR_NO_GAME);
+    Main_innerHTML(
+        'feed_end_6',
+        UserLiveFeedobj_CurrentUserAGameEnable ? UserLiveFeedobj_CurrentUserAGameNameEnter : STR_USER + STR_SPACE_HTML + STR_GAMES
+    );
+
+    if (Settings_Obj_default('hide_etc_help_text') === 1) {
+        Main_RemoveClass('feed_end', 'opacity_zero');
+
+        UserLiveFeedobj_SetBottomTextId = Main_setTimeout(
+            function () {
+                Main_AddClass('feed_end', 'opacity_zero');
+            },
+            1500,
+            UserLiveFeedobj_SetBottomTextId
+        );
+    }
+}
+
+function UserLiveFeedobj_CreateSideFeed(id, data) {
+    return (
+        '<div id="' +
+        UserLiveFeed_side_ids[3] +
+        id +
+        '" class="side_panel_feed"><div id="' +
+        UserLiveFeed_side_ids[0] +
+        id +
+        '" class="side_panel_div"><div id="' +
+        UserLiveFeed_side_ids[2] +
+        id +
+        '" style="width: 100%;"><div id="' +
+        UserLiveFeed_side_ids[4] +
+        id +
+        '" style="display: none;">' +
+        data[1] +
+        '</div><div id="' +
+        UserLiveFeed_side_ids[5] +
+        id +
+        '" class="side_panel_iner_div1"><img id="' +
+        UserLiveFeed_side_ids[1] +
+        id +
+        '" alt="" class="side_panel_channel_img" src="' +
+        data[9] +
+        '" onerror="this.onerror=null;this.src=\'' +
+        IMG_404_LOGO +
+        '\';"></div><div id="' +
+        UserLiveFeed_side_ids[6] +
+        id +
+        '" class="side_panel_iner_div2"><div id="' +
+        UserLiveFeed_side_ids[7] +
+        id +
+        '" class="side_panel_new_title">' +
+        Main_ReplaceLargeFont(data[1]) +
+        '</div><div id="' +
+        UserLiveFeed_side_ids[8] +
+        id +
+        '" class="side_panel_new_game">' +
+        data[3] +
+        '</div></div><div id="' +
+        UserLiveFeed_side_ids[9] +
+        id +
+        '" class="side_panel_iner_div3"><div id="' +
+        UserLiveFeed_side_ids[10] +
+        id +
+        '" style="text-align: center;"><i id="' +
+        UserLiveFeed_side_ids[11] +
+        id +
+        '" class="icon-' +
+        (!data[8] ? 'circle" style="color: red;' : 'refresh" style="') +
+        ' font-size: 55%; "></i><div id="' +
+        UserLiveFeed_side_ids[12] +
+        id +
+        '" style="font-size: 58%;">' +
+        data[4] +
+        '</div></div></div></div></div></div></div>'
+    );
+}
+
+function UserLiveFeedobj_CreatFeed(pos, y, id, data, Extra_when, Extra_vodimg, force_VOD) {
+    if (!data[1]) data[1] = data[6];
+    var div = document.createElement('div');
+
+    div.setAttribute('id', UserLiveFeed_ids[3] + id);
+    UserLiveFeed_DataObj[pos][y] = data;
+
+    div.className = 'user_feed_thumb';
+
+    var image = '';
+
+    if (force_VOD) {
+        image = Extra_vodimg + Main_randomImg;
+    } else {
+        image = data[0] ? data[0].replace('{width}x{height}', Main_VideoSize) + Main_randomImg : '';
+    }
+
+    div.innerHTML =
+        '<div id="' +
+        UserLiveFeed_ids[0] +
+        id +
+        '" class="stream_thumbnail_player_feed"><div class="stream_thumbnail_live_img"><img id="' +
+        UserLiveFeed_ids[1] +
+        id +
+        '" class="stream_img" alt="" src="' +
+        image +
+        '" onerror="this.onerror=null;this.src=\'' +
+        IMG_404_VIDEO +
+        '\';" ></div><div class="stream_thumbnail_feed_text_holder"><div class="stream_text_holder"><div style="line-height: 2vh; transform: translateY(10%);"><div id="' +
+        UserLiveFeed_ids[2] +
+        id +
+        '" class="stream_info_live_name" style="width:63.5%; white-space: nowrap; text-overflow: ellipsis; display: inline-block; overflow: hidden;">' +
+        '<i class="icon-' +
+        (data[8] ? 'refresh' : 'circle') +
+        ' live_icon strokedeline' +
+        (force_VOD ? ' hideimp' : '') +
+        '" style="color: ' +
+        (data[8] ? '#FFFFFF' : 'red') +
+        ';"></i> ' +
+        (Extra_vodimg || force_VOD
+            ? '<div class="vodicon_text ' + (force_VOD ? '' : 'hideimp') + '" style="background: #00a94b;">&nbsp;&nbsp;VOD&nbsp;&nbsp;</div>&nbsp;'
+            : '<div style="display: none;"></div>') + //empty div to prevent error when childNodes[2].classList.remove
+        data[1] +
+        '</div><div class="stream_info_live" style="width: 36%; float: right; text-align: right; display: inline-block; font-size: 70%;">' +
+        data[5] +
+        '</div></div><div class="' +
+        (Extra_when ? 'stream_info_live_title_single_line' : 'stream_info_live_title') +
+        '" id="' +
+        UserLiveFeed_ids[7] +
+        id +
+        '" >' +
+        Main_ReplaceLargeFont(twemoji.parse(data[2])) +
+        '</div><div class="stream_info_live" id="' +
+        UserLiveFeed_ids[8] +
+        id +
+        '" >' +
+        (data[3] !== '' ? STR_PLAYING + data[3] : '') +
+        '</div><div id="' +
+        UserLiveFeed_ids[4] +
+        id +
+        '" class="stream_info_live"><span id="' +
+        UserLiveFeed_ids[5] +
+        id +
+        '" >' +
+        STR_SINCE +
+        data[11] +
+        '</span><span id="' +
+        UserLiveFeed_ids[6] +
+        id +
+        '" >' +
+        STR_SPACE_HTML +
+        STR_FOR +
+        data[4] +
+        STR_SPACE_HTML +
+        Main_GetViewerStrings(data[13]) +
+        '</span></div>' +
+        (Extra_when
+            ? '<div class="stream_info_live">' +
+              STR_WATCHED +
+              Main_videoCreatedAtWithHM(Extra_when) +
+              STR_BR +
+              STR_UNTIL +
+              Play_timeMs(Extra_when - (data[12] ? new Date(data[12]).getTime() : 0)) +
+              '</div>'
+            : '') +
+        '</div></div></div>';
+
+    return div;
+}
+
+function UserLiveFeedobj_CreateVodFeed(pos, x, id, data, Extra_when, Extra_until) {
+    var div = document.createElement('div');
+
+    div.setAttribute('id', UserLiveFeed_ids[3] + id);
+    UserLiveFeed_DataObj[pos][x] = data;
+
+    div.className = 'user_feed_thumb';
+
+    div.innerHTML =
+        '<div id="' +
+        UserLiveFeed_ids[0] +
+        id +
+        '" class="stream_thumbnail_player_feed"><div class="stream_thumbnail_live_img"><img id="' +
+        UserLiveFeed_ids[1] +
+        id +
+        '" class="stream_img" alt="" src="' +
+        data[0] +
+        '" onerror="this.onerror=null;this.src=\'' +
+        IMG_404_VOD +
+        '\';"><div id="' +
+        UserLiveFeed_ids[4] +
+        id +
+        '" class="vod_watched" style="width: ' +
+        (Main_history_Watched_Obj[data[7]] ? Main_history_Watched_Obj[data[7]] : 0) +
+        '%;"></div></div><div class="stream_thumbnail_feed_text_holder"><div class="stream_text_holder"><div style="line-height: 2vh; transform: translateY(10%);"><div id="' +
+        UserLiveFeed_ids[2] +
+        id +
+        '" class="stream_info_live_name" style="width:63.5%; white-space: nowrap; text-overflow: ellipsis; display: inline-block; overflow: hidden;">' +
+        '<i class="icon-circle live_icon strokedeline" style="color: #00a94b;"></i> ' +
+        data[1] +
+        '</div><div class="stream_info_live" style="width:36%; float: right; text-align: right; display: inline-block; font-size: 70%;">' +
+        data[5] +
+        '</div></div><div class="' +
+        (Extra_when ? 'stream_info_live_title_single_line' : 'stream_info_live_title') +
+        '">' +
+        data[10] +
+        '</div>' +
+        '<div class="stream_info_live">' +
+        (data[3] !== '' && data[3] !== null ? STR_STARTED + STR_PLAYING + data[3] : '') +
+        '</div>' +
+        '<div style="line-height: 2vh;"><div class="stream_info_live" style="width: 74%; display: inline-block;">' +
+        STR_STREAM_ON +
+        data[2] +
+        '</div><div class="stream_info_live" style="width: 26%; display: inline-block; float: right; text-align: right;">' +
+        Play_timeS(data[11]) +
+        '</div></div><div class="stream_info_live_title" style="font-family: \'Roboto\';">' +
+        data[4] +
+        Main_GetViewsStrings(data[13]) +
+        (Extra_when ? ', ' + STR_WATCHED + Main_videoCreatedAtWithHM(Extra_when) + STR_SPACE_HTML + STR_UNTIL + Play_timeS(Extra_until) : '') +
+        '</div></div></div>';
+
+    return div;
+}
+
+function UserLiveFeedobj_CreatGameFeed(pos, x, id, data) {
+    var div = document.createElement('div');
+    data[14] = data[2]; //To make Main_values.UserLiveFeed_LastPositionId work
+
+    div.setAttribute('id', UserLiveFeed_ids[3] + id);
+    UserLiveFeed_DataObj[pos][x] = data;
+
+    div.className = 'user_feed_thumb_game';
+
+    var boxArtURL = data[3] ? data[3].replace('{width}x{height}', Main_GameSize) : '';
+
+    div.innerHTML =
+        '<div id="' +
+        UserLiveFeed_ids[0] +
+        id +
+        '" class="stream_thumbnail_game_feed"><div class="stream_thumbnail_feed_game"><img id="' +
+        UserLiveFeed_ids[1] +
+        id +
+        '" class="stream_img" alt="" src="' +
+        boxArtURL +
+        '" onerror="this.onerror=null;this.src=\'' +
+        IMG_404_GAME +
+        '\';"></div><div class="stream_thumbnail_game_feed_text_holder"><div class="stream_text_holder"><div id="' +
+        UserLiveFeed_ids[2] +
+        id +
+        '" class="stream_info_game_name">' +
+        data[0] +
+        '</div>' +
+        (data[1] !== '' ? '<div class="stream_info_live" style="width: 100%; display: inline-block;">' + data[1] + '</div>' : '') +
+        '</div></div></div>';
+
+    return div;
+}
+
+/*
+ * SmartTwitchTV - Feed sections: user games, current user game, games and current A-game
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+//User Games Start
+function UserLiveFeedobj_UserGames() {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_UserGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserGamesPos);
+    UserLiveFeedobj_loadUserGames();
+}
+
+function UserLiveFeedobj_loadUserGames() {
+    UserLiveFeedobj_GamesFeedOldUserName = AddUser_UsernameArray[0].name;
+
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Play_base_backup_headers_Array,
+        UserLiveFeedobj_loadDataUserGamesSuccess,
+        noop_fun,
+        UserLiveFeedobj_UserGamesPos,
+        UserLiveFeedobj_UserGamesPos, //checkResult
+        'POST', //Method, null for get
+        userGameQuery.replace('%x', AddUser_UsernameArray[0].id) //postMessage, null for get
+    );
+}
+
+function UserLiveFeedobj_loadDataUserGamesSuccess(resultObj) {
+    if (resultObj.status === 200) {
+        UserLiveFeedobj_loadDataBaseGamesSuccess(resultObj.responseText, UserLiveFeedobj_UserGamesPos, 'data');
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserGamesPos);
+    }
+}
+
+function UserLiveFeedobj_ShowUserGames() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserGamesPos - 1);
+
+    if (AddUser_UserIsSet()) {
+        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserGamesPos, UserLiveFeedobj_GamesFeedOldUserName !== AddUser_UsernameArray[0].name);
+    }
+}
+
+function UserLiveFeedobj_HideUserGames() {
+    UserLiveFeed_obj[UserLiveFeedobj_UserGamesPos].div.classList.add('hide');
+}
+
+function UserLiveFeedobj_CurrentUserAGame(LoadAllLangForced) {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserAGamesPos);
+    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].LoadAllLangForced = LoadAllLangForced;
+
+    UserLiveFeedobj_loadCurrentUserAGame();
+}
+
+function UserLiveFeedobj_loadCurrentUserAGame() {
+    UserLiveFeedobj_CurrentUserAGameName = UserLiveFeedobj_CurrentUserAGameIdEnter;
+
+    var game = UserLiveFeedobj_CurrentUserAGameIdEnter,
+        pos = UserLiveFeedobj_UserAGamesPos;
+
+    if (
+        game &&
+        !UserLiveFeed_itemsCount[pos] &&
+        !UserLiveFeed_obj[pos].isReloadScreen &&
+        !UserLiveFeed_obj[pos].LoadAllLangForced &&
+        UserLiveFeedobj_CheckBackupData(pos, game)
+    ) {
+        UserLiveFeedobj_oldGameDataLoad(pos, game);
+    } else {
+        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
+            UserLiveFeedobj_backupStartObj(pos, game);
+
+            UserLiveFeed_obj[pos].data[game] = null;
+            UserLiveFeed_obj[pos].backup[game].cell = null;
+        }
+        var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
+
+        var URL =
+            Main_helix_api +
+            'streams?game_id=' +
+            UserLiveFeedobj_CurrentUserAGameIdEnter +
+            '&first=' +
+            Main_ItemsLimitMax +
+            (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
+            lang;
+
+        UserLiveFeedobj_BaseLoad(URL, UserLiveFeedobj_loadDataCurrentUserGameSuccess, true, pos);
+    }
+
+    UserLiveFeed_obj[pos].isReloadScreen = false;
+}
+
+function UserLiveFeedobj_CurrentUserGameCell(cell) {
+    return cell;
+}
+
+function UserLiveFeedobj_loadDataCurrentUserGameSuccess(responseText) {
+    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_UserAGamesPos, UserLiveFeedobj_CurrentUserAGameName);
+}
+
+function UserLiveFeedobj_ShowCurrentUserAGame() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserGamesPos - 1);
+
+    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed = !Main_A_equals_B_No_Case(
+        UserLiveFeedobj_CurrentUserAGameName,
+        UserLiveFeedobj_CurrentUserAGameIdEnter
+    );
+
+    if (UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed || !UserLiveFeedobj_CurrentUserAGameIdEnter) {
+        Main_values.UserLiveFeed_LastPosition[UserLiveFeedobj_UserAGamesPos] = 0;
+    }
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserAGamesPos, UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed);
+    Main_IconLoad('icon_feed_back', 'icon-arrow-left', STR_BACK_USER_GAMES + STR_USER + STR_SPACE_HTML + STR_GAMES);
+    if (!Settings_Obj_default('hide_etc_help_text')) Main_RemoveClass('icon_feed_back', 'opacity_zero');
+    Main_EventAgame(UserLiveFeedobj_CurrentUserAGameName);
+}
+
+function UserLiveFeedobj_HideCurrentUserAGame() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].div.classList.add('hide');
+
+    UserLiveFeedobj_CurrentUserAGameUpdateLastPositionGame();
+}
+
+function UserLiveFeedobj_CurrentUserAGameUpdateLastPositionGame() {
+    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].LastPositionGame[UserLiveFeedobj_CurrentUserAGameIdEnter] =
+        UserLiveFeed_FeedPosY[UserLiveFeedobj_UserAGamesPos];
+}
+
+//Games Start
+function UserLiveFeedobj_Games() {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_GamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_GamesPos);
+    UserLiveFeedobj_loadGames();
+}
+
+function UserLiveFeedobj_loadGames() {
+    var key = Main_games,
+        pos = UserLiveFeedobj_GamesPos;
+
+    if (UserLiveFeed_obj[pos].neverLoaded && ScreenObj[key].data) {
+        UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor = ScreenObj[key].cursor;
+        UserLiveFeed_obj[UserLiveFeedobj_GamesPos].dataEnded = ScreenObj[key].dataEnded;
+
+        UserLiveFeedobj_loadDataGamesSuccessEnd(ScreenObj[key].data.slice(0, 100), ScreenObj[key].MaxOffset, pos, UserLiveFeed_itemsCount[pos]);
+    } else {
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            UserLiveFeedobj_loadDataGamesSuccess,
+            noop_fun,
+            UserLiveFeedobj_GamesPos,
+            UserLiveFeedobj_GamesPos, //checkResult
+            'POST', //Method, null for get
+            gamesQuery.replace(
+                '%y',
+                UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor ? ', after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor + '\\"' : ''
+            )
+        );
+    }
+    UserLiveFeed_obj[pos].neverLoaded = false;
+}
+
+function UserLiveFeedobj_loadDataGamesSuccess(resultObj) {
+    if (resultObj.status === 200) {
+        UserLiveFeedobj_loadDataBaseGamesSuccess(resultObj.responseText, UserLiveFeedobj_GamesPos, 'data');
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_GamesPos);
+    }
+}
+
+function UserLiveFeedobj_ShowGames() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_AGamesPos);
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_GamesPos);
+}
+
+function UserLiveFeedobj_HideGames() {
+    UserLiveFeed_obj[UserLiveFeedobj_GamesPos].div.classList.add('hide');
+}
+
+function UserLiveFeedobj_CurrentAGame(LoadAllLangForced) {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_AGamesPos);
+    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].LoadAllLangForced = LoadAllLangForced;
+
+    UserLiveFeedobj_loadCurrentAGame();
+}
+
+function UserLiveFeedobj_loadCurrentAGame() {
+    var game = UserLiveFeedobj_CurrentAGameIdEnter,
+        pos = UserLiveFeedobj_AGamesPos;
+
+    if (
+        game &&
+        !UserLiveFeed_itemsCount[pos] &&
+        !UserLiveFeed_obj[pos].isReloadScreen &&
+        !UserLiveFeed_obj[pos].LoadAllLangForced &&
+        UserLiveFeedobj_CheckBackupData(pos, game)
+    ) {
+        UserLiveFeedobj_oldGameDataLoad(pos, game);
+    } else {
+        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
+            UserLiveFeedobj_backupStartObj(pos, game);
+
+            UserLiveFeed_obj[pos].data[game] = null;
+            UserLiveFeed_obj[pos].backup[game].cell = null;
+        }
+
+        if (UserLiveFeedobj_CurrentAGameIdEnter) {
+            UserLiveFeedobj_loadCurrentAGameGetGames();
+        } else {
+            UserLiveFeedobj_loadCurrentAGameGetGameId();
+        }
+    }
+
+    UserLiveFeed_obj[pos].isReloadScreen = false;
+}
+
+function UserLiveFeedobj_loadCurrentAGameGetGames() {
+    var pos = UserLiveFeedobj_AGamesPos;
+
+    var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
+
+    var URL =
+        Main_helix_api +
+        'streams?game_id=' +
+        UserLiveFeedobj_CurrentAGameIdEnter +
+        '&first=' +
+        Main_ItemsLimitMax +
+        (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
+        lang;
+
+    UserLiveFeedobj_BaseLoad(URL, UserLiveFeedobj_loadDataCurrentAGameSuccess, true, pos);
+}
+
+function UserLiveFeedobj_loadCurrentAGameGetGameId() {
+    var theUrl = Main_helix_api + 'games?name=' + UserLiveFeedobj_CurrentAGameNameEnter;
+
+    UserLiveFeedobj_BaseLoad(theUrl, UserLiveFeedobj_loadCurrentAGameGetGameIdSuccess, true, UserLiveFeedobj_AGamesPos);
+}
+
+function UserLiveFeedobj_loadCurrentAGameGetGameIdSuccess(responseText) {
+    var response = JSON.parse(responseText);
+
+    if (response.data && response.data.length) {
+        UserLiveFeedobj_CurrentAGameIdEnter = response.data[0].id;
+        UserLiveFeedobj_loadCurrentAGameGetGames();
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_AGamesPos);
+    }
+}
+
+function UserLiveFeedobj_CurrentAGameCell(cell) {
+    return cell;
+}
+
+function UserLiveFeedobj_loadDataCurrentAGameSuccess(responseText) {
+    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_AGamesPos, UserLiveFeedobj_CurrentAGameIdEnter);
+}
+
+function UserLiveFeedobj_ShowCurrentAGame() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_AGamesPos);
+
+    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed = !Main_A_equals_B_No_Case(
+        UserLiveFeedobj_CurrentAGameName,
+        UserLiveFeedobj_CurrentAGameNameEnter
+    );
+
+    if (UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed || !UserLiveFeedobj_CurrentAGameNameEnter) {
+        Main_values.UserLiveFeed_LastPosition[UserLiveFeedobj_AGamesPos] = 0;
+    }
+
+    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_AGamesPos, UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed);
+
+    UserLiveFeedobj_CurrentAGameName = UserLiveFeedobj_CurrentAGameNameEnter;
+    Main_IconLoad('icon_feed_back', 'icon-arrow-left', STR_BACK_USER_GAMES + STR_GAMES);
+    if (!Settings_Obj_default('hide_etc_help_text')) Main_RemoveClass('icon_feed_back', 'opacity_zero');
+    Main_EventAgame(UserLiveFeedobj_CurrentAGameName);
+}
+
+function UserLiveFeedobj_HideCurrentAGame() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].div.classList.add('hide');
+
+    UserLiveFeedobj_CurrentAGameUpdateLastPositionGame();
+}
+
+function UserLiveFeedobj_CurrentAGameUpdateLastPositionGame() {
+    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].LastPositionGame[UserLiveFeedobj_CurrentAGameIdEnter] =
+        UserLiveFeed_FeedPosY[UserLiveFeedobj_AGamesPos];
+}
+
+/*
+ * SmartTwitchTV - Feed history section: lives history loading
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+//Live history start
+function UserLiveFeedobj_HideHistory() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_UserHistoryPos].div.classList.add('hide');
+}
+
+function UserLiveFeedobj_ShowHistory() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserHistoryPos - 1);
+
+    if (AddUser_UserIsSet()) {
+        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserHistoryPos);
+    }
+}
+
+function UserLiveFeedobj_History() {
+    var array = Main_values_History_data[AddUser_UsernameArray[0].id].live,
+        pos = UserLiveFeedobj_UserHistoryPos,
+        i = 0,
+        len = array.length,
+        idsObj = {},
+        objArray = [],
+        idsArray = [];
+
+    UserLiveFeedobj_StartDefault(pos);
+
+    // Sort by date descending
+    array.sort(function (a, b) {
+        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
+    });
+
+    // Get unique items by ID (up to 100)
+    for (i; i < len; i++) {
+        //keep original if exist as it has lower date
+        idsObj[array[i].data[14]] = idsObj[array[i].data[14]] ? idsObj[array[i].data[14]] : array[i];
+
+        if (Object.keys(idsObj).length === 100) {
+            break;
+        }
+    }
+
+    // Convert object to array
+    for (var key in idsObj) {
+        if (idsObj.hasOwnProperty(key)) {
+            objArray.push(idsObj[key]);
+        }
+    }
+
+    // Sort array by date descending
+    objArray.sort(function (a, b) {
+        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
+    });
+
+    // Extract IDs into array (ES5 compatible)
+    for (i = 0; i < objArray.length; i++) {
+        idsArray.push(objArray[i].data[14]);
+    }
+
+    var ids = JSON.stringify(idsArray).replace(/"/g, '\\"');
+
+    if (idsArray.length) {
+        UserLiveFeedobj_HistoryGetLives(ids, pos);
+        return;
+    }
+
+    UserLiveFeedobj_Empty(pos);
+
+    UserLiveFeed_itemsCount[pos] = 0;
+
+    UserLiveFeedobj_SetLastPosition(pos);
+
+    UserLiveFeed_loadDataSuccessFinish(pos);
+}
+
+function UserLiveFeedobj_HistoryGetLives(ids, pos) {
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Main_OAuth_User_Headers,
+        UserLiveFeedobj_HistoryGetLivesEnd,
+        noop_fun,
+        pos,
+        pos, //checkResult
+        'POST', //Method, null for get
+        userLiveByIdsQuery.replace('%a', ids)
+    );
+}
+
+function UserLiveFeedobj_HistoryGetLivesEnd(resultObj) {
+    if (resultObj.status === 200) {
+        UserLiveFeedobj_HistoryGetLiveSuccess(resultObj.responseText);
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserHistoryPos);
+    }
+}
+
+function UserLiveFeedobj_HistoryGetLiveSuccess(responseText) {
+    var pos = UserLiveFeedobj_UserHistoryPos,
+        responseObj = JSON.parse(responseText),
+        response = [],
+        hasData = responseObj.data && responseObj.data.users;
+
+    if (hasData) {
+        UserLiveFeed_obj[pos].dataEnded = true;
+
+        var i = 0,
+            len = responseObj.data.users.length;
+
+        for (i; i < len; i++) {
+            if (responseObj.data.users[i] && responseObj.data.users[i].stream) {
+                response.push(responseObj.data.users[i]);
+            }
+        }
+    } else {
+        UserLiveFeed_obj[pos].dataEnded = true;
+        UserLiveFeed_obj[pos].cursor = null;
+    }
+
+    UserLiveFeed_itemsCount[pos] = 0;
+
+    UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, response.length, pos, UserLiveFeed_itemsCount[pos]);
+}
+
+/*
+ * SmartTwitchTV - Feed user VODs and VOD history sections
+ * Split from UserLiveFeedobj.js (behaviour unchanged, functions stay global).
+ */
+
+function UserLiveFeedobj_ShowUserVod() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserVodPos - 2);
+
+    if (AddUser_UserIsSet()) {
+        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserVodPos, UserLiveFeedobj_VodFeedOldUserName !== AddUser_UsernameArray[0].name);
+        UserLiveFeedobj_VodFeedOldUserName = AddUser_UsernameArray[0].name;
+    }
+}
+
+function UserLiveFeedobj_HideUserVod() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].div.classList.add('hide');
+}
+
+function UserLiveFeedobj_UserVod() {
+    if (!UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserVodPos);
+    UserLiveFeedobj_loadUserVod();
+}
+
+function UserLiveFeedobj_loadUserVod() {
+    UserLiveFeedobj_loadUserVodGet();
+}
+
+function UserLiveFeedobj_loadUserVodGet() {
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Main_OAuth_User_Headers,
+        UserLiveFeedobj_loadUserVodGetEnd,
+        noop_fun,
+        UserLiveFeedobj_UserVodPos,
+        UserLiveFeedobj_UserVodPos, //checkResult
+        'POST', //Method, null for get
+        userVodQuery
+            .replace('%x', 'ARCHIVE')
+            .replace('%t', 'TIME')
+            .replace(
+                '%y',
+                UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].cursor ? 'after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].cursor + '\\",' : ''
+            )
+    );
+}
+
+function UserLiveFeedobj_loadUserVodGetEnd(xmlHttp) {
+    //Main_Log('UserLiveFeedobj_loadUserVodGetEnd ' + xmlHttp.status);
+    if (xmlHttp.status === 200) {
+        UserLiveFeedobj_loadDataBaseVodSuccess(xmlHttp.responseText, UserLiveFeedobj_UserVodPos);
+    } else if (UserLiveFeed_token && (xmlHttp.status === 401 || xmlHttp.status === 403)) {
+        //token expired
+        //Token has change or because is new or because it is invalid because user delete in twitch settings
+        // so callbackFuncOK and callbackFuncNOK must be the same to recheck the token
+
+        if (AddUser_UserHasToken()) {
+            AddCode_validateToken(0);
+        }
+
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserVodPos);
+    } else {
+        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserVodPos);
+    }
+}
+
+function UserLiveFeedobj_loadDataBaseVodSuccess(responseText, pos) {
+    var response = JSON.parse(responseText),
+        response_items,
+        id,
+        mArray,
+        i = 0,
+        itemsCount = UserLiveFeed_itemsCount[pos],
+        hasData =
+            response.data && response.data.currentUser && response.data.currentUser.followedVideos && response.data.currentUser.followedVideos.edges;
+
+    if (hasData) {
+        if (UserLiveFeed_obj[pos].HasMore) {
+            UserLiveFeed_obj[pos].dataEnded = !response.data.currentUser.followedVideos.pageInfo.hasNextPage;
+        }
+
+        response = response.data.currentUser.followedVideos.edges;
+        response_items = response.length;
+
+        UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
+
+        for (i; i < response_items; i++) {
+            mArray = ScreensObj_VodCellArray(response[i].node, true, response[i].node.game.id, response[i].node.game.displayName);
+            id = mArray[7];
+
+            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id)) {
+                UserLiveFeed_idObject[pos][id] = itemsCount;
+
+                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreateVodFeed(pos, itemsCount, pos + '_' + itemsCount, mArray);
+
+                itemsCount++;
+            }
+        }
+    } else UserLiveFeedobj_Empty(pos);
+
+    UserLiveFeed_itemsCount[pos] = itemsCount;
+
+    if (UserLiveFeed_obj[pos].loadingMore) {
+        UserLiveFeed_obj[pos].loadingMore = false;
+        if (pos === UserLiveFeed_FeedPosX) UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
+    } else {
+        Main_setTimeout(function () {
+            UserLiveFeedobj_SetLastPosition(pos);
+
+            UserLiveFeed_loadDataSuccessFinish(pos);
+        }, 25);
+    }
+}
+
+//User VOD history
+function UserLiveFeedobj_ShowUserVodHistory() {
+    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserVodHistoryPos - 2);
+
+    if (AddUser_UserIsSet()) {
+        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserVodHistoryPos, true);
+    }
+}
+
+function UserLiveFeedobj_HideUserVodHistory() {
+    UserLiveFeed_CheckIfIsLiveSTop();
+    UserLiveFeed_obj[UserLiveFeedobj_UserVodHistoryPos].div.classList.add('hide');
+}
+
+function UserLiveFeedobj_UserVodHistory() {
+    UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserVodHistoryPos);
+
+    var array = Main_values_History_data[AddUser_UsernameArray[0].id].vod;
+
+    array.sort(function (a, b) {
+        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
+    });
+
+    var pos = UserLiveFeedobj_UserVodHistoryPos,
+        response = JSON.parse(JSON.stringify(array.slice(0, 100))), // first 100 only
+        len = response.length,
+        response_items = Math.min(len, 100),
+        cell,
+        id,
+        i = 0,
+        itemsCount = UserLiveFeed_itemsCount[pos];
+
+    if (response_items) {
+        for (i; i < response_items; i++) {
+            cell = response[i];
+            id = cell.data[7];
+
+            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id)) {
+                UserLiveFeed_idObject[pos][id] = itemsCount;
+
+                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreateVodFeed(
+                    pos,
+                    itemsCount,
+                    pos + '_' + itemsCount,
+                    cell.data,
+                    cell.date,
+                    cell.watched
+                );
+
+                itemsCount++;
+            }
+        }
+
+        if (!itemsCount) UserLiveFeedobj_Empty(pos);
+    } else UserLiveFeedobj_Empty(pos);
+
+    UserLiveFeed_itemsCount[pos] = itemsCount;
+
+    UserLiveFeedobj_SetLastPosition(pos);
+
+    UserLiveFeed_loadDataSuccessFinish(pos);
+}
+
+/*
  * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
  *
  * This file is part of SmartTwitchTV <https://github.com/fgl27/SmartTwitchTV>
@@ -45657,866 +47516,35 @@ function UserLiveFeedobj_HideFeed() {
     UserLiveFeed_obj[UserLiveFeedobj_UserLivePos].div.classList.add('hide');
 }
 
-//Live history start
-function UserLiveFeedobj_HideHistory() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_UserHistoryPos].div.classList.add('hide');
-}
-
-function UserLiveFeedobj_ShowHistory() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserHistoryPos - 1);
-
-    if (AddUser_UserIsSet()) {
-        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserHistoryPos);
-    }
-}
-
-function UserLiveFeedobj_History() {
-    var array = Main_values_History_data[AddUser_UsernameArray[0].id].live,
-        pos = UserLiveFeedobj_UserHistoryPos,
-        i = 0,
-        len = array.length,
-        idsObj = {},
-        objArray = [],
-        idsArray = [];
-
-    UserLiveFeedobj_StartDefault(pos);
-
-    // Sort by date descending
-    array.sort(function (a, b) {
-        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
-    });
-
-    // Get unique items by ID (up to 100)
-    for (i; i < len; i++) {
-        //keep original if exist as it has lower date
-        idsObj[array[i].data[14]] = idsObj[array[i].data[14]] ? idsObj[array[i].data[14]] : array[i];
-
-        if (Object.keys(idsObj).length === 100) {
-            break;
-        }
-    }
-
-    // Convert object to array
-    for (var key in idsObj) {
-        if (idsObj.hasOwnProperty(key)) {
-            objArray.push(idsObj[key]);
-        }
-    }
-
-    // Sort array by date descending
-    objArray.sort(function (a, b) {
-        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
-    });
-
-    // Extract IDs into array (ES5 compatible)
-    for (i = 0; i < objArray.length; i++) {
-        idsArray.push(objArray[i].data[14]);
-    }
-
-    var ids = JSON.stringify(idsArray).replace(/"/g, '\\"');
-
-    if (idsArray.length) {
-        UserLiveFeedobj_HistoryGetLives(ids, pos);
-        return;
-    }
-
-    UserLiveFeedobj_Empty(pos);
-
-    UserLiveFeed_itemsCount[pos] = 0;
-
-    UserLiveFeedobj_SetLastPosition(pos);
-
-    UserLiveFeed_loadDataSuccessFinish(pos);
-}
-
-function UserLiveFeedobj_HistoryGetLives(ids, pos) {
-    FullxmlHttpGet(
-        PlayClip_BaseUrl,
-        Main_OAuth_User_Headers,
-        UserLiveFeedobj_HistoryGetLivesEnd,
-        noop_fun,
-        pos,
-        pos, //checkResult
-        'POST', //Method, null for get
-        userLiveByIdsQuery.replace('%a', ids)
-    );
-}
-
-function UserLiveFeedobj_HistoryGetLivesEnd(resultObj) {
-    if (resultObj.status === 200) {
-        UserLiveFeedobj_HistoryGetLiveSuccess(resultObj.responseText);
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserHistoryPos);
-    }
-}
-
-function UserLiveFeedobj_HistoryGetLiveSuccess(responseText) {
-    var pos = UserLiveFeedobj_UserHistoryPos,
-        responseObj = JSON.parse(responseText),
-        response = [],
-        hasData = responseObj.data && responseObj.data.users;
-
-    if (hasData) {
-        UserLiveFeed_obj[pos].dataEnded = true;
-
-        var i = 0,
-            len = responseObj.data.users.length;
-
-        for (i; i < len; i++) {
-            if (responseObj.data.users[i] && responseObj.data.users[i].stream) {
-                response.push(responseObj.data.users[i]);
-            }
-        }
-    } else {
-        UserLiveFeed_obj[pos].dataEnded = true;
-        UserLiveFeed_obj[pos].cursor = null;
-    }
-
-    UserLiveFeed_itemsCount[pos] = 0;
-
-    UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, response.length, pos, UserLiveFeed_itemsCount[pos]);
-}
-
 //Live history end
-
-//Live Start
-function UserLiveFeedobj_Live() {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_LivePos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_LivePos);
-    UserLiveFeedobj_loadLive();
-}
-
-function UserLiveFeedobj_loadLive() {
-    var key = Main_Live,
-        pos = UserLiveFeedobj_LivePos;
-
-    if (
-        UserLiveFeed_obj[pos].neverLoaded &&
-        ScreenObj[key].data &&
-        UserLiveFeed_obj[pos].CheckContentLang &&
-        !Main_A_equals_B(UserLiveFeed_obj[pos].ContentLang, Main_ContentLang)
-    ) {
-        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(ScreenObj[key].data.slice(0, 100), null, pos, UserLiveFeed_itemsCount[pos]);
-    } else {
-        UserLiveFeedobj_BaseLoad(
-            Main_helix_api +
-                'streams?first=' +
-                Main_ItemsLimitMax +
-                (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
-                (Main_ContentLang !== '' ? '&language=' + Main_ContentLang : ''),
-            UserLiveFeedobj_loadDataLiveSuccess,
-            true,
-            pos
-        );
-    }
-    UserLiveFeed_obj[pos].neverLoaded = false;
-}
-
-function UserLiveFeedobj_LiveCell(cell) {
-    return cell;
-}
-
-function UserLiveFeedobj_loadDataLiveSuccess(responseText) {
-    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_LivePos);
-}
-
-function UserLiveFeedobj_ShowLive() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_LivePos - 1);
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_LivePos);
-}
-
-function UserLiveFeedobj_HideLive() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_LivePos].div.classList.add('hide');
-}
 
 //Live end
 
-//Featured Start
-function UserLiveFeedobj_Featured(LoadAllLangForced) {
-    UserLiveFeedobj_StartDefault(UserLiveFeedobj_FeaturedPos);
-    UserLiveFeed_obj[UserLiveFeedobj_FeaturedPos].LoadAllLangForced = LoadAllLangForced;
-
-    UserLiveFeedobj_loadFeatured();
-}
-
-function UserLiveFeedobj_loadFeatured() {
-    var key = Main_Featured,
-        pos = UserLiveFeedobj_FeaturedPos;
-
-    if (
-        UserLiveFeed_obj[pos].neverLoaded &&
-        ScreenObj[key].data &&
-        UserLiveFeed_obj[pos].CheckContentLang &&
-        !Main_A_equals_B(UserLiveFeed_obj[pos].ContentLang, Main_ContentLang)
-    ) {
-        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(ScreenObj[key].data.slice(0, 100), null, pos, UserLiveFeed_itemsCount[pos]);
-    } else {
-        var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? ',language:\\"' + Main_ContentLang + '\\"' : '';
-
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            UserLiveFeedobj_loadDataFeaturedSuccess,
-            noop_fun,
-            UserLiveFeedobj_FeaturedPos,
-            UserLiveFeedobj_FeaturedPos, //checkResult
-            'POST', //Method, null for get
-            featuredQuery.replace('%m', Settings_value.enable_mature.defaultValue ? 'true' : 'false').replace('%x', lang)
-        );
-    }
-
-    UserLiveFeed_obj[pos].neverLoaded = false;
-}
-
-function UserLiveFeedobj_FeaturedCell(cell) {
-    return cell.stream;
-}
-
-function UserLiveFeedobj_loadDataFeaturedSuccess(resultObj) {
-    if (resultObj.status === 200) {
-        UserLiveFeedobj_loadDataBaseLiveSuccess(resultObj.responseText, UserLiveFeedobj_FeaturedPos, 'data');
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_FeaturedPos);
-    }
-}
-
-function UserLiveFeedobj_ShowFeatured() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_FeaturedPos - 1);
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_FeaturedPos);
-}
-
-function UserLiveFeedobj_HideFeatured() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_FeaturedPos].div.classList.add('hide');
-}
 //Featured end
 
-//Current game Start
-function UserLiveFeedobj_CurrentGame(LoadAllLangForced) {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].loadingMore) {
-        UserLiveFeedobj_StartDefault(UserLiveFeedobj_CurrentGamePos);
-    }
-    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].LoadAllLangForced = LoadAllLangForced;
-
-    UserLiveFeedobj_loadCurrentGame();
-}
-
-function UserLiveFeedobj_loadCurrentGame() {
-    UserLiveFeedobj_CurrentGameName = Play_data.data[18];
-
-    var game = UserLiveFeedobj_CurrentGameName,
-        pos = UserLiveFeedobj_CurrentGamePos;
-
-    if (
-        game &&
-        !UserLiveFeed_itemsCount[pos] &&
-        !UserLiveFeed_obj[pos].isReloadScreen &&
-        !UserLiveFeed_obj[pos].LoadAllLangForced &&
-        UserLiveFeedobj_CheckBackupData(pos, game)
-    ) {
-        UserLiveFeedobj_oldGameDataLoad(pos, game);
-    } else {
-        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
-            UserLiveFeedobj_backupStartObj(pos, game);
-
-            UserLiveFeed_obj[pos].data[game] = null;
-            UserLiveFeed_obj[pos].backup[game].cell = null;
-        }
-
-        if (Play_data.data[18]) {
-            UserLiveFeedobj_loadCurrentGameGetGames();
-        } else {
-            UserLiveFeedobj_loadCurrentGameGetGameId();
-        }
-    }
-
-    UserLiveFeed_obj[pos].isReloadScreen = false;
-}
-
-function UserLiveFeedobj_CheckBackupData(pos, game) {
-    return (
-        UserLiveFeed_obj[pos] &&
-        UserLiveFeed_obj[pos].backup[game] &&
-        UserLiveFeed_obj[pos].backup[game].data &&
-        UserLiveFeed_obj[pos].backup[game].data.length &&
-        UserLiveFeed_obj[pos].backup[game].ContentLang === Main_ContentLang &&
-        (!Settings_Obj_default('auto_refresh_screen') ||
-            new Date().getTime() < UserLiveFeed_obj[pos].backup[game].lastRefresh + Settings_GetAutoRefreshTimeout())
-    );
-}
-
-function UserLiveFeedobj_loadCurrentGameGetGames() {
-    var pos = UserLiveFeedobj_CurrentGamePos;
-
-    var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
-
-    UserLiveFeedobj_BaseLoad(
-        Main_helix_api +
-            'streams?game_id=' +
-            Play_data.data[18] +
-            '&first=' +
-            Main_ItemsLimitMax +
-            (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
-            lang,
-        UserLiveFeedobj_loadDataCurrentGameSuccess,
-        true,
-        pos
-    );
-}
-
-function UserLiveFeedobj_loadCurrentGameGetGameId() {
-    var theUrl = Main_helix_api + 'games?name=' + Play_data.data[3];
-
-    UserLiveFeedobj_BaseLoad(theUrl, UserLiveFeedobj_loadCurrentGameGetGamesSuccess, true, UserLiveFeedobj_CurrentGamePos);
-}
-
-function UserLiveFeedobj_loadCurrentGameGetGamesSuccess(responseText) {
-    var response = JSON.parse(responseText);
-
-    if (response.data && response.data.length) {
-        Play_data.data[18] = response.data[0].id;
-        UserLiveFeedobj_loadCurrentGameGetGames();
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_CurrentGamePos);
-    }
-}
-
-function UserLiveFeedobj_oldGameDataLoad(pos, game) {
-    UserLiveFeed_lastRefresh[pos] = UserLiveFeed_obj[pos].backup[game].lastRefresh;
-    UserLiveFeed_obj[pos].data[game] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].data));
-
-    if (UserLiveFeed_obj[pos].LastPositionGame[game]) {
-        Main_values.UserLiveFeed_LastPosition[pos] = UserLiveFeed_obj[pos].LastPositionGame[game];
-    }
-
-    if (UserLiveFeed_obj[pos].backup[game].cell) {
-        UserLiveFeed_idObject[pos] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].idObject));
-        UserLiveFeed_DataObj[pos] = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].backup[game].DataObj));
-        UserLiveFeed_cell[pos] = Main_Slice(UserLiveFeed_obj[pos].backup[game].cell);
-
-        UserLiveFeed_itemsCount[pos] = UserLiveFeed_cell[pos].length;
-
-        UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, null, UserLiveFeed_itemsCount[pos]);
-    } else {
-        UserLiveFeedobj_loadDataBaseLiveSuccessEnd(UserLiveFeed_obj[pos].data[game], null, pos, UserLiveFeed_itemsCount[pos], game);
-    }
-}
-
-function UserLiveFeedobj_CurrentGameCell(cell) {
-    return cell;
-}
-
-function UserLiveFeedobj_loadDataCurrentGameSuccess(responseText) {
-    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_CurrentGamePos, UserLiveFeedobj_CurrentGameName);
-}
-
 var UserLiveFeedobj_CurrentGameName = '';
-function UserLiveFeedobj_ShowCurrentGame() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_CurrentGamePos - 1);
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_CurrentGamePos, !Main_A_equals_B_No_Case(UserLiveFeedobj_CurrentGameName, Play_data.data[18]));
-}
-
-function UserLiveFeedobj_HideCurrentGame() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].div.classList.add('hide');
-
-    UserLiveFeedobj_CurrentGameUpdateLastPositionGame();
-}
-
-function UserLiveFeedobj_CurrentGameUpdateLastPositionGame() {
-    UserLiveFeed_obj[UserLiveFeedobj_CurrentGamePos].LastPositionGame[Play_data.data[18]] = UserLiveFeed_FeedPosY[UserLiveFeedobj_CurrentGamePos];
-}
 //Current game end
 
-//User Games Start
-function UserLiveFeedobj_UserGames() {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_UserGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserGamesPos);
-    UserLiveFeedobj_loadUserGames();
-}
-
-function UserLiveFeedobj_loadUserGames() {
-    UserLiveFeedobj_GamesFeedOldUserName = AddUser_UsernameArray[0].name;
-
-    FullxmlHttpGet(
-        PlayClip_BaseUrl,
-        Play_base_backup_headers_Array,
-        UserLiveFeedobj_loadDataUserGamesSuccess,
-        noop_fun,
-        UserLiveFeedobj_UserGamesPos,
-        UserLiveFeedobj_UserGamesPos, //checkResult
-        'POST', //Method, null for get
-        userGameQuery.replace('%x', AddUser_UsernameArray[0].id) //postMessage, null for get
-    );
-}
-
-function UserLiveFeedobj_loadDataUserGamesSuccess(resultObj) {
-    if (resultObj.status === 200) {
-        UserLiveFeedobj_loadDataBaseGamesSuccess(resultObj.responseText, UserLiveFeedobj_UserGamesPos, 'data');
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserGamesPos);
-    }
-}
-
 var UserLiveFeedobj_GamesFeedOldUserName = '';
-function UserLiveFeedobj_ShowUserGames() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserGamesPos - 1);
-
-    if (AddUser_UserIsSet()) {
-        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserGamesPos, UserLiveFeedobj_GamesFeedOldUserName !== AddUser_UsernameArray[0].name);
-    }
-}
-
-function UserLiveFeedobj_HideUserGames() {
-    UserLiveFeed_obj[UserLiveFeedobj_UserGamesPos].div.classList.add('hide');
-}
 //User Games end
 
 //Current user a game Start
 var UserLiveFeedobj_CurrentUserAGameEnable = false;
-function UserLiveFeedobj_CurrentUserAGame(LoadAllLangForced) {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserAGamesPos);
-    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].LoadAllLangForced = LoadAllLangForced;
-
-    UserLiveFeedobj_loadCurrentUserAGame();
-}
-
-function UserLiveFeedobj_loadCurrentUserAGame() {
-    UserLiveFeedobj_CurrentUserAGameName = UserLiveFeedobj_CurrentUserAGameIdEnter;
-
-    var game = UserLiveFeedobj_CurrentUserAGameIdEnter,
-        pos = UserLiveFeedobj_UserAGamesPos;
-
-    if (
-        game &&
-        !UserLiveFeed_itemsCount[pos] &&
-        !UserLiveFeed_obj[pos].isReloadScreen &&
-        !UserLiveFeed_obj[pos].LoadAllLangForced &&
-        UserLiveFeedobj_CheckBackupData(pos, game)
-    ) {
-        UserLiveFeedobj_oldGameDataLoad(pos, game);
-    } else {
-        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
-            UserLiveFeedobj_backupStartObj(pos, game);
-
-            UserLiveFeed_obj[pos].data[game] = null;
-            UserLiveFeed_obj[pos].backup[game].cell = null;
-        }
-        var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
-
-        var URL =
-            Main_helix_api +
-            'streams?game_id=' +
-            UserLiveFeedobj_CurrentUserAGameIdEnter +
-            '&first=' +
-            Main_ItemsLimitMax +
-            (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
-            lang;
-
-        UserLiveFeedobj_BaseLoad(URL, UserLiveFeedobj_loadDataCurrentUserGameSuccess, true, pos);
-    }
-
-    UserLiveFeed_obj[pos].isReloadScreen = false;
-}
-
-function UserLiveFeedobj_CurrentUserGameCell(cell) {
-    return cell;
-}
-
-function UserLiveFeedobj_loadDataCurrentUserGameSuccess(responseText) {
-    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_UserAGamesPos, UserLiveFeedobj_CurrentUserAGameName);
-}
-
 var UserLiveFeedobj_CurrentUserAGameName = '';
 var UserLiveFeedobj_CurrentUserAGameNameEnter = null;
 var UserLiveFeedobj_CurrentUserAGameIdEnter = null;
-function UserLiveFeedobj_ShowCurrentUserAGame() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserGamesPos - 1);
-
-    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed = !Main_A_equals_B_No_Case(
-        UserLiveFeedobj_CurrentUserAGameName,
-        UserLiveFeedobj_CurrentUserAGameIdEnter
-    );
-
-    if (UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed || !UserLiveFeedobj_CurrentUserAGameIdEnter) {
-        Main_values.UserLiveFeed_LastPosition[UserLiveFeedobj_UserAGamesPos] = 0;
-    }
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserAGamesPos, UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].Game_changed);
-    Main_IconLoad('icon_feed_back', 'icon-arrow-left', STR_BACK_USER_GAMES + STR_USER + STR_SPACE_HTML + STR_GAMES);
-    if (!Settings_Obj_default('hide_etc_help_text')) Main_RemoveClass('icon_feed_back', 'opacity_zero');
-    Main_EventAgame(UserLiveFeedobj_CurrentUserAGameName);
-}
-
-function UserLiveFeedobj_HideCurrentUserAGame() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].div.classList.add('hide');
-
-    UserLiveFeedobj_CurrentUserAGameUpdateLastPositionGame();
-}
-
-function UserLiveFeedobj_CurrentUserAGameUpdateLastPositionGame() {
-    UserLiveFeed_obj[UserLiveFeedobj_UserAGamesPos].LastPositionGame[UserLiveFeedobj_CurrentUserAGameIdEnter] =
-        UserLiveFeed_FeedPosY[UserLiveFeedobj_UserAGamesPos];
-}
-
 //Current user a game end
 
-//Games Start
-function UserLiveFeedobj_Games() {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_GamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_GamesPos);
-    UserLiveFeedobj_loadGames();
-}
-
-function UserLiveFeedobj_loadGames() {
-    var key = Main_games,
-        pos = UserLiveFeedobj_GamesPos;
-
-    if (UserLiveFeed_obj[pos].neverLoaded && ScreenObj[key].data) {
-        UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor = ScreenObj[key].cursor;
-        UserLiveFeed_obj[UserLiveFeedobj_GamesPos].dataEnded = ScreenObj[key].dataEnded;
-
-        UserLiveFeedobj_loadDataGamesSuccessEnd(ScreenObj[key].data.slice(0, 100), ScreenObj[key].MaxOffset, pos, UserLiveFeed_itemsCount[pos]);
-    } else {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            UserLiveFeedobj_loadDataGamesSuccess,
-            noop_fun,
-            UserLiveFeedobj_GamesPos,
-            UserLiveFeedobj_GamesPos, //checkResult
-            'POST', //Method, null for get
-            gamesQuery.replace(
-                '%y',
-                UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor ? ', after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_GamesPos].cursor + '\\"' : ''
-            )
-        );
-    }
-    UserLiveFeed_obj[pos].neverLoaded = false;
-}
-
-function UserLiveFeedobj_loadDataGamesSuccess(resultObj) {
-    if (resultObj.status === 200) {
-        UserLiveFeedobj_loadDataBaseGamesSuccess(resultObj.responseText, UserLiveFeedobj_GamesPos, 'data');
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_GamesPos);
-    }
-}
-
-function UserLiveFeedobj_ShowGames() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_AGamesPos);
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_GamesPos);
-}
-
-function UserLiveFeedobj_HideGames() {
-    UserLiveFeed_obj[UserLiveFeedobj_GamesPos].div.classList.add('hide');
-}
 //Games end
 
 //Current a game Start
 var UserLiveFeedobj_CurrentAGameEnable = false;
-function UserLiveFeedobj_CurrentAGame(LoadAllLangForced) {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_AGamesPos);
-    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].LoadAllLangForced = LoadAllLangForced;
-
-    UserLiveFeedobj_loadCurrentAGame();
-}
-
-function UserLiveFeedobj_loadCurrentAGame() {
-    var game = UserLiveFeedobj_CurrentAGameIdEnter,
-        pos = UserLiveFeedobj_AGamesPos;
-
-    if (
-        game &&
-        !UserLiveFeed_itemsCount[pos] &&
-        !UserLiveFeed_obj[pos].isReloadScreen &&
-        !UserLiveFeed_obj[pos].LoadAllLangForced &&
-        UserLiveFeedobj_CheckBackupData(pos, game)
-    ) {
-        UserLiveFeedobj_oldGameDataLoad(pos, game);
-    } else {
-        if (!UserLiveFeed_itemsCount[pos] || UserLiveFeed_obj[pos].isReloadScreen) {
-            UserLiveFeedobj_backupStartObj(pos, game);
-
-            UserLiveFeed_obj[pos].data[game] = null;
-            UserLiveFeed_obj[pos].backup[game].cell = null;
-        }
-
-        if (UserLiveFeedobj_CurrentAGameIdEnter) {
-            UserLiveFeedobj_loadCurrentAGameGetGames();
-        } else {
-            UserLiveFeedobj_loadCurrentAGameGetGameId();
-        }
-    }
-
-    UserLiveFeed_obj[pos].isReloadScreen = false;
-}
-
-function UserLiveFeedobj_loadCurrentAGameGetGames() {
-    var pos = UserLiveFeedobj_AGamesPos;
-
-    var lang = Main_ContentLang !== '' && !UserLiveFeed_obj[pos].LoadAllLangForced ? '&language=' + Main_ContentLang : '';
-
-    var URL =
-        Main_helix_api +
-        'streams?game_id=' +
-        UserLiveFeedobj_CurrentAGameIdEnter +
-        '&first=' +
-        Main_ItemsLimitMax +
-        (UserLiveFeed_obj[pos].cursor ? '&after=' + UserLiveFeed_obj[pos].cursor : '') +
-        lang;
-
-    UserLiveFeedobj_BaseLoad(URL, UserLiveFeedobj_loadDataCurrentAGameSuccess, true, pos);
-}
-
-function UserLiveFeedobj_loadCurrentAGameGetGameId() {
-    var theUrl = Main_helix_api + 'games?name=' + UserLiveFeedobj_CurrentAGameNameEnter;
-
-    UserLiveFeedobj_BaseLoad(theUrl, UserLiveFeedobj_loadCurrentAGameGetGameIdSuccess, true, UserLiveFeedobj_AGamesPos);
-}
-
-function UserLiveFeedobj_loadCurrentAGameGetGameIdSuccess(responseText) {
-    var response = JSON.parse(responseText);
-
-    if (response.data && response.data.length) {
-        UserLiveFeedobj_CurrentAGameIdEnter = response.data[0].id;
-        UserLiveFeedobj_loadCurrentAGameGetGames();
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_AGamesPos);
-    }
-}
-
-function UserLiveFeedobj_CurrentAGameCell(cell) {
-    return cell;
-}
-
-function UserLiveFeedobj_loadDataCurrentAGameSuccess(responseText) {
-    UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, UserLiveFeedobj_AGamesPos, UserLiveFeedobj_CurrentAGameIdEnter);
-}
-
 var UserLiveFeedobj_CurrentAGameName = '';
 var UserLiveFeedobj_CurrentAGameNameEnter = null;
 var UserLiveFeedobj_CurrentAGameIdEnter = null;
-function UserLiveFeedobj_ShowCurrentAGame() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_AGamesPos);
-
-    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed = !Main_A_equals_B_No_Case(
-        UserLiveFeedobj_CurrentAGameName,
-        UserLiveFeedobj_CurrentAGameNameEnter
-    );
-
-    if (UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed || !UserLiveFeedobj_CurrentAGameNameEnter) {
-        Main_values.UserLiveFeed_LastPosition[UserLiveFeedobj_AGamesPos] = 0;
-    }
-
-    UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_AGamesPos, UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].Game_changed);
-
-    UserLiveFeedobj_CurrentAGameName = UserLiveFeedobj_CurrentAGameNameEnter;
-    Main_IconLoad('icon_feed_back', 'icon-arrow-left', STR_BACK_USER_GAMES + STR_GAMES);
-    if (!Settings_Obj_default('hide_etc_help_text')) Main_RemoveClass('icon_feed_back', 'opacity_zero');
-    Main_EventAgame(UserLiveFeedobj_CurrentAGameName);
-}
-
-function UserLiveFeedobj_HideCurrentAGame() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].div.classList.add('hide');
-
-    UserLiveFeedobj_CurrentAGameUpdateLastPositionGame();
-}
-
-function UserLiveFeedobj_CurrentAGameUpdateLastPositionGame() {
-    UserLiveFeed_obj[UserLiveFeedobj_AGamesPos].LastPositionGame[UserLiveFeedobj_CurrentAGameIdEnter] =
-        UserLiveFeed_FeedPosY[UserLiveFeedobj_AGamesPos];
-}
 //Current a game end
 
 var UserLiveFeedobj_SetBottomTextId;
-function UserLiveFeedobj_SetBottomText(pos) {
-    Play_HideWarningMidleDialog();
-
-    var i = 0,
-        len = UserLiveFeedobj_MAX - 1;
-    for (i; i < len; i++) {
-        Main_RemoveClass('feed_end_' + i, 'feed_end_name_focus');
-    }
-
-    Main_AddClass('feed_end_' + pos, 'feed_end_name_focus');
-
-    len = UserLiveFeedobj_MAX - 2;
-
-    Main_innerHTML('feed_end_0', UserLiveFeedobj_CurrentAGameEnable ? UserLiveFeedobj_CurrentAGameNameEnter : STR_GAMES);
-    Main_innerHTML('feed_end_2', Play_data.data[3] !== '' ? Play_data.data[3] : STR_NO_GAME);
-    Main_innerHTML(
-        'feed_end_6',
-        UserLiveFeedobj_CurrentUserAGameEnable ? UserLiveFeedobj_CurrentUserAGameNameEnter : STR_USER + STR_SPACE_HTML + STR_GAMES
-    );
-
-    if (Settings_Obj_default('hide_etc_help_text') === 1) {
-        Main_RemoveClass('feed_end', 'opacity_zero');
-
-        UserLiveFeedobj_SetBottomTextId = Main_setTimeout(
-            function () {
-                Main_AddClass('feed_end', 'opacity_zero');
-            },
-            1500,
-            UserLiveFeedobj_SetBottomTextId
-        );
-    }
-}
-
-function UserLiveFeedobj_CreateSideFeed(id, data) {
-    return (
-        '<div id="' +
-        UserLiveFeed_side_ids[3] +
-        id +
-        '" class="side_panel_feed"><div id="' +
-        UserLiveFeed_side_ids[0] +
-        id +
-        '" class="side_panel_div"><div id="' +
-        UserLiveFeed_side_ids[2] +
-        id +
-        '" style="width: 100%;"><div id="' +
-        UserLiveFeed_side_ids[4] +
-        id +
-        '" style="display: none;">' +
-        data[1] +
-        '</div><div id="' +
-        UserLiveFeed_side_ids[5] +
-        id +
-        '" class="side_panel_iner_div1"><img id="' +
-        UserLiveFeed_side_ids[1] +
-        id +
-        '" alt="" class="side_panel_channel_img" src="' +
-        data[9] +
-        '" onerror="this.onerror=null;this.src=\'' +
-        IMG_404_LOGO +
-        '\';"></div><div id="' +
-        UserLiveFeed_side_ids[6] +
-        id +
-        '" class="side_panel_iner_div2"><div id="' +
-        UserLiveFeed_side_ids[7] +
-        id +
-        '" class="side_panel_new_title">' +
-        Main_ReplaceLargeFont(data[1]) +
-        '</div><div id="' +
-        UserLiveFeed_side_ids[8] +
-        id +
-        '" class="side_panel_new_game">' +
-        data[3] +
-        '</div></div><div id="' +
-        UserLiveFeed_side_ids[9] +
-        id +
-        '" class="side_panel_iner_div3"><div id="' +
-        UserLiveFeed_side_ids[10] +
-        id +
-        '" style="text-align: center;"><i id="' +
-        UserLiveFeed_side_ids[11] +
-        id +
-        '" class="icon-' +
-        (!data[8] ? 'circle" style="color: red;' : 'refresh" style="') +
-        ' font-size: 55%; "></i><div id="' +
-        UserLiveFeed_side_ids[12] +
-        id +
-        '" style="font-size: 58%;">' +
-        data[4] +
-        '</div></div></div></div></div></div></div>'
-    );
-}
-
-function UserLiveFeedobj_CreatFeed(pos, y, id, data, Extra_when, Extra_vodimg, force_VOD) {
-    if (!data[1]) data[1] = data[6];
-    var div = document.createElement('div');
-
-    div.setAttribute('id', UserLiveFeed_ids[3] + id);
-    UserLiveFeed_DataObj[pos][y] = data;
-
-    div.className = 'user_feed_thumb';
-
-    var image = '';
-
-    if (force_VOD) {
-        image = Extra_vodimg + Main_randomImg;
-    } else {
-        image = data[0] ? data[0].replace('{width}x{height}', Main_VideoSize) + Main_randomImg : '';
-    }
-
-    div.innerHTML =
-        '<div id="' +
-        UserLiveFeed_ids[0] +
-        id +
-        '" class="stream_thumbnail_player_feed"><div class="stream_thumbnail_live_img"><img id="' +
-        UserLiveFeed_ids[1] +
-        id +
-        '" class="stream_img" alt="" src="' +
-        image +
-        '" onerror="this.onerror=null;this.src=\'' +
-        IMG_404_VIDEO +
-        '\';" ></div><div class="stream_thumbnail_feed_text_holder"><div class="stream_text_holder"><div style="line-height: 2vh; transform: translateY(10%);"><div id="' +
-        UserLiveFeed_ids[2] +
-        id +
-        '" class="stream_info_live_name" style="width:63.5%; white-space: nowrap; text-overflow: ellipsis; display: inline-block; overflow: hidden;">' +
-        '<i class="icon-' +
-        (data[8] ? 'refresh' : 'circle') +
-        ' live_icon strokedeline' +
-        (force_VOD ? ' hideimp' : '') +
-        '" style="color: ' +
-        (data[8] ? '#FFFFFF' : 'red') +
-        ';"></i> ' +
-        (Extra_vodimg || force_VOD
-            ? '<div class="vodicon_text ' + (force_VOD ? '' : 'hideimp') + '" style="background: #00a94b;">&nbsp;&nbsp;VOD&nbsp;&nbsp;</div>&nbsp;'
-            : '<div style="display: none;"></div>') + //empty div to prevent error when childNodes[2].classList.remove
-        data[1] +
-        '</div><div class="stream_info_live" style="width: 36%; float: right; text-align: right; display: inline-block; font-size: 70%;">' +
-        data[5] +
-        '</div></div><div class="' +
-        (Extra_when ? 'stream_info_live_title_single_line' : 'stream_info_live_title') +
-        '" id="' +
-        UserLiveFeed_ids[7] +
-        id +
-        '" >' +
-        Main_ReplaceLargeFont(twemoji.parse(data[2])) +
-        '</div><div class="stream_info_live" id="' +
-        UserLiveFeed_ids[8] +
-        id +
-        '" >' +
-        (data[3] !== '' ? STR_PLAYING + data[3] : '') +
-        '</div><div id="' +
-        UserLiveFeed_ids[4] +
-        id +
-        '" class="stream_info_live"><span id="' +
-        UserLiveFeed_ids[5] +
-        id +
-        '" >' +
-        STR_SINCE +
-        data[11] +
-        '</span><span id="' +
-        UserLiveFeed_ids[6] +
-        id +
-        '" >' +
-        STR_SPACE_HTML +
-        STR_FOR +
-        data[4] +
-        STR_SPACE_HTML +
-        Main_GetViewerStrings(data[13]) +
-        '</span></div>' +
-        (Extra_when
-            ? '<div class="stream_info_live">' +
-              STR_WATCHED +
-              Main_videoCreatedAtWithHM(Extra_when) +
-              STR_BR +
-              STR_UNTIL +
-              Play_timeMs(Extra_when - (data[12] ? new Date(data[12]).getTime() : 0)) +
-              '</div>'
-            : '') +
-        '</div></div></div>';
-
-    return div;
-}
-
 // function UserLiveFeedobj_CreatBanner(pos, y, id, obj) {
 //     var div = document.createElement('div');
 
@@ -46536,118 +47564,6 @@ function UserLiveFeedobj_CreatFeed(pos, y, id, data, Extra_when, Extra_vodimg, f
 //     return div;
 // }
 
-function UserLiveFeedobj_CreateVodFeed(pos, x, id, data, Extra_when, Extra_until) {
-    var div = document.createElement('div');
-
-    div.setAttribute('id', UserLiveFeed_ids[3] + id);
-    UserLiveFeed_DataObj[pos][x] = data;
-
-    div.className = 'user_feed_thumb';
-
-    div.innerHTML =
-        '<div id="' +
-        UserLiveFeed_ids[0] +
-        id +
-        '" class="stream_thumbnail_player_feed"><div class="stream_thumbnail_live_img"><img id="' +
-        UserLiveFeed_ids[1] +
-        id +
-        '" class="stream_img" alt="" src="' +
-        data[0] +
-        '" onerror="this.onerror=null;this.src=\'' +
-        IMG_404_VOD +
-        '\';"><div id="' +
-        UserLiveFeed_ids[4] +
-        id +
-        '" class="vod_watched" style="width: ' +
-        (Main_history_Watched_Obj[data[7]] ? Main_history_Watched_Obj[data[7]] : 0) +
-        '%;"></div></div><div class="stream_thumbnail_feed_text_holder"><div class="stream_text_holder"><div style="line-height: 2vh; transform: translateY(10%);"><div id="' +
-        UserLiveFeed_ids[2] +
-        id +
-        '" class="stream_info_live_name" style="width:63.5%; white-space: nowrap; text-overflow: ellipsis; display: inline-block; overflow: hidden;">' +
-        '<i class="icon-circle live_icon strokedeline" style="color: #00a94b;"></i> ' +
-        data[1] +
-        '</div><div class="stream_info_live" style="width:36%; float: right; text-align: right; display: inline-block; font-size: 70%;">' +
-        data[5] +
-        '</div></div><div class="' +
-        (Extra_when ? 'stream_info_live_title_single_line' : 'stream_info_live_title') +
-        '">' +
-        data[10] +
-        '</div>' +
-        '<div class="stream_info_live">' +
-        (data[3] !== '' && data[3] !== null ? STR_STARTED + STR_PLAYING + data[3] : '') +
-        '</div>' +
-        '<div style="line-height: 2vh;"><div class="stream_info_live" style="width: 74%; display: inline-block;">' +
-        STR_STREAM_ON +
-        data[2] +
-        '</div><div class="stream_info_live" style="width: 26%; display: inline-block; float: right; text-align: right;">' +
-        Play_timeS(data[11]) +
-        '</div></div><div class="stream_info_live_title" style="font-family: \'Roboto\';">' +
-        data[4] +
-        Main_GetViewsStrings(data[13]) +
-        (Extra_when ? ', ' + STR_WATCHED + Main_videoCreatedAtWithHM(Extra_when) + STR_SPACE_HTML + STR_UNTIL + Play_timeS(Extra_until) : '') +
-        '</div></div></div>';
-
-    return div;
-}
-
-function UserLiveFeedobj_CreatGameFeed(pos, x, id, data) {
-    var div = document.createElement('div');
-    data[14] = data[2]; //To make Main_values.UserLiveFeed_LastPositionId work
-
-    div.setAttribute('id', UserLiveFeed_ids[3] + id);
-    UserLiveFeed_DataObj[pos][x] = data;
-
-    div.className = 'user_feed_thumb_game';
-
-    var boxArtURL = data[3] ? data[3].replace('{width}x{height}', Main_GameSize) : '';
-
-    div.innerHTML =
-        '<div id="' +
-        UserLiveFeed_ids[0] +
-        id +
-        '" class="stream_thumbnail_game_feed"><div class="stream_thumbnail_feed_game"><img id="' +
-        UserLiveFeed_ids[1] +
-        id +
-        '" class="stream_img" alt="" src="' +
-        boxArtURL +
-        '" onerror="this.onerror=null;this.src=\'' +
-        IMG_404_GAME +
-        '\';"></div><div class="stream_thumbnail_game_feed_text_holder"><div class="stream_text_holder"><div id="' +
-        UserLiveFeed_ids[2] +
-        id +
-        '" class="stream_info_game_name">' +
-        data[0] +
-        '</div>' +
-        (data[1] !== '' ? '<div class="stream_info_live" style="width: 100%; display: inline-block;">' + data[1] + '</div>' : '') +
-        '</div></div></div>';
-
-    return div;
-}
-
-function UserLiveFeedobj_loadChannelUserLive() {
-    FullxmlHttpGet(
-        PlayClip_BaseUrl,
-        Main_OAuth_User_Headers,
-        UserLiveFeedobj_loadChannelUserLiveGetEnd,
-        noop_fun,
-        UserLiveFeedobj_UserLivePos,
-        UserLiveFeedobj_UserLivePos, //checkResult
-        'POST', //Method, null for get
-        userLiveQuery.replace(
-            '%y',
-            UserLiveFeed_obj[UserLiveFeedobj_UserLivePos].cursor ? ', after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_UserLivePos].cursor + '\\"' : ''
-        )
-    );
-}
-
-function UserLiveFeedobj_loadChannelUserLiveGetEnd(resultObj) {
-    if (resultObj.status === 200) {
-        UserLiveFeedobj_loadDataSuccess(resultObj.responseText);
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserLivePos);
-    }
-}
-
 // function UserLiveFeedobj_loadDataRefreshTokenError() {
 //     //Main_Log('UserLiveFeedobj_loadDataRefreshTokenError');
 
@@ -46655,697 +47571,15 @@ function UserLiveFeedobj_loadChannelUserLiveGetEnd(resultObj) {
 //     else UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserLivePos);
 // }
 
-function UserLiveFeedobj_loadDataSuccess(responseText) {
-    var pos = UserLiveFeedobj_UserLivePos,
-        responseObj = JSON.parse(responseText),
-        response = [],
-        hasData =
-            responseObj.data &&
-            responseObj.data.currentUser &&
-            responseObj.data.currentUser.followedLiveUsers &&
-            responseObj.data.currentUser.followedLiveUsers.edges;
-
-    if (hasData) {
-        UserLiveFeed_obj[pos].dataEnded = !responseObj.data.currentUser.followedLiveUsers.pageInfo.hasNextPage;
-
-        response = responseObj.data.currentUser.followedLiveUsers.edges;
-
-        UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
-
-        var i = 0,
-            len = response.length;
-
-        for (i; i < len; i++) {
-            response[i] = response[i].node;
-        }
-    } else {
-        UserLiveFeed_obj[pos].dataEnded = true;
-        UserLiveFeed_obj[pos].cursor = null;
-    }
-
-    UserLiveFeed_loadDataSuccessEnd(response);
-}
-
-function UserLiveFeed_loadDataSuccessEnd(response) {
-    //Main_Log('UserLiveFeedobj_loadDataSuccess');
-
-    var response_items,
-        sorting = Settings_Obj_default('live_feed_sort'),
-        stream,
-        id,
-        mArray,
-        i = 0,
-        itemsCount = UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos];
-
-    response_items = response.length;
-
-    if (response_items) {
-        var sorting_type1 = UserLiveFeedobj_FeedSort[sorting][0],
-            sorting_type2 = UserLiveFeedobj_FeedSort[sorting][1],
-            sorting_direction = UserLiveFeedobj_FeedSort[sorting][2];
-
-        if (sorting_direction) {
-            //A-Z
-            if (sorting_type1) {
-                response.sort(function (a, b) {
-                    return a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]
-                        ? -1
-                        : a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]
-                          ? 1
-                          : 0;
-                });
-            } else {
-                //views
-                response.sort(function (a, b) {
-                    return a.stream[sorting_type2] < b.stream[sorting_type2] ? -1 : a.stream[sorting_type2] > b.stream[sorting_type2] ? 1 : 0;
-                });
-            }
-        } else {
-            //Z-A
-            if (sorting_type1) {
-                response.sort(function (a, b) {
-                    return a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]
-                        ? -1
-                        : a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]
-                          ? 1
-                          : 0;
-                });
-            } else {
-                response.sort(function (a, b) {
-                    return a.stream[sorting_type2] > b.stream[sorting_type2] ? -1 : a.stream[sorting_type2] < b.stream[sorting_type2] ? 1 : 0;
-                });
-            }
-        }
-
-        for (i; i < response_items; i++) {
-            stream = response[i];
-            if (!stream || !stream.stream) {
-                continue;
-            }
-            id = stream.stream.broadcaster ? stream.stream.broadcaster.id : null;
-
-            if (id && !UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos].hasOwnProperty(id) && ScreensObj_CheckIsMature(stream.stream)) {
-                UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos][id] = itemsCount;
-
-                mArray = ScreensObj_LiveQueryCellArray(stream);
-
-                UserLiveFeed_PreloadImgs.push(mArray[0]);
-
-                UserLiveFeed_cell[UserLiveFeedobj_UserLivePos][itemsCount] = UserLiveFeedobj_CreatFeed(
-                    UserLiveFeedobj_UserLivePos,
-                    itemsCount,
-                    UserLiveFeedobj_UserLivePos + '_' + itemsCount,
-                    mArray
-                );
-
-                Sidepannel_Html += UserLiveFeedobj_CreateSideFeed(itemsCount, mArray);
-
-                itemsCount++;
-            }
-        }
-    }
-
-    Main_innerHTMLWithEle(Sidepannel_ScroolDoc, Sidepannel_Html);
-
-    UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos] = itemsCount;
-
-    Main_setTimeout(function () {
-        UserLiveFeedobj_AddBanner(UserLiveFeedobj_UserLivePos);
-
-        if (!UserLiveFeed_itemsCount[UserLiveFeedobj_UserLivePos]) {
-            if (AddUser_UserHasToken()) {
-                UserLiveFeedobj_Empty(UserLiveFeedobj_UserLivePos);
-            } else {
-                UserLiveFeedobj_HolderDiv(UserLiveFeedobj_UserLivePos, STR_NOKUSER_WARNING);
-            }
-        }
-
-        UserLiveFeedobj_SetLastPosition(UserLiveFeedobj_UserLivePos);
-
-        Sidepannel_Positions = JSON.parse(JSON.stringify(UserLiveFeed_idObject[UserLiveFeedobj_UserLivePos]));
-        if (Sidepannel_Positions.hasOwnProperty(Main_values.UserSidePannel_LastPositionId)) {
-            Sidepannel_PosFeed = Sidepannel_Positions[Main_values.UserSidePannel_LastPositionId];
-        } else {
-            Sidepannel_FindClosest();
-        }
-
-        Sidepannel_PreloadImgs();
-        UserLiveFeed_loadDataSuccessFinish(UserLiveFeedobj_UserLivePos);
-
-        if (Settings_notification_check_any_enable()) OSInterface_RunNotificationService();
-    }, 25);
-}
-
-function UserLiveFeedobj_SetLastPosition(pos) {
-    var total = UserLiveFeed_GetSize(pos);
-
-    if (UserLiveFeed_idObject[pos].hasOwnProperty(Main_values.UserLiveFeed_LastPositionId[pos])) {
-        UserLiveFeed_FeedPosY[pos] = UserLiveFeed_idObject[pos][Main_values.UserLiveFeed_LastPositionId[pos]];
-    } else if (Main_values.UserLiveFeed_LastPosition[pos] && total) {
-        var i = Main_values.UserLiveFeed_LastPosition[pos];
-
-        for (i; i >= 0; i--) {
-            if (UserLiveFeed_cell[pos][i]) {
-                UserLiveFeed_FeedPosY[pos] = i;
-                break;
-            }
-        }
-    }
-
-    //There is max total loaded positions, the scroll function only works well if there is at least 4 ahead
-    //Give 5 to make things work
-    if (UserLiveFeed_obj[pos].HasMore && UserLiveFeed_FeedPosY[pos] > total - 5 && total - 5 >= 0) {
-        UserLiveFeed_FeedPosY[pos] = total - 5;
-    }
-}
-
 //User VOD Start
 var UserLiveFeedobj_VodFeedOldUserName = '';
-function UserLiveFeedobj_ShowUserVod() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserVodPos - 2);
-
-    if (AddUser_UserIsSet()) {
-        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserVodPos, UserLiveFeedobj_VodFeedOldUserName !== AddUser_UsernameArray[0].name);
-        UserLiveFeedobj_VodFeedOldUserName = AddUser_UsernameArray[0].name;
-    }
-}
-
-function UserLiveFeedobj_HideUserVod() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].div.classList.add('hide');
-}
-
-function UserLiveFeedobj_UserVod() {
-    if (!UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].loadingMore) UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserVodPos);
-    UserLiveFeedobj_loadUserVod();
-}
-
-function UserLiveFeedobj_loadUserVod() {
-    UserLiveFeedobj_loadUserVodGet();
-}
-
-function UserLiveFeedobj_loadUserVodGet() {
-    FullxmlHttpGet(
-        PlayClip_BaseUrl,
-        Main_OAuth_User_Headers,
-        UserLiveFeedobj_loadUserVodGetEnd,
-        noop_fun,
-        UserLiveFeedobj_UserVodPos,
-        UserLiveFeedobj_UserVodPos, //checkResult
-        'POST', //Method, null for get
-        userVodQuery
-            .replace('%x', 'ARCHIVE')
-            .replace('%t', 'TIME')
-            .replace(
-                '%y',
-                UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].cursor ? 'after: \\"' + UserLiveFeed_obj[UserLiveFeedobj_UserVodPos].cursor + '\\",' : ''
-            )
-    );
-}
-
-function UserLiveFeedobj_loadUserVodGetEnd(xmlHttp) {
-    //Main_Log('UserLiveFeedobj_loadUserVodGetEnd ' + xmlHttp.status);
-    if (xmlHttp.status === 200) {
-        UserLiveFeedobj_loadDataBaseVodSuccess(xmlHttp.responseText, UserLiveFeedobj_UserVodPos);
-    } else if (UserLiveFeed_token && (xmlHttp.status === 401 || xmlHttp.status === 403)) {
-        //token expired
-        //Token has change or because is new or because it is invalid because user delete in twitch settings
-        // so callbackFuncOK and callbackFuncNOK must be the same to recheck the token
-
-        if (AddUser_UserHasToken()) {
-            AddCode_validateToken(0);
-        }
-
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserVodPos);
-    } else {
-        UserLiveFeedobj_loadDataError(UserLiveFeedobj_UserVodPos);
-    }
-}
-
-function UserLiveFeedobj_loadDataBaseVodSuccess(responseText, pos) {
-    var response = JSON.parse(responseText),
-        response_items,
-        id,
-        mArray,
-        i = 0,
-        itemsCount = UserLiveFeed_itemsCount[pos],
-        hasData =
-            response.data && response.data.currentUser && response.data.currentUser.followedVideos && response.data.currentUser.followedVideos.edges;
-
-    if (hasData) {
-        if (UserLiveFeed_obj[pos].HasMore) {
-            UserLiveFeed_obj[pos].dataEnded = !response.data.currentUser.followedVideos.pageInfo.hasNextPage;
-        }
-
-        response = response.data.currentUser.followedVideos.edges;
-        response_items = response.length;
-
-        UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
-
-        for (i; i < response_items; i++) {
-            mArray = ScreensObj_VodCellArray(response[i].node, true, response[i].node.game.id, response[i].node.game.displayName);
-            id = mArray[7];
-
-            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id)) {
-                UserLiveFeed_idObject[pos][id] = itemsCount;
-
-                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreateVodFeed(pos, itemsCount, pos + '_' + itemsCount, mArray);
-
-                itemsCount++;
-            }
-        }
-    } else UserLiveFeedobj_Empty(pos);
-
-    UserLiveFeed_itemsCount[pos] = itemsCount;
-
-    if (UserLiveFeed_obj[pos].loadingMore) {
-        UserLiveFeed_obj[pos].loadingMore = false;
-        if (pos === UserLiveFeed_FeedPosX) UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
-    } else {
-        Main_setTimeout(function () {
-            UserLiveFeedobj_SetLastPosition(pos);
-
-            UserLiveFeed_loadDataSuccessFinish(pos);
-        }, 25);
-    }
-}
 //User VOD end
 
-//User VOD history
-function UserLiveFeedobj_ShowUserVodHistory() {
-    UserLiveFeedobj_SetBottomText(UserLiveFeedobj_UserVodHistoryPos - 2);
-
-    if (AddUser_UserIsSet()) {
-        UserLiveFeedobj_ShowFeedCheck(UserLiveFeedobj_UserVodHistoryPos, true);
-    }
-}
-
-function UserLiveFeedobj_HideUserVodHistory() {
-    UserLiveFeed_CheckIfIsLiveSTop();
-    UserLiveFeed_obj[UserLiveFeedobj_UserVodHistoryPos].div.classList.add('hide');
-}
-
-function UserLiveFeedobj_UserVodHistory() {
-    UserLiveFeedobj_StartDefault(UserLiveFeedobj_UserVodHistoryPos);
-
-    var array = Main_values_History_data[AddUser_UsernameArray[0].id].vod;
-
-    array.sort(function (a, b) {
-        return a.date > b.date ? -1 : a.date < b.date ? 1 : 0;
-    });
-
-    var pos = UserLiveFeedobj_UserVodHistoryPos,
-        response = JSON.parse(JSON.stringify(array.slice(0, 100))), // first 100 only
-        len = response.length,
-        response_items = Math.min(len, 100),
-        cell,
-        id,
-        i = 0,
-        itemsCount = UserLiveFeed_itemsCount[pos];
-
-    if (response_items) {
-        for (i; i < response_items; i++) {
-            cell = response[i];
-            id = cell.data[7];
-
-            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id)) {
-                UserLiveFeed_idObject[pos][id] = itemsCount;
-
-                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreateVodFeed(
-                    pos,
-                    itemsCount,
-                    pos + '_' + itemsCount,
-                    cell.data,
-                    cell.date,
-                    cell.watched
-                );
-
-                itemsCount++;
-            }
-        }
-
-        if (!itemsCount) UserLiveFeedobj_Empty(pos);
-    } else UserLiveFeedobj_Empty(pos);
-
-    UserLiveFeed_itemsCount[pos] = itemsCount;
-
-    UserLiveFeedobj_SetLastPosition(pos);
-
-    UserLiveFeed_loadDataSuccessFinish(pos);
-}
 //User VOD history end
 
-function UserLiveFeedobj_loadDataBaseLiveSuccess(responseText, pos, game) {
-    var responseObj = JSON.parse(responseText),
-        itemsCount = UserLiveFeed_itemsCount[pos],
-        response = responseObj[UserLiveFeed_obj[pos].StreamType],
-        total;
-
-    if (pos === UserLiveFeedobj_FeaturedPos) {
-        var hasData = responseObj.data && responseObj.data.featuredStreams;
-
-        response = hasData ? responseObj.data.featuredStreams : [];
-    } else if (UserLiveFeed_obj[pos].useHelix) {
-        UserLiveFeed_obj[pos].cursor = responseObj.pagination.cursor;
-
-        if (!UserLiveFeed_obj[pos].cursor || UserLiveFeed_obj[pos].cursor === '') {
-            UserLiveFeed_obj[pos].dataEnded = true;
-        }
-    } else {
-        total = responseObj._total;
-    }
-
-    if (game) {
-        if (UserLiveFeed_obj[pos].data[game]) {
-            UserLiveFeed_obj[pos].data[game].push.apply(UserLiveFeed_obj[pos].data[game], response);
-        } else {
-            UserLiveFeedobj_backupStartObj(pos, game);
-
-            UserLiveFeed_obj[pos].data[game] = response;
-            UserLiveFeed_obj[pos].backup[game].lastRefresh = new Date().getTime();
-            UserLiveFeed_obj[pos].backup[game].ContentLang = Main_ContentLang;
-        }
-
-        UserLiveFeed_obj[pos].backup[game].data = JSON.parse(JSON.stringify(UserLiveFeed_obj[pos].data[game]));
-    }
-
-    UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, total, pos, itemsCount, game);
-}
-
-function UserLiveFeedobj_loadDataBaseLiveSuccessEnd(response, total, pos, itemsCount, game) {
-    var response_items = response.length,
-        stream,
-        id,
-        mArray,
-        i = 0,
-        isHistory = pos === UserLiveFeedobj_UserHistoryPos,
-        isFeatured = pos === UserLiveFeedobj_FeaturedPos;
-
-    if (response_items) {
-        if (isFeatured) {
-            var sorting = Settings_Obj_default('live_feed_sort');
-
-            var sorting_type1 = UserLiveFeedobj_FeedFeatureSort[sorting][0],
-                sorting_type2 = UserLiveFeedobj_FeedFeatureSort[sorting][1],
-                sorting_direction = UserLiveFeedobj_FeedFeatureSort[sorting][2];
-
-            if (sorting_direction) {
-                //A-Z
-                if (sorting_type1) {
-                    response.sort(function (a, b) {
-                        //a or b stream may be null
-                        if (!a || !b || !a.stream || !b.stream || !a.stream[sorting_type1] || b.stream[sorting_type1]) {
-                            return 0;
-                        }
-                        if (a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]) {
-                            return -1;
-                        }
-                        if (a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]) {
-                            return 1;
-                        }
-                        return 0;
-                    });
-                } else {
-                    response.sort(function (a, b) {
-                        //a or b stream may be null
-                        if (!a || !b || !a.stream || !b.stream) {
-                            return 0;
-                        }
-                        if (a.stream[sorting_type2] < b.stream[sorting_type2]) {
-                            return -1;
-                        }
-                        if (a.stream[sorting_type2] > b.stream[sorting_type2]) {
-                            return 1;
-                        }
-                        return 0;
-                    });
-                }
-            } else {
-                //Z-A
-                if (sorting_type1) {
-                    response.sort(function (a, b) {
-                        //a or b stream may be null
-                        if (!a || !b || !a.stream || !b.stream || !a.stream[sorting_type1] || b.stream[sorting_type1]) {
-                            return 0;
-                        }
-                        if (a.stream[sorting_type1][sorting_type2] > b.stream[sorting_type1][sorting_type2]) {
-                            return -1;
-                        }
-                        if (a.stream[sorting_type1][sorting_type2] < b.stream[sorting_type1][sorting_type2]) {
-                            return 1;
-                        }
-
-                        return 0;
-                    });
-                } else {
-                    response.sort(function (a, b) {
-                        //a or b stream may be null
-                        if (!a || !b || !a.stream || !b.stream) {
-                            return 0;
-                        }
-                        if (a.stream[sorting_type2] > b.stream[sorting_type2]) {
-                            return -1;
-                        }
-                        if (a.stream[sorting_type2] < b.stream[sorting_type2]) {
-                            return 1;
-                        }
-                        return 0;
-                    });
-                }
-            }
-        }
-        var useHelix = UserLiveFeed_obj[pos].useHelix;
-
-        for (i; i < response_items; i++) {
-            if (isFeatured || isHistory) {
-                stream = response[i];
-
-                //stream or stream.stream may be null
-                if (!stream || !stream.stream || !stream.stream.broadcaster) {
-                    continue;
-                }
-
-                id = stream.stream.broadcaster.id;
-            } else {
-                stream = UserLiveFeed_obj[pos].cell(response[i]);
-                id = useHelix ? stream.user_id : stream.channel._id;
-            }
-
-            if (!UserLiveFeed_idObject[pos][id] && (isFeatured || isHistory || ScreensObj_CheckIsMature(stream))) {
-                mArray = isFeatured || isHistory ? ScreensObj_LiveQueryCellArray(stream) : ScreensObj_LiveCellArray(stream);
-
-                if (
-                    isHistory ||
-                    Screens_isNotBlocked(
-                        mArray[14],
-                        pos === UserLiveFeedobj_CurrentGamePos ? null : mArray[18],
-                        pos === UserLiveFeedobj_UserAGamesPos
-                    )
-                ) {
-                    UserLiveFeed_idObject[pos][id] = itemsCount;
-                    UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreatFeed(pos, itemsCount, pos + '_' + itemsCount, mArray);
-                    itemsCount++;
-                }
-            }
-        }
-    }
-
-    UserLiveFeed_itemsCount[pos] = itemsCount;
-
-    UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, total, response_items);
-
-    if (response_items && game) {
-        UserLiveFeedobj_loadDataBaseLiveBackup(pos, game);
-    }
-}
-
-function UserLiveFeedobj_backupStartObj(pos, game) {
-    if (!UserLiveFeed_obj[pos].backup[game]) {
-        UserLiveFeed_obj[pos].backup[game] = {};
-    }
-}
-
-function UserLiveFeedobj_loadDataBaseLiveBackup(pos, game) {
-    UserLiveFeedobj_backupStartObj(pos, game);
-
-    UserLiveFeed_obj[pos].backup[game].idObject = JSON.parse(JSON.stringify(UserLiveFeed_idObject[pos]));
-    UserLiveFeed_obj[pos].backup[game].DataObj = JSON.parse(JSON.stringify(UserLiveFeed_DataObj[pos]));
-    UserLiveFeed_obj[pos].backup[game].cell = Main_Slice(UserLiveFeed_cell[pos]);
-}
-
-function UserLiveFeedobj_loadDataBaseLiveSuccessFinish(pos, total, response_items) {
-    if (UserLiveFeed_obj[pos].HasMore) {
-        UserLiveFeed_obj[pos].offset = UserLiveFeed_cell[pos].length;
-        UserLiveFeed_obj[pos].MaxOffset = total;
-
-        if (!response_items) {
-            UserLiveFeed_obj[pos].dataEnded = true;
-        } else if (UserLiveFeed_obj[pos].MaxOffset === null || typeof UserLiveFeed_obj[pos].MaxOffset === 'undefined') {
-            if (response_items < 90) {
-                UserLiveFeed_obj[pos].dataEnded = true;
-            }
-        } else {
-            if (UserLiveFeed_obj[pos].offset >= total) UserLiveFeed_obj[pos].dataEnded = true;
-        }
-    } else {
-        UserLiveFeedobj_AddBanner(pos);
-    }
-
-    if (!UserLiveFeed_itemsCount[pos]) {
-        if (
-            Settings_Obj_default('loadAll_lang') &&
-            UserLiveFeed_obj[pos].hasAllLang &&
-            !UserLiveFeed_obj[pos].LoadAllLangForced &&
-            Main_ContentLang !== ''
-        ) {
-            UserLiveFeed_obj[pos].cursor = null;
-            UserLiveFeed_obj[pos].load(true);
-            return;
-        } else {
-            UserLiveFeedobj_Empty(pos);
-        }
-    }
-
-    if (UserLiveFeed_obj[pos].loadingMore) {
-        UserLiveFeed_obj[pos].loadingMore = false;
-
-        if (pos === UserLiveFeed_FeedPosX) {
-            UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
-        }
-    } else {
-        Main_setTimeout(function () {
-            UserLiveFeedobj_SetLastPosition(pos);
-
-            UserLiveFeed_loadDataSuccessFinish(pos);
-        }, 25);
-    }
-
-    if (UserLiveFeed_obj[pos].LoadAllLangForced && UserLiveFeed_isPreviewShowing() && pos === UserLiveFeed_FeedPosX) {
-        Play_showWarningMiddleDialog(STR_LOAD_ALL_LANG_WARNING, 3000);
-    }
-}
-function UserLiveFeedobj_AddBanner() {
-    return null;
-}
 //Base video fun end
 
-//Base game fun
-function UserLiveFeedobj_loadDataBaseGamesSuccess(responseText, pos, type) {
-    var responseObj = JSON.parse(responseText),
-        itemsCount = UserLiveFeed_itemsCount[pos],
-        response = responseObj[type],
-        total,
-        hasData;
-
-    if (pos === UserLiveFeedobj_UserGamesPos) {
-        hasData = responseObj.data && responseObj.data.user && responseObj.data.user.followedGames && responseObj.data.user.followedGames.nodes;
-
-        response = hasData ? response.user.followedGames.nodes : [];
-    } else if (UserLiveFeed_obj[pos].isQuery) {
-        hasData = responseObj.data && responseObj.data.games && responseObj.data.games.edges;
-
-        if (hasData) {
-            UserLiveFeed_obj[pos].dataEnded = !responseObj.data.games.pageInfo.hasNextPage;
-
-            response = responseObj.data.games.edges;
-
-            UserLiveFeed_obj[pos].cursor = response && response && response.length ? response[response.length - 1].cursor : null;
-
-            var i = 0,
-                len = response.length;
-
-            for (i; i < len; i++) {
-                response[i] = response[i].node;
-            }
-        } else {
-            UserLiveFeed_obj[pos].dataEnded = true;
-            UserLiveFeed_obj[pos].cursor = null;
-        }
-    }
-
-    UserLiveFeedobj_loadDataGamesSuccessEnd(response, total, pos, itemsCount);
-}
-
-function UserLiveFeedobj_loadDataGamesSuccessEnd(response, total, pos, itemsCount) {
-    var response_items = response.length,
-        cell,
-        game,
-        i = 0,
-        isUserGames = pos === UserLiveFeedobj_UserGamesPos;
-
-    if (response_items) {
-        if (isUserGames) {
-            response.sort(function (a, b) {
-                if (!a || !b) {
-                    return 0;
-                }
-                if (a.displayName < b.displayName) {
-                    return -1;
-                }
-                if (a.displayName > b.displayName) {
-                    return 1;
-                }
-                return 0;
-            });
-        }
-
-        for (i; i < response_items; i++) {
-            cell = response[i];
-            game = cell;
-            if (!game) {
-                continue;
-            }
-            var id_cell = game.id;
-            var isNotBlocked = Screens_isNotBlocked(null, id_cell, isUserGames);
-
-            if (!UserLiveFeed_idObject[pos].hasOwnProperty(id_cell) && isNotBlocked) {
-                UserLiveFeed_idObject[pos][id_cell] = itemsCount;
-
-                UserLiveFeed_cell[pos][itemsCount] = UserLiveFeedobj_CreatGameFeed(pos, itemsCount, pos + '_' + itemsCount, [
-                    game.displayName, //0
-                    (cell.channelsCount ? Main_formatNumber(cell.channelsCount) : 0) +
-                        STR_SPACE_HTML +
-                        STR_CHANNELS +
-                        STR_BR +
-                        STR_FOR +
-                        (cell.viewersCount ? Main_formatNumber(cell.viewersCount) : 0) +
-                        STR_SPACE_HTML +
-                        Main_GetViewerStrings(cell.viewersCount ? cell.viewersCount : 0), //1
-                    id_cell, //2
-                    game.boxArtURL //3
-                ]);
-
-                itemsCount++;
-            }
-        }
-    } else UserLiveFeedobj_Empty(pos);
-
-    UserLiveFeed_itemsCount[pos] = itemsCount;
-
-    if (UserLiveFeed_obj[pos].loadingMore) {
-        UserLiveFeed_obj[pos].loadingMore = false;
-        if (pos === UserLiveFeed_FeedPosX) UserLiveFeed_CounterDialog(UserLiveFeed_FeedPosY[pos], UserLiveFeed_itemsCount[pos]);
-    } else {
-        Main_setTimeout(function () {
-            UserLiveFeedobj_SetLastPosition(pos);
-
-            UserLiveFeed_loadDataSuccessFinish(pos);
-        }, 25);
-    }
-}
 //Base game fun end
-
-function UserLiveFeedobj_CheckOffset(pos) {
-    if (
-        UserLiveFeed_obj[pos].offset >= 900 ||
-        (UserLiveFeed_obj[pos].MaxOffset !== null &&
-            typeof UserLiveFeed_obj[pos].MaxOffset !== 'undefined' &&
-            UserLiveFeed_obj[pos].offset &&
-            UserLiveFeed_obj[pos].offset + 100 > UserLiveFeed_obj[pos].MaxOffset)
-    ) {
-        UserLiveFeed_obj[pos].dataEnded = true;
-    }
-}
 
 /*
  * Copyright (c) 2017–present Felipe de Leon <fglfgl27@gmail.com>
@@ -47386,6 +47620,7 @@ var Users_Lang = '';
 //Variable initialization end
 
 function Users_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     if (!Users_ids) {
         Users_ids = [
             Main_Users + '_thumbdiv_', //0

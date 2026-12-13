@@ -47,6 +47,7 @@ var ChannelContent_allowMature;
 //Variable initialization end
 
 function ChannelContent_init() {
+    if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
     Main_values.Main_CenterLablesVectorPos = 1;
     Main_values.Main_Go = Main_ChannelContent;
 
@@ -212,7 +213,7 @@ function ChannelContent_setFollow() {
     if (AddCode_IsFollowing) {
         Main_innerHTML(
             'channel_content_titley_2',
-            '<i class="icon-heart" style="color: #6441a4; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOWING
+            '<i class="icon-heart" style="color: #9146FF; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOWING
         );
     } else {
         Main_innerHTML(

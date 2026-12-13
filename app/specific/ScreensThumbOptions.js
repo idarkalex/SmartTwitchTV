@@ -242,7 +242,7 @@ function Screens_ThumbOption_UpdateFollow(key, FollowState) {
     Main_textContent(Screens_ThumbFollowCheckName, name);
 
     if (FollowState) {
-        Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart', STR_FOLLOWING, '#6441a4');
+        Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart', STR_FOLLOWING, '#9146FF');
     } else {
         Main_IconLoad('dialog_thumb_opt_val_2', 'icon-heart-o', STR_FOLLOW);
     }

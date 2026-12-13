@@ -25,8 +25,8 @@ var SettingsColor_DefaultColors = [
         //Default
         'rgba(0,0,0,0)', //background (transparent)
         'rgba(255,255,255,1)', //TextColor
-        'rgba(145,70,255,1)', //border (Twitch purple #9146FF)
-        'rgba(123,47,247,1)' //progressColor (#7B2FF7)
+        'rgba(255,255,255,1)', //border (Apple TV white focus)
+        'rgba(145,70,255,1)' //progressColor (Twitch accent #9146FF)
     ],
     [], //Custom
     [

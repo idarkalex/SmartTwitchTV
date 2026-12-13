@@ -262,15 +262,17 @@ function Play_UpdateVideoStatusGetProxy() {
         str += PROXY_SERVICE_STATUS;
     }
 
-    var len = Main_LogBuffer.length;
-    if (len > 0) {
-        var start = Math.max(0, len - 6);
-        for (var i = start; i < len; i++) {
-            var logLine = Main_LogBuffer[i];
-            var lastSpace = logLine.lastIndexOf(' ');
-            if (lastSpace > 40) logLine = logLine.substring(0, lastSpace);
-            if (logLine.length > 55) logLine = logLine.substring(0, 55) + '…';
-            str += STR_BR + '<span style="color:#CCC;font-size:85%">' + logLine + '</span>';
+    if (Play_Status_Visible === 1) {
+        var len = Main_LogBuffer.length;
+        if (len > 0) {
+            var start = Math.max(0, len - 6);
+            for (var i = start; i < len; i++) {
+                var logLine = Main_LogBuffer[i];
+                var lastSpace = logLine.lastIndexOf(' ');
+                if (lastSpace > 40) logLine = logLine.substring(0, lastSpace);
+                if (logLine.length > 55) logLine = logLine.substring(0, 55) + '…';
+                str += STR_BR + '<span style="color:#CCC;font-size:85%">' + logLine + '</span>';
+            }
         }
     }
 
