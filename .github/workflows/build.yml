@@ -33,6 +33,16 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x apk/gradlew
 
+      - name: Set up Node.js for web assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync web assets into APK
+        run: |
+          npm install -g uglify-js html-minifier crass
+          node release/scripts/sync-apk.js
+
       - name: Build Release APK
         working-directory: apk
         run: ./gradlew assembleRelease --no-daemon
