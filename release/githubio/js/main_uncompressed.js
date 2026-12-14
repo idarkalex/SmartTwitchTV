@@ -3319,10 +3319,10 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 400, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v400/SmartTV_twitch__400.apk',
+    publishVersionCode: 401, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v401/SmartTV_twitch__401.apk',
     WebVersion: 'December 14 2026',
-    WebTag: 747, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 748, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
         {
             title: 'December 14 2026',
@@ -13280,7 +13280,7 @@ function Main_ReStartScreens(preventRefresh) {
 function Main_SwitchScreen(removekey, preventRefresh) {
     //Main_Log('Main_SwitchScreen removekey ' + removekey + ' Main_Go ' + Main_values.Main_Go);
 
-    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserHasToken()) {
+    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserIsSet()) {
         Main_ShowLoginLanding();
         return;
     }
@@ -15297,6 +15297,7 @@ function Main_ShowLoginLanding() {
     var el = Main_getElementById('login_landing');
     if (!el) return;
 
+    Main_HideLoadDialog();
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
     Main_HideElement('home_scroll');
@@ -30621,7 +30622,7 @@ function Screens_first_init() {
         Main_ShowElementWithEle(ScreenObj[Main_Live].ScrollDoc);
     }
 
-    if (!AddUser_UserHasToken()) {
+    if (!AddUser_UserIsSet()) {
         Main_values.Play_WasPlaying = 0;
         Main_values.Main_Go = Main_Home;
         Main_ShowLoginLanding();

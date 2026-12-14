@@ -242,7 +242,7 @@ function Screens_first_init() {
         Main_ShowElementWithEle(ScreenObj[Main_Live].ScrollDoc);
     }
 
-    if (!AddUser_UserHasToken()) {
+    if (!AddUser_UserIsSet()) {
         Main_values.Play_WasPlaying = 0;
         Main_values.Main_Go = Main_Home;
         Main_ShowLoginLanding();

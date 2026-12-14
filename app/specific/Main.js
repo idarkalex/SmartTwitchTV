@@ -245,7 +245,7 @@ function Main_ReStartScreens(preventRefresh) {
 function Main_SwitchScreen(removekey, preventRefresh) {
     //Main_Log('Main_SwitchScreen removekey ' + removekey + ' Main_Go ' + Main_values.Main_Go);
 
-    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserHasToken()) {
+    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserIsSet()) {
         Main_ShowLoginLanding();
         return;
     }

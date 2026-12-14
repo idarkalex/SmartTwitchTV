@@ -116,6 +116,7 @@ function Main_ShowLoginLanding() {
     var el = Main_getElementById('login_landing');
     if (!el) return;
 
+    Main_HideLoadDialog();
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
     Main_HideElement('home_scroll');
