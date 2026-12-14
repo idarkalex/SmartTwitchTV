@@ -70,7 +70,7 @@ function Main_CheckUpdate(forceUpdate) {
         if (Main_A_includes_B(window.location.href, 'https://idarkalex.github.io')) {
             Main_Log('[UPDATE] Fetching version.json from github.io');
             BaseXmlHttpGet(
-                'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json',
+                'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json?t=' + Date.now(),
                 Main_CheckUpdateResult,
                 Main_CheckUpdateFail
             );

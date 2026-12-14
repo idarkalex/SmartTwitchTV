@@ -405,7 +405,7 @@ function AddUser_SaveNewUser(responseText) {
         Users_Userlastadded = AddUser_Username.id;
         Users_ShowAuthentication = false;
         AddUser_exit();
-        Main_values.Main_Go = Main_Users;
+        Main_values.Main_Go = AddUser_UsernameArray.length === 1 ? Main_Home : Main_Users;
         Main_HideLoadDialog();
         if (AddUser_UsernameArray.length === 1) {
             AddUser_SaveNewUserRefreshTokens(0);

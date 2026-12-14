@@ -3319,10 +3319,10 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 399, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v399/SmartTV_twitch__399.apk',
+    publishVersionCode: 400, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v400/SmartTV_twitch__400.apk',
     WebVersion: 'December 14 2026',
-    WebTag: 746, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 747, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
         {
             title: 'December 14 2026',
@@ -4255,7 +4255,7 @@ function AddUser_SaveNewUser(responseText) {
         Users_Userlastadded = AddUser_Username.id;
         Users_ShowAuthentication = false;
         AddUser_exit();
-        Main_values.Main_Go = Main_Users;
+        Main_values.Main_Go = AddUser_UsernameArray.length === 1 ? Main_Home : Main_Users;
         Main_HideLoadDialog();
         if (AddUser_UsernameArray.length === 1) {
             AddUser_SaveNewUserRefreshTokens(0);
@@ -15341,7 +15341,7 @@ function Main_LandingActivate() {
         Main_values.Main_Before = Main_Home;
         AddUser_init();
     } else {
-        if (typeof GDriveCanDoBackup === 'function' && GDriveCanDoBackup()) {
+        if (typeof GDriveConfig !== 'undefined' && GDriveConfig.refreshToken) {
             GDriveBackupAndSync();
         } else {
             Settings_DialogAddBackupAccount();
@@ -15350,6 +15350,7 @@ function Main_LandingActivate() {
 }
 
 function Main_LandingKeyFun(event) {
+    if (Main_isElementShowing('dialog_setting') || Main_isElementShowing('main_dialog_exit')) return;
     if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
         event.preventDefault();
         return;
@@ -16595,7 +16596,7 @@ function Main_CheckUpdate(forceUpdate) {
         if (Main_A_includes_B(window.location.href, 'https://idarkalex.github.io')) {
             Main_Log('[UPDATE] Fetching version.json from github.io');
             BaseXmlHttpGet(
-                'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json',
+                'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json?t=' + Date.now(),
                 Main_CheckUpdateResult,
                 Main_CheckUpdateFail
             );

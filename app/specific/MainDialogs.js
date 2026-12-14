@@ -160,7 +160,7 @@ function Main_LandingActivate() {
         Main_values.Main_Before = Main_Home;
         AddUser_init();
     } else {
-        if (typeof GDriveCanDoBackup === 'function' && GDriveCanDoBackup()) {
+        if (typeof GDriveConfig !== 'undefined' && GDriveConfig.refreshToken) {
             GDriveBackupAndSync();
         } else {
             Settings_DialogAddBackupAccount();
@@ -169,6 +169,7 @@ function Main_LandingActivate() {
 }
 
 function Main_LandingKeyFun(event) {
+    if (Main_isElementShowing('dialog_setting') || Main_isElementShowing('main_dialog_exit')) return;
     if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
         event.preventDefault();
         return;
