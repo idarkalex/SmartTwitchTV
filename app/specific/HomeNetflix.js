@@ -46,6 +46,7 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
 var HomeNetflix_backTimer = null;
 var HomeNetflix_lastCardEl = null;
@@ -103,6 +104,7 @@ function HomeNetflix_init_fun() {
     HomeNetflix_userMoved = false;
     Main_values.Main_Go = Main_Home;
     Main_values.Main_Before = Main_GoBefore;
+    HomeNetflix_opening = false;
 
     // Single active handler (stock invariant): remove every other screen's
     // key handlers — the boot preload / welcome dismissal can leave
@@ -681,6 +683,8 @@ function HomeNetflix_schedulePreview(item, type) {
 
 function HomeNetflix_onPreviewResult(StreamData, x, y) {
     if (
+        HomeNetflix_opening ||
+        Play_isOn ||
         Main_isStopped ||
         !Main_IsOn_OSInterface ||
         Main_values.Main_Go !== Main_Home ||
@@ -932,8 +936,11 @@ function HomeNetflix_openFocused() {
     var id = ri + '_' + HomeNetflix_cols[ri];
     var type = HomeNetflix_rows[ri].type;
 
-    var isSameLivePreview = type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14];
-    HomeNetflix_stopPreview(Boolean(isSameLivePreview));
+    HomeNetflix_opening = true;
+    var videoBox = document.getElementById('home_hero_video');
+    var isPreviewPlaying = videoBox && videoBox.classList.contains('home_hero_playing');
+    var isSameLivePreview = Boolean(isPreviewPlaying && type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14]);
+    HomeNetflix_stopPreview(isSameLivePreview);
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (typeof Main_HideWelcomeDialog === 'function') Main_HideWelcomeDialog();
 

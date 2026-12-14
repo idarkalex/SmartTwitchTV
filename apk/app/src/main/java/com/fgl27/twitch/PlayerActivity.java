@@ -2741,13 +2741,15 @@ public class PlayerActivity extends Activity {
             runOnUiThread(() -> {
                 boolean startPlayer = PlayerObj[0].player == null || !PlayerObj[0].isScreenPreview;
 
+                if (position == 0) {
+                    PlayerObj[0].playerView.setLayoutParams(PlayerViewDefaultSize);
+                }
+
                 if (startPlayer) {
                     if (position == 1) {
                         PicturePicture = true;
                         //Call this always before starting the player
                         ResetPPView();
-                    } else if (position == 0) {
-                        PlayerObj[0].playerView.setLayoutParams(PlayerViewDefaultSize);
                     }
 
                     VideoWebHolder.bringChildToFront(mWebView);
@@ -3142,6 +3144,9 @@ public class PlayerActivity extends Activity {
         @JavascriptInterface
         public void StartSidePanelPlayer(String uri, String mainPlaylistString) {
             runOnUiThread(() -> {
+                if (PlayerObj[0].player != null && !PlayerObj[0].isScreenPreview) {
+                    return;
+                }
                 PlayerObj[0].mediaSources = Tools.buildMediaSource(
                     Uri.parse(uri),
                     mWebViewContext,
@@ -3174,6 +3179,9 @@ public class PlayerActivity extends Activity {
             boolean bigger
         ) {
             runOnUiThread(() -> {
+                if (PlayerObj[0].player != null && !PlayerObj[0].isScreenPreview) {
+                    return;
+                }
                 PlayerObj[0].mediaSources = Tools.buildMediaSource(
                     Uri.parse(uri),
                     mWebViewContext,

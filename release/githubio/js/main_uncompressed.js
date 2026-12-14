@@ -3319,10 +3319,10 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 402, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v402/SmartTV_twitch__402.apk',
+    publishVersionCode: 403, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v403/SmartTV_twitch__403.apk',
     WebVersion: 'December 14 2026',
-    WebTag: 749, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 750, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
         {
             title: 'December 14 2026',
@@ -12040,6 +12040,7 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
 var HomeNetflix_backTimer = null;
 var HomeNetflix_lastCardEl = null;
@@ -12097,6 +12098,7 @@ function HomeNetflix_init_fun() {
     HomeNetflix_userMoved = false;
     Main_values.Main_Go = Main_Home;
     Main_values.Main_Before = Main_GoBefore;
+    HomeNetflix_opening = false;
 
     // Single active handler (stock invariant): remove every other screen's
     // key handlers — the boot preload / welcome dismissal can leave
@@ -12675,6 +12677,8 @@ function HomeNetflix_schedulePreview(item, type) {
 
 function HomeNetflix_onPreviewResult(StreamData, x, y) {
     if (
+        HomeNetflix_opening ||
+        Play_isOn ||
         Main_isStopped ||
         !Main_IsOn_OSInterface ||
         Main_values.Main_Go !== Main_Home ||
@@ -12926,8 +12930,11 @@ function HomeNetflix_openFocused() {
     var id = ri + '_' + HomeNetflix_cols[ri];
     var type = HomeNetflix_rows[ri].type;
 
-    var isSameLivePreview = type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14];
-    HomeNetflix_stopPreview(Boolean(isSameLivePreview));
+    HomeNetflix_opening = true;
+    var videoBox = document.getElementById('home_hero_video');
+    var isPreviewPlaying = videoBox && videoBox.classList.contains('home_hero_playing');
+    var isSameLivePreview = Boolean(isPreviewPlaying && type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14]);
+    HomeNetflix_stopPreview(isSameLivePreview);
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (typeof Main_HideWelcomeDialog === 'function') Main_HideWelcomeDialog();
 
