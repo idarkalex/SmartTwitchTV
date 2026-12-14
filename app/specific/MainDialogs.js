@@ -170,7 +170,7 @@ function Main_LandingActivate() {
 }
 
 function Main_LandingKeyFun(event) {
-    if (Main_isElementShowing('dialog_setting') || Main_isElementShowing('main_dialog_exit')) return;
+    if (Main_isElementShowing('dialog_settings') || Main_isElementShowing('main_dialog_exit')) return;
     if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
         event.preventDefault();
         return;

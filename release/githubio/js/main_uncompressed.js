@@ -3319,10 +3319,10 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 401, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v401/SmartTV_twitch__401.apk',
+    publishVersionCode: 402, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v402/SmartTV_twitch__402.apk',
     WebVersion: 'December 14 2026',
-    WebTag: 748, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 749, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
         {
             title: 'December 14 2026',
@@ -15351,7 +15351,7 @@ function Main_LandingActivate() {
 }
 
 function Main_LandingKeyFun(event) {
-    if (Main_isElementShowing('dialog_setting') || Main_isElementShowing('main_dialog_exit')) return;
+    if (Main_isElementShowing('dialog_settings') || Main_isElementShowing('main_dialog_exit')) return;
     if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
         event.preventDefault();
         return;
