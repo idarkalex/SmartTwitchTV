@@ -46,6 +46,8 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_backArmed = false;
+var HomeNetflix_backTimer = null;
 var HomeNetflix_lastCardEl = null;
 var HomeNetflix_lastRowEl = null;
 var HomeNetflix_scrollH = 0;
@@ -115,13 +117,14 @@ function HomeNetflix_init_fun() {
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
     if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
+    if (typeof Screens_LoadPreviewSTop === 'function') Screens_LoadPreviewSTop();
     Main_ShowElementWithEle(ScreenObj[Main_Home].ScrollDoc);
     document.body.classList.add('home_active');
 
     var titles = [
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_LIVE,
-        (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_VIDEOS,
-        typeof STR_POPULAR !== 'undefined' ? STR_POPULAR : 'Populares',
+        'Últimos VODs seguidos',
+        AddUser_UserHasToken() ? 'VODs seguidos populares (14 días)' : 'VODs populares (14 días)',
         STR_LIVE,
         STR_GAMES,
         STR_CLIPS
@@ -233,7 +236,7 @@ function HomeNetflix_loadAll() {
             gamesQuery.replace('%y', '')
         );
     }
-    if (typeof topVodQuery !== 'undefined') {
+    if (typeof topVodQuery !== 'undefined' && (!AddUser_UserHasToken() || typeof userVodQuery === 'undefined')) {
         FullxmlHttpGet(
             PlayClip_BaseUrl,
             Play_base_backup_headers_Array,
@@ -349,28 +352,53 @@ function HomeNetflix_onFollowingVodError() {
     HomeNetflix_rows[1].items = [];
     var r1 = document.getElementById('home_row_1');
     if (r1) r1.style.display = 'none';
+    if (typeof topVodQuery !== 'undefined') {
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            HomeNetflix_onVod,
+            HomeNetflix_onError,
+            'home_vods',
+            null,
+            'POST',
+            topVodQuery.replace('%a', 'ARCHIVE').replace('%l', '')
+        );
+    }
 }
 
 function HomeNetflix_onFollowingVod(res) {
     var d = HomeNetflix_parseResponse(res);
     var items = [];
+    var recent = [];
+    var cutoff = Date.now() - 14 * 86400000;
     if (d && d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
         var edges = d.data.currentUser.followedVideos.edges;
-        for (var i = 0; i < edges.length && items.length < 24; i++) {
+        for (var i = 0; i < edges.length; i++) {
             if (!edges[i].node || !edges[i].node.game) continue;
             var arr = ScreensObj_VodCellArray(edges[i].node, true, edges[i].node.game.id, edges[i].node.game.displayName);
-            items.push({
+            var item = {
                 data: arr,
                 thumb: arr[0],
-                name: arr[10],
-                title: arr[1],
-                sub: arr[3],
+                name: arr[1],
+                title: arr[10],
+                sub: arr[10] + (arr[3] ? ' · ' + arr[3] : ''),
                 badge: HomeNetflix_formatDuration(arr[11])
-            });
+            };
+            items.push(item);
+            var createdMs = arr[12] ? Date.parse(arr[12]) : 0;
+            if (createdMs && createdMs >= cutoff) recent.push(item);
         }
     }
-    HomeNetflix_rows[1].items = items;
+    HomeNetflix_rows[1].items = items.slice(0, 24);
     HomeNetflix_finishRow(1);
+
+    var popPool = recent.length >= 4 ? recent.slice() : items.slice();
+    popPool.sort(function (a, b) {
+        return (b.data[13] || 0) - (a.data[13] || 0);
+    });
+    HomeNetflix_rows[2].items = popPool.slice(0, 24);
+    HomeNetflix_onError();
+    HomeNetflix_finishRow(2);
 }
 
 function HomeNetflix_onLiveParsed(responseObj) {
@@ -447,22 +475,31 @@ function HomeNetflix_onGames(res) {
 
 function HomeNetflix_onVod(res) {
     var d = HomeNetflix_parseResponse(res);
-    var items = [];
+    var recent = [];
+    var all = [];
+    var cutoff = Date.now() - 14 * 86400000;
     if (d && d.data && d.data.games && d.data.games.edges) {
         var nodes = ScreensObj_FormatTopClipVod(d.data.games.edges, 'videos');
-        for (var i = 0; i < nodes.length && items.length < 24; i++) {
+        for (var i = 0; i < nodes.length; i++) {
             var arr = ScreensObj_VodCellArray(nodes[i], true);
-            items.push({
+            var item = {
                 data: arr,
                 thumb: arr[0],
-                name: arr[10],
-                title: arr[1],
-                sub: arr[3],
+                name: arr[1],
+                title: arr[10],
+                sub: arr[10] + (arr[3] ? ' · ' + arr[3] : ''),
                 badge: HomeNetflix_formatDuration(arr[11])
-            });
+            };
+            all.push(item);
+            var createdMs = arr[12] ? Date.parse(arr[12]) : 0;
+            if (createdMs && createdMs >= cutoff) recent.push(item);
         }
     }
-    HomeNetflix_rows[2].items = items;
+    var pool = recent.length >= 6 ? recent : all;
+    pool.sort(function (a, b) {
+        return (b.data[13] || 0) - (a.data[13] || 0);
+    });
+    HomeNetflix_rows[2].items = pool.slice(0, 24);
     HomeNetflix_onError();
     HomeNetflix_finishRow(2);
 }
@@ -601,14 +638,20 @@ function HomeNetflix_renderFollowingSummary() {
     box.style.display = '';
 }
 
-function HomeNetflix_stopPreview() {
+function HomeNetflix_stopPreview(keepPreviewPlayer) {
     HomeNetflix_previewTimer = Main_clearTimeout(HomeNetflix_previewTimer);
     HomeNetflix_previewSeq++;
     var videoBox = document.getElementById('home_hero_video');
     if (videoBox) videoBox.classList.remove('home_hero_playing');
-    if (Main_IsOn_OSInterface) {
-        OSInterface_ClearFeedPlayer();
-        OSInterface_BringWebViewToFront();
+    if (!keepPreviewPlayer) {
+        Play_PreviewId = null;
+        Play_PreviewURL = null;
+        Play_PreviewResponseText = null;
+        if (Main_IsOn_OSInterface) {
+            OSInterface_ClearSidePanelPlayer();
+            OSInterface_ClearFeedPlayer();
+            OSInterface_BringWebViewToFront();
+        }
     }
 }
 
@@ -739,7 +782,7 @@ function HomeNetflix_ensureRowVisible() {
     var viewH = Math.max(rowsEl.clientHeight, 920);
     if (!HomeNetflix_scrollH) HomeNetflix_scrollH = inner.scrollHeight;
     var maxY = Math.max(0, HomeNetflix_scrollH - viewH + 40);
-    var y = Math.max(0, Math.min(rowEl.offsetTop - 16, maxY));
+    var y = Math.max(0, Math.min(rowEl.offsetTop + 4, maxY));
     inner.style.transform = 'translateY(' + -y + 'px)';
 }
 
@@ -889,7 +932,8 @@ function HomeNetflix_openFocused() {
     var id = ri + '_' + HomeNetflix_cols[ri];
     var type = HomeNetflix_rows[ri].type;
 
-    HomeNetflix_stopPreview();
+    var isSameLivePreview = type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14];
+    HomeNetflix_stopPreview(Boolean(isSameLivePreview));
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (typeof Main_HideWelcomeDialog === 'function') Main_HideWelcomeDialog();
 
@@ -925,10 +969,12 @@ function HomeNetflix_key_fun(event) {
 
     switch (event.keyCode) {
         case KEY_RIGHT:
+            HomeNetflix_resetBack();
             HomeNetflix_move(1);
             event.preventDefault();
             break;
         case KEY_LEFT:
+            HomeNetflix_resetBack();
             if (HomeNetflix_focusHero || HomeNetflix_cols[HomeNetflix_focusRow] === 0) {
                 HomeNetflix_stopPreview();
                 Main_removeEventListener('keydown', HomeNetflix_key_fun);
@@ -939,18 +985,22 @@ function HomeNetflix_key_fun(event) {
             event.preventDefault();
             break;
         case KEY_DOWN:
+            HomeNetflix_resetBack();
             HomeNetflix_moveRow(1);
             event.preventDefault();
             break;
         case KEY_UP:
+            HomeNetflix_resetBack();
             HomeNetflix_moveRow(-1);
             event.preventDefault();
             break;
         case KEY_PG_DOWN:
+            HomeNetflix_resetBack();
             HomeNetflix_jumpRow(1);
             event.preventDefault();
             break;
         case KEY_PG_UP:
+            HomeNetflix_resetBack();
             HomeNetflix_jumpRow(-1);
             event.preventDefault();
             break;
@@ -960,15 +1010,31 @@ function HomeNetflix_key_fun(event) {
         case KEY_PLAY:
         case KEY_PLAYPAUSE:
         case KEY_KEYBOARD_SPACE:
+            HomeNetflix_resetBack();
             HomeNetflix_openFocused();
             event.preventDefault();
             break;
         case KEY_KEYBOARD_BACKSPACE:
         case KEY_RETURN:
-            HomeNetflix_exit_fun();
-            Main_values.Main_Go = Main_Live;
-            ScreenObj[Main_Live].init_fun();
+            if (HomeNetflix_backArmed) {
+                HomeNetflix_resetBack();
+                HomeNetflix_stopPreview();
+                if (Main_IsOn_OSInterface) OSInterface_mclose(false);
+            } else {
+                HomeNetflix_backArmed = true;
+                HomeNetflix_backTimer = Main_setTimeout(HomeNetflix_resetBack, 2500, HomeNetflix_backTimer);
+                if (Main_IsOn_OSInterface) {
+                    OSInterface_showToast('Pulsa Atrás de nuevo para salir');
+                } else if (typeof Main_showWarningDialog === 'function') {
+                    Main_showWarningDialog('Pulsa Atrás de nuevo para salir', 2500);
+                }
+            }
             event.preventDefault();
             break;
     }
+}
+
+function HomeNetflix_resetBack() {
+    HomeNetflix_backArmed = false;
+    HomeNetflix_backTimer = Main_clearTimeout(HomeNetflix_backTimer);
 }

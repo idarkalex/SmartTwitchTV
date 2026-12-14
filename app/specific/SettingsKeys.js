@@ -28,17 +28,24 @@ function Settings_Do_ScrollUp(docId) {
 }
 
 function Settings_ScrollTable() {
-    var scrolPos = 14,
-        offset = 1, //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
-        localPos = Settings_cursorY - Settings_PaneStarts[Settings_Pane];
+    var doc = Main_getElementById('settings_main');
+    if (!doc) return;
+    var focused = doc.querySelector('.settings_div_focus');
+    if (!focused) return;
 
-    if (Settings_CurY < localPos && localPos === scrolPos + offset) {
-        Settings_ScrollDown();
-    } else if (Settings_CurY > localPos && localPos === scrolPos - 1 + offset) {
-        Settings_ScrollUp();
+    var docRect = doc.getBoundingClientRect();
+    var elRect = focused.getBoundingClientRect();
+    var pad = 48;
+
+    if (elRect.top < docRect.top + pad) {
+        var targetUp = Math.max(0, doc.scrollTop + (elRect.top - docRect.top) - pad);
+        if (Settings_Obj_default('app_animations')) scrollTo(doc, targetUp, 160);
+        else doc.scrollTop = targetUp;
+    } else if (elRect.bottom > docRect.bottom - pad) {
+        var targetDown = doc.scrollTop + (elRect.bottom - docRect.bottom) + pad;
+        if (Settings_Obj_default('app_animations')) scrollTo(doc, targetDown, 160);
+        else doc.scrollTop = targetDown;
     }
-
-    Settings_CurY = localPos;
 }
 
 function Settings_ScrollTableReset() {

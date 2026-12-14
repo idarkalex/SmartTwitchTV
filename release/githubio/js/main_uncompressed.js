@@ -2484,7 +2484,7 @@ function es_ESLang() {
     STR_MS = 'Ms';
     STR_HR = 'Hr';
     STR_SOURCE = 'Fuente';
-    STR_TWITCH_TV = 'Cliente SmartTV para Twitch';
+    STR_TWITCH_TV = 'TwitchPlus';
     STR_CLOSE_THIS = 'Presione Regresar o Enter para cerrar este.';
     STR_CLOSE_THIS2 = 'Presione regresar para cerrar esto.';
     STR_CLOSE_THIS3 = 'Presione volver para mostrar el cuadro de diálogo de actualización o enter para cerrar este.';
@@ -3319,11 +3319,22 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 398, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v398/SmartTV_twitch__398.apk',
-    WebVersion: 'December 13 2026',
-    WebTag: 745, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    publishVersionCode: 399, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v399/SmartTV_twitch__399.apk',
+    WebVersion: 'December 14 2026',
+    WebTag: 746, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 14 2026',
+            changes: [
+                'Rebranded app to TwitchPlus with new Play Store icon and Android TV banner',
+                'Home set as default primary screen with double-tap Back to minimize',
+                'Added login landing page (Twitch or Google Drive restore) replacing guest mode',
+                'Home VOD rows: followed latest VODs and followed popular VODs (14 days) with channel names',
+                'Redesigned Updates & Changelog modal, HUD tooltips, exit toast and Settings scroll',
+                'Fixed fullscreen player black screen and Home preview border artifacts'
+            ]
+        },
         {
             title: 'December 13 2026',
             changes: [
@@ -3875,7 +3886,7 @@ function AddUser_init() {
 
 function AddUser_exit() {
     if (AddUser_UsernameArray.length > 0) Main_values.Main_Go = Main_values.Main_Before;
-    else Main_values.Main_Go = Main_values.Main_Before !== Main_Users ? Main_values.Main_Before : Main_Live;
+    else Main_values.Main_Go = Main_values.Main_Before !== Main_Users ? Main_values.Main_Before : Main_Home;
 
     AddUser_RemoveinputFocus(false);
     Main_removeEventListener('keydown', AddUser_handleKeyDown);
@@ -12029,6 +12040,8 @@ var HomeNetflix_liveRetried = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
+var HomeNetflix_backArmed = false;
+var HomeNetflix_backTimer = null;
 var HomeNetflix_lastCardEl = null;
 var HomeNetflix_lastRowEl = null;
 var HomeNetflix_scrollH = 0;
@@ -12098,13 +12111,14 @@ function HomeNetflix_init_fun() {
     var holders = document.querySelectorAll('.screen_holder');
     for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
     if (typeof Screens_SyncSwitchRows === 'function') Screens_SyncSwitchRows(null);
+    if (typeof Screens_LoadPreviewSTop === 'function') Screens_LoadPreviewSTop();
     Main_ShowElementWithEle(ScreenObj[Main_Home].ScrollDoc);
     document.body.classList.add('home_active');
 
     var titles = [
         (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_LIVE,
-        (typeof STR_FOLLOWING !== 'undefined' ? STR_FOLLOWING : 'Following') + ' · ' + STR_VIDEOS,
-        typeof STR_POPULAR !== 'undefined' ? STR_POPULAR : 'Populares',
+        'Últimos VODs seguidos',
+        AddUser_UserHasToken() ? 'VODs seguidos populares (14 días)' : 'VODs populares (14 días)',
         STR_LIVE,
         STR_GAMES,
         STR_CLIPS
@@ -12216,7 +12230,7 @@ function HomeNetflix_loadAll() {
             gamesQuery.replace('%y', '')
         );
     }
-    if (typeof topVodQuery !== 'undefined') {
+    if (typeof topVodQuery !== 'undefined' && (!AddUser_UserHasToken() || typeof userVodQuery === 'undefined')) {
         FullxmlHttpGet(
             PlayClip_BaseUrl,
             Play_base_backup_headers_Array,
@@ -12332,28 +12346,53 @@ function HomeNetflix_onFollowingVodError() {
     HomeNetflix_rows[1].items = [];
     var r1 = document.getElementById('home_row_1');
     if (r1) r1.style.display = 'none';
+    if (typeof topVodQuery !== 'undefined') {
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            HomeNetflix_onVod,
+            HomeNetflix_onError,
+            'home_vods',
+            null,
+            'POST',
+            topVodQuery.replace('%a', 'ARCHIVE').replace('%l', '')
+        );
+    }
 }
 
 function HomeNetflix_onFollowingVod(res) {
     var d = HomeNetflix_parseResponse(res);
     var items = [];
+    var recent = [];
+    var cutoff = Date.now() - 14 * 86400000;
     if (d && d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
         var edges = d.data.currentUser.followedVideos.edges;
-        for (var i = 0; i < edges.length && items.length < 24; i++) {
+        for (var i = 0; i < edges.length; i++) {
             if (!edges[i].node || !edges[i].node.game) continue;
             var arr = ScreensObj_VodCellArray(edges[i].node, true, edges[i].node.game.id, edges[i].node.game.displayName);
-            items.push({
+            var item = {
                 data: arr,
                 thumb: arr[0],
-                name: arr[10],
-                title: arr[1],
-                sub: arr[3],
+                name: arr[1],
+                title: arr[10],
+                sub: arr[10] + (arr[3] ? ' · ' + arr[3] : ''),
                 badge: HomeNetflix_formatDuration(arr[11])
-            });
+            };
+            items.push(item);
+            var createdMs = arr[12] ? Date.parse(arr[12]) : 0;
+            if (createdMs && createdMs >= cutoff) recent.push(item);
         }
     }
-    HomeNetflix_rows[1].items = items;
+    HomeNetflix_rows[1].items = items.slice(0, 24);
     HomeNetflix_finishRow(1);
+
+    var popPool = recent.length >= 4 ? recent.slice() : items.slice();
+    popPool.sort(function (a, b) {
+        return (b.data[13] || 0) - (a.data[13] || 0);
+    });
+    HomeNetflix_rows[2].items = popPool.slice(0, 24);
+    HomeNetflix_onError();
+    HomeNetflix_finishRow(2);
 }
 
 function HomeNetflix_onLiveParsed(responseObj) {
@@ -12430,22 +12469,31 @@ function HomeNetflix_onGames(res) {
 
 function HomeNetflix_onVod(res) {
     var d = HomeNetflix_parseResponse(res);
-    var items = [];
+    var recent = [];
+    var all = [];
+    var cutoff = Date.now() - 14 * 86400000;
     if (d && d.data && d.data.games && d.data.games.edges) {
         var nodes = ScreensObj_FormatTopClipVod(d.data.games.edges, 'videos');
-        for (var i = 0; i < nodes.length && items.length < 24; i++) {
+        for (var i = 0; i < nodes.length; i++) {
             var arr = ScreensObj_VodCellArray(nodes[i], true);
-            items.push({
+            var item = {
                 data: arr,
                 thumb: arr[0],
-                name: arr[10],
-                title: arr[1],
-                sub: arr[3],
+                name: arr[1],
+                title: arr[10],
+                sub: arr[10] + (arr[3] ? ' · ' + arr[3] : ''),
                 badge: HomeNetflix_formatDuration(arr[11])
-            });
+            };
+            all.push(item);
+            var createdMs = arr[12] ? Date.parse(arr[12]) : 0;
+            if (createdMs && createdMs >= cutoff) recent.push(item);
         }
     }
-    HomeNetflix_rows[2].items = items;
+    var pool = recent.length >= 6 ? recent : all;
+    pool.sort(function (a, b) {
+        return (b.data[13] || 0) - (a.data[13] || 0);
+    });
+    HomeNetflix_rows[2].items = pool.slice(0, 24);
     HomeNetflix_onError();
     HomeNetflix_finishRow(2);
 }
@@ -12584,14 +12632,20 @@ function HomeNetflix_renderFollowingSummary() {
     box.style.display = '';
 }
 
-function HomeNetflix_stopPreview() {
+function HomeNetflix_stopPreview(keepPreviewPlayer) {
     HomeNetflix_previewTimer = Main_clearTimeout(HomeNetflix_previewTimer);
     HomeNetflix_previewSeq++;
     var videoBox = document.getElementById('home_hero_video');
     if (videoBox) videoBox.classList.remove('home_hero_playing');
-    if (Main_IsOn_OSInterface) {
-        OSInterface_ClearFeedPlayer();
-        OSInterface_BringWebViewToFront();
+    if (!keepPreviewPlayer) {
+        Play_PreviewId = null;
+        Play_PreviewURL = null;
+        Play_PreviewResponseText = null;
+        if (Main_IsOn_OSInterface) {
+            OSInterface_ClearSidePanelPlayer();
+            OSInterface_ClearFeedPlayer();
+            OSInterface_BringWebViewToFront();
+        }
     }
 }
 
@@ -12722,7 +12776,7 @@ function HomeNetflix_ensureRowVisible() {
     var viewH = Math.max(rowsEl.clientHeight, 920);
     if (!HomeNetflix_scrollH) HomeNetflix_scrollH = inner.scrollHeight;
     var maxY = Math.max(0, HomeNetflix_scrollH - viewH + 40);
-    var y = Math.max(0, Math.min(rowEl.offsetTop - 16, maxY));
+    var y = Math.max(0, Math.min(rowEl.offsetTop + 4, maxY));
     inner.style.transform = 'translateY(' + -y + 'px)';
 }
 
@@ -12872,7 +12926,8 @@ function HomeNetflix_openFocused() {
     var id = ri + '_' + HomeNetflix_cols[ri];
     var type = HomeNetflix_rows[ri].type;
 
-    HomeNetflix_stopPreview();
+    var isSameLivePreview = type === 'live' && Play_PreviewId && item.data && Play_PreviewId === item.data[14];
+    HomeNetflix_stopPreview(Boolean(isSameLivePreview));
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (typeof Main_HideWelcomeDialog === 'function') Main_HideWelcomeDialog();
 
@@ -12908,10 +12963,12 @@ function HomeNetflix_key_fun(event) {
 
     switch (event.keyCode) {
         case KEY_RIGHT:
+            HomeNetflix_resetBack();
             HomeNetflix_move(1);
             event.preventDefault();
             break;
         case KEY_LEFT:
+            HomeNetflix_resetBack();
             if (HomeNetflix_focusHero || HomeNetflix_cols[HomeNetflix_focusRow] === 0) {
                 HomeNetflix_stopPreview();
                 Main_removeEventListener('keydown', HomeNetflix_key_fun);
@@ -12922,18 +12979,22 @@ function HomeNetflix_key_fun(event) {
             event.preventDefault();
             break;
         case KEY_DOWN:
+            HomeNetflix_resetBack();
             HomeNetflix_moveRow(1);
             event.preventDefault();
             break;
         case KEY_UP:
+            HomeNetflix_resetBack();
             HomeNetflix_moveRow(-1);
             event.preventDefault();
             break;
         case KEY_PG_DOWN:
+            HomeNetflix_resetBack();
             HomeNetflix_jumpRow(1);
             event.preventDefault();
             break;
         case KEY_PG_UP:
+            HomeNetflix_resetBack();
             HomeNetflix_jumpRow(-1);
             event.preventDefault();
             break;
@@ -12943,17 +13004,33 @@ function HomeNetflix_key_fun(event) {
         case KEY_PLAY:
         case KEY_PLAYPAUSE:
         case KEY_KEYBOARD_SPACE:
+            HomeNetflix_resetBack();
             HomeNetflix_openFocused();
             event.preventDefault();
             break;
         case KEY_KEYBOARD_BACKSPACE:
         case KEY_RETURN:
-            HomeNetflix_exit_fun();
-            Main_values.Main_Go = Main_Live;
-            ScreenObj[Main_Live].init_fun();
+            if (HomeNetflix_backArmed) {
+                HomeNetflix_resetBack();
+                HomeNetflix_stopPreview();
+                if (Main_IsOn_OSInterface) OSInterface_mclose(false);
+            } else {
+                HomeNetflix_backArmed = true;
+                HomeNetflix_backTimer = Main_setTimeout(HomeNetflix_resetBack, 2500, HomeNetflix_backTimer);
+                if (Main_IsOn_OSInterface) {
+                    OSInterface_showToast('Pulsa Atrás de nuevo para salir');
+                } else if (typeof Main_showWarningDialog === 'function') {
+                    Main_showWarningDialog('Pulsa Atrás de nuevo para salir', 2500);
+                }
+            }
             event.preventDefault();
             break;
     }
+}
+
+function HomeNetflix_resetBack() {
+    HomeNetflix_backArmed = false;
+    HomeNetflix_backTimer = Main_clearTimeout(HomeNetflix_backTimer);
 }
 
 /*
@@ -13016,10 +13093,10 @@ var Main_History = [Main_HistoryLive, Main_HistoryVod, Main_HistoryClip];
 
 var Main_GoBefore = '';
 var Main_values = {
-    Main_Go: 1,
-    Main_Before: 1,
-    Main_BeforeSearch: 1,
-    Main_BeforeChannel: 1,
+    Main_Go: 27,
+    Main_Before: 27,
+    Main_BeforeSearch: 27,
+    Main_BeforeChannel: 27,
     Main_BeforeAgame: Main_games,
     Main_BeforeChannelisSet: false,
     Main_BeforeAgameisSet: false,
@@ -13203,6 +13280,12 @@ function Main_ReStartScreens(preventRefresh) {
 function Main_SwitchScreen(removekey, preventRefresh) {
     //Main_Log('Main_SwitchScreen removekey ' + removekey + ' Main_Go ' + Main_values.Main_Go);
 
+    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserHasToken()) {
+        Main_ShowLoginLanding();
+        return;
+    }
+    Main_HideLoginLanding();
+
     Main_HideWarningDialog();
     if (Main_values.Main_Go !== Main_ChannelContent) {
         Main_values.Main_BeforeChannelisSet = false;
@@ -13215,7 +13298,7 @@ function Main_SwitchScreen(removekey, preventRefresh) {
     if (ScreenObj[Main_values.Main_Go]) {
         ScreenObj[Main_values.Main_Go].init_fun(preventRefresh);
     } else {
-        ScreenObj[1].init_fun(); //live
+        ScreenObj[Main_Home].init_fun();
     }
 
     if (removekey && ScreenObj[Main_values.Main_Go]) {
@@ -15207,44 +15290,96 @@ function Main_isAboutDialogVisible() {
     return Main_isElementShowingWithEle(Main_about_dialog_div);
 }
 
-function Main_showWelcomeDialog(removeEventListener, addEventListener) {
-    Main_removeEventListener('keydown', removeEventListener);
-    Main_addEventListener('keydown', addEventListener);
+var Main_LandingCursor = 0;
+var Main_LandingListenersBound = false;
 
-    var phone_warning = '';
-    if (!Main_isTV) {
-        if (Main_IsOn_OSInterface) {
-            phone_warning = STR_DIV_TITLE + STR_WARNING_PHONE + '</div>' + STR_BR + STR_WARNING_PHONE_SUMMARY + STR_BR + STR_BR;
-        } else {
-            phone_warning = STR_DIV_TITLE + STR_WARNING_BROWSER + '</div>' + STR_BR + STR_WARNING_BROWSER_SUMMARY + STR_BR + STR_BR;
-        }
+function Main_ShowLoginLanding() {
+    var el = Main_getElementById('login_landing');
+    if (!el) return;
+
+    var holders = document.querySelectorAll('.screen_holder');
+    for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
+    Main_HideElement('home_scroll');
+    Main_HideElement('topbar');
+    document.body.classList.remove('home_active');
+    document.body.classList.add('login_landing_active');
+
+    if (typeof HomeNetflix_stopPreview === 'function') HomeNetflix_stopPreview();
+    if (typeof Screens_LoadPreviewSTop === 'function') Screens_LoadPreviewSTop();
+
+    Main_LandingCursor = 0;
+    Main_LandingRender();
+    Main_ShowElementWithEle(el);
+
+    if (!Main_LandingListenersBound) {
+        Main_LandingListenersBound = true;
+        var b0 = Main_getElementById('login_landing_btn_0');
+        var b1 = Main_getElementById('login_landing_btn_1');
+        if (b0) b0.addEventListener('click', function () { Main_LandingCursor = 0; Main_LandingActivate(); });
+        if (b1) b1.addEventListener('click', function () { Main_LandingCursor = 1; Main_LandingActivate(); });
     }
 
-    Main_innerHTML(
-        'welcome_dialog_text',
-        STR_DIV_TITLE +
-            STR_WELCOME +
-            STR_SPACE_HTML +
-            STR_TWITCH_TV +
-            '</div>' +
-            STR_BR +
-            STR_ABOUT_INFO_1 +
-            STR_BR +
-            STR_BR +
-            STR_ABOUT_INFO_2 +
-            STR_BR +
-            STR_BR +
-            STR_WELCOME_SUMMARY +
-            STR_BR +
-            STR_BR +
-            STR_CONTACT +
-            phone_warning +
-            STR_DIV_TITLE +
-            STR_CLOSE_THIS +
-            '</div>'
-    );
+    Main_addEventListener('keydown', Main_LandingKeyFun);
+}
 
-    Main_ShowElement('welcome_dialog');
+function Main_HideLoginLanding() {
+    document.body.classList.remove('login_landing_active');
+    Main_removeEventListener('keydown', Main_LandingKeyFun);
+    Main_HideElement('login_landing');
+}
+
+function Main_LandingRender() {
+    var b0 = Main_getElementById('login_landing_btn_0');
+    var b1 = Main_getElementById('login_landing_btn_1');
+    if (b0) b0.classList.toggle('login_landing_btn_focused', Main_LandingCursor === 0);
+    if (b1) b1.classList.toggle('login_landing_btn_focused', Main_LandingCursor === 1);
+}
+
+function Main_LandingActivate() {
+    if (Main_LandingCursor === 0) {
+        Main_HideLoginLanding();
+        Main_values.Main_Before = Main_Home;
+        AddUser_init();
+    } else {
+        if (typeof GDriveCanDoBackup === 'function' && GDriveCanDoBackup()) {
+            GDriveBackupAndSync();
+        } else {
+            Settings_DialogAddBackupAccount();
+        }
+    }
+}
+
+function Main_LandingKeyFun(event) {
+    if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
+        event.preventDefault();
+        return;
+    }
+    switch (event.keyCode) {
+        case KEY_LEFT:
+        case KEY_RIGHT:
+        case KEY_UP:
+        case KEY_DOWN:
+            Main_LandingCursor = Main_LandingCursor ^ 1;
+            Main_LandingRender();
+            event.preventDefault();
+            break;
+        case KEY_ENTER:
+            Main_LandingActivate();
+            event.preventDefault();
+            break;
+        case KEY_RETURN:
+        case KEY_KEYBOARD_BACKSPACE:
+            Main_showExitDialog();
+            event.preventDefault();
+            break;
+        default:
+            break;
+    }
+}
+
+function Main_showWelcomeDialog(removeEventListener, addEventListener) {
+    if (removeEventListener) Main_removeEventListener('keydown', removeEventListener);
+    if (addEventListener) Main_addEventListener('keydown', addEventListener);
 }
 
 function Main_HideWelcomeDialog() {
@@ -16569,8 +16704,8 @@ function Main_UpdateDialogSet() {
 }
 
 function Main_UpdateDialogSetTitle() {
-    Main_SetStyleById('update_dialog_upbutton', 'width', !Main_HasUpdate ? '30%' : '23%');
     Main_innerHTML('update_dialog_upbutton', Main_HasUpdate ? STR_UPDATE : STR_UPDATE_CHECK);
+    Main_textContent('update_dialog_changebutton', STR_FULL_CHANGELOG);
 }
 
 function Main_isChangeDialogVisible() {
@@ -16673,31 +16808,33 @@ function Main_UpdateAPKComplete(success) {
 }
 
 function Main_UpdateDialogTitle() {
-    var innerHtml =
-            '<div class="about_text_title" ' +
-            (Main_HasUpdate ? ' style="color: #FF0000;"' : '') +
-            '>' +
-            (Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG) +
-            STR_BR +
-            (!Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_SPACE_HTML) +
-            '</div>' +
-            STR_BR +
-            STR_DIV_TITLE +
-            STR_UPDATE_LATEST +
-            STR_SPACE_HTML +
-            '</div>' +
-            STR_BR,
-        changelog = version.changelog;
+    var titleText = Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG;
+    var subText = !Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_UPDATE_LATEST;
+    var changelog = version.changelog;
 
-    innerHtml += STR_DIV_TITLE + changelog[0].title + '</div>' + STR_BR + STR_DIV_MIDLE_LEFT;
+    var innerHtml =
+        '<div class="changelog_header">' +
+        '<div class="changelog_title"' +
+        (Main_HasUpdate ? ' style="color: #ff4d4d;"' : '') +
+        '>' +
+        titleText +
+        '</div>' +
+        '<div class="changelog_sub">' +
+        subText +
+        '</div>' +
+        '</div>' +
+        '<div class="changelog_entry">' +
+        '<div class="changelog_entry_title">' +
+        changelog[0].title +
+        '</div><ul class="changelog_list">';
 
     var len = changelog[0].changes.length,
         i = 0;
 
     for (i; i < len; i++) {
-        innerHtml += STR_DOT + changelog[0].changes[i] + STR_BR;
+        innerHtml += '<li>' + changelog[0].changes[i] + '</li>';
     }
-    innerHtml += '</div>';
+    innerHtml += '</ul></div>';
 
     Main_innerHTML('update_dialog_text', innerHtml);
 }
@@ -16709,7 +16846,6 @@ function Main_UpdateDialogShowCheck() {
 
 function Main_UpdateDialogStartCheck() {
     Main_Ischecking = true;
-    Main_SetStyleById('update_dialog_upbutton', 'width', '30%');
     Main_innerHTML('update_dialog_upbutton', STR_UPDATE_CHECKING);
     Main_CheckUpdate(true);
 }
@@ -16759,7 +16895,11 @@ function Main_isUpdateDialogVisible() {
 
 function Main_Changelog() {
     var STR_CHANGELOG_LINK = 'https://tinyurl.com/sttvchanges',
-        innerHtml = STR_DIV_TITLE + STR_CHANGELOG + '</div>' + STR_CHANGELOG_SUMMARY + STR_DIV_LINK + STR_CHANGELOG_LINK + '</div><br><br>',
+        innerHtml =
+            '<div class="changelog_header">' +
+            '<div class="changelog_title">' + STR_CHANGELOG + '</div>' +
+            '<div class="changelog_sub">' + STR_CHANGELOG_SUMMARY + ' <span class="changelog_link">' + STR_CHANGELOG_LINK + '</span></div>' +
+            '</div>',
         changelog = version.changelog;
 
     var i = 0;
@@ -16768,17 +16908,17 @@ function Main_Changelog() {
         lenj;
 
     for (i; i < len; i++) {
-        innerHtml += STR_DIV_TITLE + changelog[i].title + '</div>' + STR_DIV_MIDLE_LEFT;
+        innerHtml += '<div class="changelog_entry"><div class="changelog_entry_title">' + changelog[i].title + '</div><ul class="changelog_list">';
 
         lenj = changelog[i].changes.length;
 
         for (j = 0; j < lenj; j++) {
-            innerHtml += STR_DOT + changelog[i].changes[j] + STR_BR;
+            innerHtml += '<li>' + changelog[i].changes[j] + '</li>';
         }
-        innerHtml += '</div><br>';
+        innerHtml += '</ul></div>';
     }
 
-    Main_innerHTML('dialog_changelod_text', innerHtml + STR_DIV_TITLE + STR_CLOSE_THIS3 + '</div></div>');
+    Main_innerHTML('dialog_changelod_text', innerHtml + '<div class="changelog_footer">' + STR_CLOSE_THIS3 + '</div>');
 }
 
 /*
@@ -30478,6 +30618,12 @@ function Screens_first_init() {
         ScreenObj[Main_Live].label_init();
         Main_removeEventListener('keydown', ScreenObj[Main_Live].key_fun);
         Main_ShowElementWithEle(ScreenObj[Main_Live].ScrollDoc);
+    }
+
+    if (!AddUser_UserHasToken()) {
+        Main_values.Play_WasPlaying = 0;
+        Main_values.Main_Go = Main_Home;
+        Main_ShowLoginLanding();
     } else if (startScreen === 2) {
         Users_beforeUser = Main_GoBefore;
         Main_values.Main_Before = Users_beforeUser;
@@ -30521,7 +30667,8 @@ function Screens_first_init() {
         Main_values.Main_BeforeChannelisSet = false;
         Main_values.Main_BeforeAgameisSet = false;
 
-        ScreenObj[Main_Live].init_fun();
+        Main_values.Main_Go = Main_Home;
+        ScreenObj[Main_Home].init_fun();
 
         if (Main_values.IsUpDating) {
             Main_showWarningDialog(STR_UPDATE_WARNING_OK, 5000);
@@ -42595,17 +42742,24 @@ function Settings_Do_ScrollUp(docId) {
 }
 
 function Settings_ScrollTable() {
-    var scrolPos = 14,
-        offset = 1, //!Main_isTV || !Main_IsOn_OSInterface ? 1 : 0;
-        localPos = Settings_cursorY - Settings_PaneStarts[Settings_Pane];
+    var doc = Main_getElementById('settings_main');
+    if (!doc) return;
+    var focused = doc.querySelector('.settings_div_focus');
+    if (!focused) return;
 
-    if (Settings_CurY < localPos && localPos === scrolPos + offset) {
-        Settings_ScrollDown();
-    } else if (Settings_CurY > localPos && localPos === scrolPos - 1 + offset) {
-        Settings_ScrollUp();
+    var docRect = doc.getBoundingClientRect();
+    var elRect = focused.getBoundingClientRect();
+    var pad = 48;
+
+    if (elRect.top < docRect.top + pad) {
+        var targetUp = Math.max(0, doc.scrollTop + (elRect.top - docRect.top) - pad);
+        if (Settings_Obj_default('app_animations')) scrollTo(doc, targetUp, 160);
+        else doc.scrollTop = targetUp;
+    } else if (elRect.bottom > docRect.bottom - pad) {
+        var targetDown = doc.scrollTop + (elRect.bottom - docRect.bottom) + pad;
+        if (Settings_Obj_default('app_animations')) scrollTo(doc, targetDown, 160);
+        else doc.scrollTop = targetDown;
     }
-
-    Settings_CurY = localPos;
 }
 
 function Settings_ScrollTableReset() {
@@ -43701,14 +43855,14 @@ function Sidepannel_KeyEnter() {
 
     Sidepannel_Hide();
 
-    if (Sidepannel_Sidepannel_Pos === 2) {
+    if (Sidepannel_Sidepannel_Pos === 2) Sidepannel_Go(Main_Home);
+    else if (Sidepannel_Sidepannel_Pos === 3) {
         if (AddUser_IsUserSet()) {
             Sidepannel_Go(Main_UserChannels);
         } else {
             Sidepannel_ShowNoUserWarning();
         }
-    } else if (Sidepannel_Sidepannel_Pos === 3) Sidepannel_Go(Main_Live);
-    else if (Sidepannel_Sidepannel_Pos === 4) Sidepannel_Go(Main_Home);
+    } else if (Sidepannel_Sidepannel_Pos === 4) Sidepannel_Go(Main_Live);
     else if (Sidepannel_Sidepannel_Pos === 5) Sidepannel_Go(Main_games);
     else if (Sidepannel_Sidepannel_Pos === 6) Sidepannel_Go(Main_Vod);
     else if (Sidepannel_Sidepannel_Pos === 7) Sidepannel_Go(Main_Clip);
@@ -43841,6 +43995,10 @@ function Sidepannel_isShowingMenus() {
 
 function Sidepannel_HideMain(hideAll) {
     Main_RemoveClass('side_panel_new_holder', 'side_panel_expanded');
+    if (!Sidepannel_FixDiv || !Sidepannel_FixDiv.offsetWidth) {
+        Sidepannel_MovelDiv.style.transform = 'translateX(-110%)';
+        return;
+    }
     var size = AddUser_UsernameArray[0] ? AddUser_UsernameArray[0].display_name.length : STR_USER_ADD;
     size = size > 11 ? size - 11 : 0;
 
@@ -43890,16 +44048,16 @@ function Sidepannel_SetTopOpacity(Main_Go) {
 
 var Sidepannel_Pos_Screens = [
     1, //Main_Search 0
-    3, //Main_Live 1
+    4, //Main_Live 1
     0, //Main_Users 2
     4, //Main_Featured 3
     5, //Main_games 4
     6, //Main_Vod 5
     7, //Main_Clip 6
     3, //Main_UserLive 7
-    4, //Main_usergames 8
-    5, //Main_UserVod 9
-    6, //Main_UserChannels 10
+    3, //Main_usergames 8
+    3, //Main_UserVod 9
+    3, //Main_UserChannels 10
     1, // Main_SearchGames 11
     1, // Main_SearchLive 12
     1, // Main_SearchChannels 13
@@ -43916,7 +44074,7 @@ var Sidepannel_Pos_Screens = [
     3, //Main_AGameClip 24
     9, //Main_AGameClip 25
     1, // Main_SearchVod 26
-    4 //Main_Home 27
+    2 //Main_Home 27
 ];
 
 function Sidepannel_UnSetTopOpacity() {
@@ -43943,9 +44101,9 @@ function Sidepannel_SetDefaultLabels() {
 
     Main_innerHTML('side_panel_movel_new_1', '<i class="icon icon-search movel-icon"></i> ' + STR_SEARCH);
 
-    Main_innerHTML('side_panel_movel_new_2', '<i class="icon icon-filmstrip movel-icon"></i> Canales seguidos');
-    Main_innerHTML('side_panel_movel_new_3', '<i class="icon icon-play movel-icon"></i> ' + STR_LIVE);
-    Main_innerHTML('side_panel_movel_new_4', '<i class="icon icon-star movel-icon"></i> Inicio');
+    Main_innerHTML('side_panel_movel_new_2', '<i class="icon icon-star movel-icon"></i> Inicio');
+    Main_innerHTML('side_panel_movel_new_3', '<i class="icon icon-filmstrip movel-icon"></i> Canales seguidos');
+    Main_innerHTML('side_panel_movel_new_4', '<i class="icon icon-play movel-icon"></i> ' + STR_LIVE);
     Main_innerHTML('side_panel_movel_new_5', '<i class="icon icon-gamepad movel-icon"></i> ' + STR_GAMES);
     Main_innerHTML('side_panel_movel_new_6', '<i class="icon icon-movie-play movel-icon"></i> ' + STR_VIDEOS);
     Main_innerHTML('side_panel_movel_new_7', '<i class="icon icon-movie movel-icon"></i> ' + STR_CLIPS);
@@ -43957,8 +44115,9 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_14', STR_SPACE_HTML + 'Novedades');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');
-    Sidepannel_SetIcons('side_panel_new_2', 'filmstrip', 'font-size: 115%; position: relative; top: 2%;');
-    Sidepannel_SetIcons('side_panel_new_4', 'star', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_2', 'star', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_3', 'filmstrip', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_4', 'play');
     Sidepannel_SetIcons('side_panel_new_5', 'gamepad', 'font-size: 115%;');
     Sidepannel_SetIcons('side_panel_new_6', 'movie-play');
     Sidepannel_SetIcons('side_panel_new_7', 'movie');

@@ -21,11 +21,22 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 398, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v398/SmartTV_twitch__398.apk',
-    WebVersion: 'December 13 2026',
-    WebTag: 745, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    publishVersionCode: 399, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v399/SmartTV_twitch__399.apk',
+    WebVersion: 'December 14 2026',
+    WebTag: 746, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 14 2026',
+            changes: [
+                'Rebranded app to TwitchPlus with new Play Store icon and Android TV banner',
+                'Home set as default primary screen with double-tap Back to minimize',
+                'Added login landing page (Twitch or Google Drive restore) replacing guest mode',
+                'Home VOD rows: followed latest VODs and followed popular VODs (14 days) with channel names',
+                'Redesigned Updates & Changelog modal, HUD tooltips, exit toast and Settings scroll',
+                'Fixed fullscreen player black screen and Home preview border artifacts'
+            ]
+        },
         {
             title: 'December 13 2026',
             changes: [

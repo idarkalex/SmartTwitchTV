@@ -110,7 +110,7 @@
         text-align: center !important;
     }
 
-    /* --- EXPANDED SIDEBAR: Apple TV clean opaque panel --- */
+    /* --- EXPANDED SIDEBAR: Apple TV clean opaque panel (hidden unless focused) --- */
     .side_panel_movel {
         width: 14.5em !important;
         left: 0 !important;
@@ -122,11 +122,16 @@
         display: block !important;
         padding: 1.2em 0.85em 1.2em 0.575em !important;
         box-sizing: border-box;
-        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transform: translateX(-110%) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease !important;
     }
     /* Keep expanded panel flush at left:0 when opened */
     .side_panel_new_holder.side_panel_expanded .side_panel_movel {
         transform: translateX(0) !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
     }
     .side_panel_movel .side_panel_fix_top,
     .side_panel_movel .side_panel_fix_top_2,
@@ -305,17 +310,19 @@
        UNIFIED DARK THEME — ALL SCREEN TYPES
        ============================================ */
 
-    /* --- ALL screen holders: narrow sidebar (fix empty bars) --- */
+    /* --- ALL screen holders: full width (sidebar only appears on focus) --- */
     .screen_holder,
     .screen_holder_channel,
     .screen_holder_switch,
     .screen_holder_user,
     .screen_holder_games {
-        width: calc(100% - 3.5em) !important;
-        margin-left: 3.5em !important;
+        width: 100% !important;
+        margin-left: 0 !important;
         top: 3.5vh !important;
         height: calc(100% - 3.5vh) !important;
         overflow: hidden !important;
+        padding-left: 16px !important;
+        box-sizing: border-box;
     }
 
     /* --- ALL streams divs: full width, no margin --- */
@@ -611,8 +618,8 @@
 
     /* --- TOP BAR --- */
     .topbar {
-        left: 3.5em !important;
-        width: calc(100% - 3.5em) !important;
+        left: 0 !important;
+        width: 100% !important;
         height: 3.5vh !important;
         margin-left: 0 !important;
         background: #0b0914 !important;
@@ -964,8 +971,8 @@
     .screen_holder_switch,
     .screen_holder_user,
     .screen_holder_games {
-        width: calc(100% - 88px) !important;
-        margin-left: 88px !important;
+        width: 100% !important;
+        margin-left: 0 !important;
         box-sizing: border-box;
         padding-left: 20px !important;
     }
@@ -984,14 +991,14 @@
        SETTINGS — full width, modern theme
        ============================================ */
     .settings_holder {
-        width: calc(100% - 88px) !important;
-        margin-left: 88px !important;
+        width: 100% !important;
+        margin-left: 0 !important;
         box-sizing: border-box;
         overflow-y: auto !important;
     }
     .screen_holder_settings {
-        width: calc(100% - 88px) !important;
-        margin-left: 88px !important;
+        width: 100% !important;
+        margin-left: 0 !important;
         box-sizing: border-box;
         padding: 0 24px !important;
         overflow-y: auto !important;
@@ -1098,8 +1105,8 @@
     /* Top bar */
     .topbar {
         background: var(--bg-canvas) !important;
-        margin-left: 88px !important;
-        width: calc(100% - 88px) !important;
+        margin-left: 0 !important;
+        width: 100% !important;
         box-sizing: border-box;
         padding-left: 24px !important;
     }
@@ -1494,10 +1501,75 @@
         box-shadow: 0 0 0 3px var(--focus-border), var(--shadow-focus);
     }
     .about_dialogs {
-        width: 72% !important;
-        margin-left: 14% !important;
-        border-radius: 1em !important;
-        padding: 1em 1.5em !important;
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: min(64vw, 980px) !important;
+        max-height: 82vh !important;
+        overflow-y: auto !important;
+        margin-left: 0 !important;
+        background: rgba(16, 16, 24, 0.96) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        border-radius: 20px !important;
+        padding: 1.8em 2.4em !important;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.88) !important;
+        box-sizing: border-box !important;
+    }
+    #dialog_about_text,
+    #dialog_changelod_text {
+        font-size: 1.02em !important;
+        line-height: 1.55 !important;
+        color: #e4e4e7 !important;
+        text-align: left !important;
+    }
+    #dialog_about_text .about_text_title,
+    .changelog_title {
+        font-size: 1.35em !important;
+        font-weight: 700 !important;
+        color: #ffffff !important;
+        margin-bottom: 0.35em !important;
+        text-align: left !important;
+    }
+    .changelog_header {
+        margin-bottom: 1.1em;
+        padding-bottom: 0.75em;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .changelog_sub {
+        font-size: 0.92em;
+        color: #a1a1aa;
+    }
+    .changelog_link {
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .changelog_entry {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 12px;
+        padding: 0.9em 1.2em;
+        margin-bottom: 0.8em;
+    }
+    .changelog_entry_title {
+        font-size: 1.08em;
+        font-weight: 700;
+        color: #ffffff;
+        margin-bottom: 0.45em;
+    }
+    .changelog_list {
+        margin: 0;
+        padding-left: 1.3em;
+        color: #d4d4d8;
+    }
+    .changelog_list li {
+        margin-bottom: 0.25em;
+    }
+    .changelog_footer {
+        margin-top: 1em;
+        text-align: center;
+        font-size: 0.9em;
+        color: #a1a1aa;
     }
     /* HYBRID (option 3: Apple rail + Netflix rows):
        - Rail: the fixed icon strip is visible while browsing the feed;
@@ -1584,11 +1656,12 @@
     .animate_height_transition_channel .stream_thumbnail_channel_holder:first-child .stream_thumbnail_channel_text_holder {
         padding-left: 1.4em !important;
     }
-    /* Settings holder was full-width (margin-left: 0) while the icon
-       strip was hidden; with the rail visible it must clear it. */
+    /* Settings holder: full width when collapsed rail is hidden */
     .settings_holder {
-        margin-left: 4em !important;
-        width: calc(100% - 4em) !important;
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding-left: 16px !important;
+        box-sizing: border-box;
     }
     /* Rail user avatar: bounded circle instead of the raw 404 logo img
        (set by AddUser_UpdateSidePanelSize) spilling over the strip top. */
@@ -1675,14 +1748,18 @@
         width: auto !important;
         min-width: 22ch;
         max-width: 34ch;
-        background: var(--bg-glass) !important;
-        border: 1px solid var(--border-subtle) !important;
+        background: rgba(14, 14, 22, 0.94) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-radius: var(--radius-md) !important;
-        padding: 0.7em 0.95em !important;
+        padding: 0.75em 1em !important;
         margin: 0.8em 1.2em 0 0 !important;
+        box-shadow: 0 20px 56px rgba(0, 0, 0, 0.82) !important;
     }
     .playsideinfofocus {
-        background-color: rgba(255, 255, 255, 0.14) !important;
+        background-color: #ffffff !important;
+        color: #0b0b0f !important;
+        font-weight: 600 !important;
+        text-shadow: none !important;
         border-radius: var(--radius-md) !important;
     }
     .progress_pause_holder {
@@ -1716,7 +1793,7 @@
     .pause_button i,
     .next_button i,
     .prev_button i {
-        color: var(--text-secondary) !important;
+        color: #f4f4f6 !important;
     }
     .controls_holder {
         position: absolute !important;
@@ -1775,7 +1852,7 @@
         pointer-events: none !important;
     }
     .controls_button i {
-        color: var(--text-secondary) !important;
+        color: #f4f4f6 !important;
     }
     .controls_button .arrows_text {
         color: inherit !important;
@@ -1820,16 +1897,17 @@
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
     }
 
-    /* Apple TV player chrome: slim glass pill, line icons, white seek */
+    /* Apple TV player chrome: slim glass pill, crisp icons, white seek */
     .controls_holder {
-        background: rgba(18, 18, 26, 0.66) !important;
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: rgba(12, 12, 18, 0.92) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         padding: 0.55em 1.25em !important;
         gap: 0.7em;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55) !important;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78) !important;
     }
     .controls_button {
-        color: var(--text-secondary) !important;
+        background-color: rgba(255, 255, 255, 0.08) !important;
+        color: #f4f4f6 !important;
     }
     .controls_button svg {
         width: 25px;
@@ -1843,17 +1921,35 @@
         color: inherit;
     }
     .controls_text_title_holder {
-        background: rgba(10, 10, 16, 0.85) !important;
-        border: 1px solid var(--border-subtle) !important;
+        bottom: 3.1em !important;
+        width: max-content !important;
+        max-width: 26em !important;
+        background: rgba(12, 12, 18, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
         border-radius: var(--radius-pill) !important;
-        padding: 0.4em 1.1em !important;
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        padding: 0.35em 1.05em !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+    .controls_button_title {
+        width: auto !important;
+        height: auto !important;
+        position: static !important;
+        left: auto !important;
+        transform: none !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+        text-shadow: none !important;
+        line-height: 1.25 !important;
     }
     .pause_button,
     .next_button,
     .prev_button {
-        background: transparent !important;
-        border-color: transparent !important;
-        box-shadow: none !important;
+        background: rgba(14, 14, 22, 0.88) !important;
+        border: 2px solid rgba(255, 255, 255, 0.22) !important;
+        color: #f4f4f6 !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
     }
     .pause_button svg,
     .next_button svg,
@@ -1871,23 +1967,62 @@
         vertical-align: -0.18em;
     }
 
-    /* Dialogs as Apple TV dark glass cards (welcome / exit / retry / warnings). */
-    .dialogs {
-        background-color: var(--bg-glass) !important;
-        border: 1px solid var(--border-subtle) !important;
+    /* Dialogs as Apple TV dark glass cards / floating toast pills. */
+    #dialog_vod_start,
+    #dialog_end_stream {
+        background: rgba(11, 11, 15, 0.84) !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+    #play_dialog_exit,
+    #dialog_warning_chat,
+    #dialog_warning_play,
+    #dialog_warning_play_middle,
+    #dialog_warning_muted {
+        width: fit-content !important;
+        max-width: 72% !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        padding: 0.55em 1.6em !important;
+        background: rgba(16, 16, 24, 0.94) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        border-image: none !important;
+        border-radius: var(--radius-pill) !important;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.82) !important;
+    }
+    #play_dialog_exit .dialog_text,
+    #dialog_warning_chat .dialog_text,
+    #dialog_warning_play .dialog_text,
+    #dialog_warning_play_middle .dialog_text,
+    #dialog_warning_muted .dialog_text {
+        font-size: 1.05em !important;
+        font-weight: 600 !important;
+        filter: none !important;
+        text-shadow: none !important;
+    }
+    #play_dialog_retry {
+        width: auto !important;
+        min-width: 26% !important;
+        max-width: 56% !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        padding: 1.3em 2em !important;
+        background: rgba(16, 16, 24, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-image: none !important;
         border-radius: var(--radius-lg) !important;
-        box-shadow: var(--shadow-focus);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
     }
     .dialog_exit,
     .dialog_period,
     .about_dialogs {
-        background: var(--bg-glass) !important;
-        border: 1px solid var(--border-subtle) !important;
+        background: rgba(16, 16, 24, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-image: none !important;
         border-radius: var(--radius-lg) !important;
-        box-shadow: var(--shadow-focus);
-        padding: 1.5em 2em !important;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
+        padding: 1.6em 2.2em !important;
         box-sizing: border-box;
     }
     .dialog_exit {
@@ -1958,15 +2093,18 @@
 
     .button_dialog,
     .button_search {
-        background: rgba(255, 255, 255, 0.1) !important;
-        border: 2px solid transparent !important;
+        background: rgba(255, 255, 255, 0.14) !important;
+        border: 2px solid rgba(255, 255, 255, 0.16) !important;
         border-image: none !important;
         border-radius: var(--radius-pill) !important;
         width: auto !important;
         min-width: 6.5em !important;
+        height: 2.2em !important;
+        line-height: 2.05em !important;
         padding: 0 1.4em !important;
         margin: 0.35em 0.5em !important;
         color: var(--text-primary) !important;
+        font-weight: 500 !important;
         text-shadow: none !important;
         transition: transform var(--dur-fast) var(--ease-apple), background-color var(--dur-fast) var(--ease-apple), border-color var(--dur-fast) var(--ease-apple) !important;
     }
@@ -1974,12 +2112,48 @@
     .button_search_focused,
     .yes_no_button_focus {
         background: #ffffff !important;
+        background-color: #ffffff !important;
         border: 2px solid #ffffff !important;
         border-image: none !important;
         color: #0b0b0f !important;
         font-weight: 600 !important;
         transform: scale(1.06) !important;
         text-shadow: none !important;
+    }
+    #update_dialog .dialog_exit {
+        width: min(62vw, 940px) !important;
+        max-width: 78vw !important;
+        padding: 1.8em 2.4em !important;
+    }
+    #update_dialog_text {
+        text-align: left !important;
+        font-size: 1.05em !important;
+        line-height: 1.5 !important;
+    }
+    #update_dialog .button_dialog {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: auto !important;
+        min-width: 11em !important;
+        height: 2.5em !important;
+        line-height: 1 !important;
+        padding: 0 1.6em !important;
+        margin: 0.6em 0.6em !important;
+        vertical-align: middle !important;
+    }
+    #update_dialog .button_dialog.button_dialog_focused {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        border-color: #ffffff !important;
+        color: #0b0b0f !important;
+    }
+    #update_dialog_exit {
+        text-align: center !important;
+        font-size: 0.92em !important;
+        color: #a1a1aa !important;
+        margin-top: 0.7em !important;
+        margin-bottom: 0 !important;
     }
 
     /* Settings two-pane layout: category nav on the left, the active
@@ -2038,4 +2212,75 @@
         border-bottom: 1px solid var(--border-subtle) !important;
         padding: 0.45em 0.75em !important;
         border-radius: var(--radius-md) !important;
+    }
+
+    /* --- LOGIN LANDING PAGE (no guest mode) --- */
+    body.login_landing_active #side_panel,
+    body.login_landing_active #topbar {
+        display: none !important;
+    }
+    .login_landing {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 50 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: radial-gradient(circle at 50% 25%, rgba(145, 70, 255, 0.18), rgba(11, 11, 15, 0.98) 65%) !important;
+    }
+    .login_landing.hide {
+        display: none !important;
+    }
+    .login_landing_card {
+        width: min(56vw, 760px);
+        background: rgba(18, 18, 26, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 24px;
+        padding: 2.6em 3em;
+        text-align: center;
+        box-shadow: 0 32px 96px rgba(0, 0, 0, 0.85);
+        box-sizing: border-box;
+    }
+    .login_landing_brand {
+        font-size: 0.95em;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #a970ff;
+        margin-bottom: 0.7em;
+    }
+    .login_landing_title {
+        font-size: 2.1em;
+        font-weight: 700;
+        color: #ffffff;
+        margin-bottom: 0.45em;
+    }
+    .login_landing_sub {
+        font-size: 1.05em;
+        line-height: 1.5;
+        color: #a1a1aa;
+        margin-bottom: 1.8em;
+    }
+    .login_landing_actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1em;
+        flex-wrap: wrap;
+    }
+    .login_landing_btn {
+        background: rgba(255, 255, 255, 0.12);
+        border: 2px solid rgba(255, 255, 255, 0.18);
+        border-radius: var(--radius-pill);
+        color: #ffffff;
+        font-size: 1.05em;
+        font-weight: 600;
+        padding: 0.75em 1.8em;
+        transition: transform var(--dur-fast) var(--ease-apple), background-color var(--dur-fast) var(--ease-apple), border-color var(--dur-fast) var(--ease-apple);
+    }
+    .login_landing_btn_focused {
+        background: #ffffff;
+        border-color: #ffffff;
+        color: #0b0b0f;
+        transform: scale(1.06);
     }

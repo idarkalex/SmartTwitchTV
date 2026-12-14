@@ -445,14 +445,14 @@ function Sidepannel_KeyEnter() {
 
     Sidepannel_Hide();
 
-    if (Sidepannel_Sidepannel_Pos === 2) {
+    if (Sidepannel_Sidepannel_Pos === 2) Sidepannel_Go(Main_Home);
+    else if (Sidepannel_Sidepannel_Pos === 3) {
         if (AddUser_IsUserSet()) {
             Sidepannel_Go(Main_UserChannels);
         } else {
             Sidepannel_ShowNoUserWarning();
         }
-    } else if (Sidepannel_Sidepannel_Pos === 3) Sidepannel_Go(Main_Live);
-    else if (Sidepannel_Sidepannel_Pos === 4) Sidepannel_Go(Main_Home);
+    } else if (Sidepannel_Sidepannel_Pos === 4) Sidepannel_Go(Main_Live);
     else if (Sidepannel_Sidepannel_Pos === 5) Sidepannel_Go(Main_games);
     else if (Sidepannel_Sidepannel_Pos === 6) Sidepannel_Go(Main_Vod);
     else if (Sidepannel_Sidepannel_Pos === 7) Sidepannel_Go(Main_Clip);
@@ -585,6 +585,10 @@ function Sidepannel_isShowingMenus() {
 
 function Sidepannel_HideMain(hideAll) {
     Main_RemoveClass('side_panel_new_holder', 'side_panel_expanded');
+    if (!Sidepannel_FixDiv || !Sidepannel_FixDiv.offsetWidth) {
+        Sidepannel_MovelDiv.style.transform = 'translateX(-110%)';
+        return;
+    }
     var size = AddUser_UsernameArray[0] ? AddUser_UsernameArray[0].display_name.length : STR_USER_ADD;
     size = size > 11 ? size - 11 : 0;
 
@@ -634,16 +638,16 @@ function Sidepannel_SetTopOpacity(Main_Go) {
 
 var Sidepannel_Pos_Screens = [
     1, //Main_Search 0
-    3, //Main_Live 1
+    4, //Main_Live 1
     0, //Main_Users 2
     4, //Main_Featured 3
     5, //Main_games 4
     6, //Main_Vod 5
     7, //Main_Clip 6
     3, //Main_UserLive 7
-    4, //Main_usergames 8
-    5, //Main_UserVod 9
-    6, //Main_UserChannels 10
+    3, //Main_usergames 8
+    3, //Main_UserVod 9
+    3, //Main_UserChannels 10
     1, // Main_SearchGames 11
     1, // Main_SearchLive 12
     1, // Main_SearchChannels 13
@@ -660,7 +664,7 @@ var Sidepannel_Pos_Screens = [
     3, //Main_AGameClip 24
     9, //Main_AGameClip 25
     1, // Main_SearchVod 26
-    4 //Main_Home 27
+    2 //Main_Home 27
 ];
 
 function Sidepannel_UnSetTopOpacity() {
@@ -687,9 +691,9 @@ function Sidepannel_SetDefaultLabels() {
 
     Main_innerHTML('side_panel_movel_new_1', '<i class="icon icon-search movel-icon"></i> ' + STR_SEARCH);
 
-    Main_innerHTML('side_panel_movel_new_2', '<i class="icon icon-filmstrip movel-icon"></i> Canales seguidos');
-    Main_innerHTML('side_panel_movel_new_3', '<i class="icon icon-play movel-icon"></i> ' + STR_LIVE);
-    Main_innerHTML('side_panel_movel_new_4', '<i class="icon icon-star movel-icon"></i> Inicio');
+    Main_innerHTML('side_panel_movel_new_2', '<i class="icon icon-star movel-icon"></i> Inicio');
+    Main_innerHTML('side_panel_movel_new_3', '<i class="icon icon-filmstrip movel-icon"></i> Canales seguidos');
+    Main_innerHTML('side_panel_movel_new_4', '<i class="icon icon-play movel-icon"></i> ' + STR_LIVE);
     Main_innerHTML('side_panel_movel_new_5', '<i class="icon icon-gamepad movel-icon"></i> ' + STR_GAMES);
     Main_innerHTML('side_panel_movel_new_6', '<i class="icon icon-movie-play movel-icon"></i> ' + STR_VIDEOS);
     Main_innerHTML('side_panel_movel_new_7', '<i class="icon icon-movie movel-icon"></i> ' + STR_CLIPS);
@@ -701,8 +705,9 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_14', STR_SPACE_HTML + 'Novedades');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');
-    Sidepannel_SetIcons('side_panel_new_2', 'filmstrip', 'font-size: 115%; position: relative; top: 2%;');
-    Sidepannel_SetIcons('side_panel_new_4', 'star', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_2', 'star', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_3', 'filmstrip', 'font-size: 115%; position: relative; top: 2%;');
+    Sidepannel_SetIcons('side_panel_new_4', 'play');
     Sidepannel_SetIcons('side_panel_new_5', 'gamepad', 'font-size: 115%;');
     Sidepannel_SetIcons('side_panel_new_6', 'movie-play');
     Sidepannel_SetIcons('side_panel_new_7', 'movie');

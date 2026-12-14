@@ -72,10 +72,13 @@
     transition: opacity 300ms ease;
 }
 .home_hero_video.home_hero_playing img {
+    display: none;
     opacity: 0;
 }
 .home_hero_video.home_hero_playing {
     border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 .home_hero_channel {
     font-size: 20px;

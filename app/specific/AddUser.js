@@ -36,7 +36,7 @@ function AddUser_init() {
 
 function AddUser_exit() {
     if (AddUser_UsernameArray.length > 0) Main_values.Main_Go = Main_values.Main_Before;
-    else Main_values.Main_Go = Main_values.Main_Before !== Main_Users ? Main_values.Main_Before : Main_Live;
+    else Main_values.Main_Go = Main_values.Main_Before !== Main_Users ? Main_values.Main_Before : Main_Home;
 
     AddUser_RemoveinputFocus(false);
     Main_removeEventListener('keydown', AddUser_handleKeyDown);

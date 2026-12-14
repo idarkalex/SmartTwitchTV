@@ -2746,6 +2746,8 @@ public class PlayerActivity extends Activity {
                         PicturePicture = true;
                         //Call this always before starting the player
                         ResetPPView();
+                    } else if (position == 0) {
+                        PlayerObj[0].playerView.setLayoutParams(PlayerViewDefaultSize);
                     }
 
                     VideoWebHolder.bringChildToFront(mWebView);

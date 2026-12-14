@@ -58,10 +58,10 @@ var Main_History = [Main_HistoryLive, Main_HistoryVod, Main_HistoryClip];
 
 var Main_GoBefore = '';
 var Main_values = {
-    Main_Go: 1,
-    Main_Before: 1,
-    Main_BeforeSearch: 1,
-    Main_BeforeChannel: 1,
+    Main_Go: 27,
+    Main_Before: 27,
+    Main_BeforeSearch: 27,
+    Main_BeforeChannel: 27,
     Main_BeforeAgame: Main_games,
     Main_BeforeChannelisSet: false,
     Main_BeforeAgameisSet: false,
@@ -245,6 +245,12 @@ function Main_ReStartScreens(preventRefresh) {
 function Main_SwitchScreen(removekey, preventRefresh) {
     //Main_Log('Main_SwitchScreen removekey ' + removekey + ' Main_Go ' + Main_values.Main_Go);
 
+    if (Main_values.Main_Go !== Main_addUser && !AddUser_UserHasToken()) {
+        Main_ShowLoginLanding();
+        return;
+    }
+    Main_HideLoginLanding();
+
     Main_HideWarningDialog();
     if (Main_values.Main_Go !== Main_ChannelContent) {
         Main_values.Main_BeforeChannelisSet = false;
@@ -257,7 +263,7 @@ function Main_SwitchScreen(removekey, preventRefresh) {
     if (ScreenObj[Main_values.Main_Go]) {
         ScreenObj[Main_values.Main_Go].init_fun(preventRefresh);
     } else {
-        ScreenObj[1].init_fun(); //live
+        ScreenObj[Main_Home].init_fun();
     }
 
     if (removekey && ScreenObj[Main_values.Main_Go]) {

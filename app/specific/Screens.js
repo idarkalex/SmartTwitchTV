@@ -240,6 +240,12 @@ function Screens_first_init() {
         ScreenObj[Main_Live].label_init();
         Main_removeEventListener('keydown', ScreenObj[Main_Live].key_fun);
         Main_ShowElementWithEle(ScreenObj[Main_Live].ScrollDoc);
+    }
+
+    if (!AddUser_UserHasToken()) {
+        Main_values.Play_WasPlaying = 0;
+        Main_values.Main_Go = Main_Home;
+        Main_ShowLoginLanding();
     } else if (startScreen === 2) {
         Users_beforeUser = Main_GoBefore;
         Main_values.Main_Before = Users_beforeUser;
@@ -283,7 +289,8 @@ function Screens_first_init() {
         Main_values.Main_BeforeChannelisSet = false;
         Main_values.Main_BeforeAgameisSet = false;
 
-        ScreenObj[Main_Live].init_fun();
+        Main_values.Main_Go = Main_Home;
+        ScreenObj[Main_Home].init_fun();
 
         if (Main_values.IsUpDating) {
             Main_showWarningDialog(STR_UPDATE_WARNING_OK, 5000);

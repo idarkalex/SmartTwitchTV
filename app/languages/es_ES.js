@@ -1103,7 +1103,7 @@ function es_ESLang() {
     STR_MS = 'Ms';
     STR_HR = 'Hr';
     STR_SOURCE = 'Fuente';
-    STR_TWITCH_TV = 'Cliente SmartTV para Twitch';
+    STR_TWITCH_TV = 'TwitchPlus';
     STR_CLOSE_THIS = 'Presione Regresar o Enter para cerrar este.';
     STR_CLOSE_THIS2 = 'Presione regresar para cerrar esto.';
     STR_CLOSE_THIS3 = 'Presione volver para mostrar el cuadro de diálogo de actualización o enter para cerrar este.';

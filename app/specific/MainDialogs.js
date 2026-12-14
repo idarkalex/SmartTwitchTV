@@ -109,44 +109,96 @@ function Main_isAboutDialogVisible() {
     return Main_isElementShowingWithEle(Main_about_dialog_div);
 }
 
-function Main_showWelcomeDialog(removeEventListener, addEventListener) {
-    Main_removeEventListener('keydown', removeEventListener);
-    Main_addEventListener('keydown', addEventListener);
+var Main_LandingCursor = 0;
+var Main_LandingListenersBound = false;
 
-    var phone_warning = '';
-    if (!Main_isTV) {
-        if (Main_IsOn_OSInterface) {
-            phone_warning = STR_DIV_TITLE + STR_WARNING_PHONE + '</div>' + STR_BR + STR_WARNING_PHONE_SUMMARY + STR_BR + STR_BR;
-        } else {
-            phone_warning = STR_DIV_TITLE + STR_WARNING_BROWSER + '</div>' + STR_BR + STR_WARNING_BROWSER_SUMMARY + STR_BR + STR_BR;
-        }
+function Main_ShowLoginLanding() {
+    var el = Main_getElementById('login_landing');
+    if (!el) return;
+
+    var holders = document.querySelectorAll('.screen_holder');
+    for (var i = 0; i < holders.length; i++) Main_HideElementWithEle(holders[i]);
+    Main_HideElement('home_scroll');
+    Main_HideElement('topbar');
+    document.body.classList.remove('home_active');
+    document.body.classList.add('login_landing_active');
+
+    if (typeof HomeNetflix_stopPreview === 'function') HomeNetflix_stopPreview();
+    if (typeof Screens_LoadPreviewSTop === 'function') Screens_LoadPreviewSTop();
+
+    Main_LandingCursor = 0;
+    Main_LandingRender();
+    Main_ShowElementWithEle(el);
+
+    if (!Main_LandingListenersBound) {
+        Main_LandingListenersBound = true;
+        var b0 = Main_getElementById('login_landing_btn_0');
+        var b1 = Main_getElementById('login_landing_btn_1');
+        if (b0) b0.addEventListener('click', function () { Main_LandingCursor = 0; Main_LandingActivate(); });
+        if (b1) b1.addEventListener('click', function () { Main_LandingCursor = 1; Main_LandingActivate(); });
     }
 
-    Main_innerHTML(
-        'welcome_dialog_text',
-        STR_DIV_TITLE +
-            STR_WELCOME +
-            STR_SPACE_HTML +
-            STR_TWITCH_TV +
-            '</div>' +
-            STR_BR +
-            STR_ABOUT_INFO_1 +
-            STR_BR +
-            STR_BR +
-            STR_ABOUT_INFO_2 +
-            STR_BR +
-            STR_BR +
-            STR_WELCOME_SUMMARY +
-            STR_BR +
-            STR_BR +
-            STR_CONTACT +
-            phone_warning +
-            STR_DIV_TITLE +
-            STR_CLOSE_THIS +
-            '</div>'
-    );
+    Main_addEventListener('keydown', Main_LandingKeyFun);
+}
 
-    Main_ShowElement('welcome_dialog');
+function Main_HideLoginLanding() {
+    document.body.classList.remove('login_landing_active');
+    Main_removeEventListener('keydown', Main_LandingKeyFun);
+    Main_HideElement('login_landing');
+}
+
+function Main_LandingRender() {
+    var b0 = Main_getElementById('login_landing_btn_0');
+    var b1 = Main_getElementById('login_landing_btn_1');
+    if (b0) b0.classList.toggle('login_landing_btn_focused', Main_LandingCursor === 0);
+    if (b1) b1.classList.toggle('login_landing_btn_focused', Main_LandingCursor === 1);
+}
+
+function Main_LandingActivate() {
+    if (Main_LandingCursor === 0) {
+        Main_HideLoginLanding();
+        Main_values.Main_Before = Main_Home;
+        AddUser_init();
+    } else {
+        if (typeof GDriveCanDoBackup === 'function' && GDriveCanDoBackup()) {
+            GDriveBackupAndSync();
+        } else {
+            Settings_DialogAddBackupAccount();
+        }
+    }
+}
+
+function Main_LandingKeyFun(event) {
+    if (typeof Settings_BackupDialogExit === 'function' && Settings_BackupDialogExit(event)) {
+        event.preventDefault();
+        return;
+    }
+    switch (event.keyCode) {
+        case KEY_LEFT:
+        case KEY_RIGHT:
+        case KEY_UP:
+        case KEY_DOWN:
+            Main_LandingCursor = Main_LandingCursor ^ 1;
+            Main_LandingRender();
+            event.preventDefault();
+            break;
+        case KEY_ENTER:
+            Main_LandingActivate();
+            event.preventDefault();
+            break;
+        case KEY_RETURN:
+        case KEY_KEYBOARD_BACKSPACE:
+            Main_showExitDialog();
+            event.preventDefault();
+            break;
+        default:
+            break;
+    }
+}
+
+function Main_showWelcomeDialog(removeEventListener, addEventListener) {
+    if (removeEventListener) Main_removeEventListener('keydown', removeEventListener);
+    if (addEventListener) Main_addEventListener('keydown', addEventListener);
 }
 
 function Main_HideWelcomeDialog() {

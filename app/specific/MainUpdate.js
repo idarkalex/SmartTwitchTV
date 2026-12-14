@@ -179,8 +179,8 @@ function Main_UpdateDialogSet() {
 }
 
 function Main_UpdateDialogSetTitle() {
-    Main_SetStyleById('update_dialog_upbutton', 'width', !Main_HasUpdate ? '30%' : '23%');
     Main_innerHTML('update_dialog_upbutton', Main_HasUpdate ? STR_UPDATE : STR_UPDATE_CHECK);
+    Main_textContent('update_dialog_changebutton', STR_FULL_CHANGELOG);
 }
 
 function Main_isChangeDialogVisible() {
@@ -283,31 +283,33 @@ function Main_UpdateAPKComplete(success) {
 }
 
 function Main_UpdateDialogTitle() {
-    var innerHtml =
-            '<div class="about_text_title" ' +
-            (Main_HasUpdate ? ' style="color: #FF0000;"' : '') +
-            '>' +
-            (Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG) +
-            STR_BR +
-            (!Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_SPACE_HTML) +
-            '</div>' +
-            STR_BR +
-            STR_DIV_TITLE +
-            STR_UPDATE_LATEST +
-            STR_SPACE_HTML +
-            '</div>' +
-            STR_BR,
-        changelog = version.changelog;
+    var titleText = Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG;
+    var subText = !Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_UPDATE_LATEST;
+    var changelog = version.changelog;
 
-    innerHtml += STR_DIV_TITLE + changelog[0].title + '</div>' + STR_BR + STR_DIV_MIDLE_LEFT;
+    var innerHtml =
+        '<div class="changelog_header">' +
+        '<div class="changelog_title"' +
+        (Main_HasUpdate ? ' style="color: #ff4d4d;"' : '') +
+        '>' +
+        titleText +
+        '</div>' +
+        '<div class="changelog_sub">' +
+        subText +
+        '</div>' +
+        '</div>' +
+        '<div class="changelog_entry">' +
+        '<div class="changelog_entry_title">' +
+        changelog[0].title +
+        '</div><ul class="changelog_list">';
 
     var len = changelog[0].changes.length,
         i = 0;
 
     for (i; i < len; i++) {
-        innerHtml += STR_DOT + changelog[0].changes[i] + STR_BR;
+        innerHtml += '<li>' + changelog[0].changes[i] + '</li>';
     }
-    innerHtml += '</div>';
+    innerHtml += '</ul></div>';
 
     Main_innerHTML('update_dialog_text', innerHtml);
 }
@@ -319,7 +321,6 @@ function Main_UpdateDialogShowCheck() {
 
 function Main_UpdateDialogStartCheck() {
     Main_Ischecking = true;
-    Main_SetStyleById('update_dialog_upbutton', 'width', '30%');
     Main_innerHTML('update_dialog_upbutton', STR_UPDATE_CHECKING);
     Main_CheckUpdate(true);
 }
@@ -369,7 +370,11 @@ function Main_isUpdateDialogVisible() {
 
 function Main_Changelog() {
     var STR_CHANGELOG_LINK = 'https://tinyurl.com/sttvchanges',
-        innerHtml = STR_DIV_TITLE + STR_CHANGELOG + '</div>' + STR_CHANGELOG_SUMMARY + STR_DIV_LINK + STR_CHANGELOG_LINK + '</div><br><br>',
+        innerHtml =
+            '<div class="changelog_header">' +
+            '<div class="changelog_title">' + STR_CHANGELOG + '</div>' +
+            '<div class="changelog_sub">' + STR_CHANGELOG_SUMMARY + ' <span class="changelog_link">' + STR_CHANGELOG_LINK + '</span></div>' +
+            '</div>',
         changelog = version.changelog;
 
     var i = 0;
@@ -378,15 +383,15 @@ function Main_Changelog() {
         lenj;
 
     for (i; i < len; i++) {
-        innerHtml += STR_DIV_TITLE + changelog[i].title + '</div>' + STR_DIV_MIDLE_LEFT;
+        innerHtml += '<div class="changelog_entry"><div class="changelog_entry_title">' + changelog[i].title + '</div><ul class="changelog_list">';
 
         lenj = changelog[i].changes.length;
 
         for (j = 0; j < lenj; j++) {
-            innerHtml += STR_DOT + changelog[i].changes[j] + STR_BR;
+            innerHtml += '<li>' + changelog[i].changes[j] + '</li>';
         }
-        innerHtml += '</div><br>';
+        innerHtml += '</ul></div>';
     }
 
-    Main_innerHTML('dialog_changelod_text', innerHtml + STR_DIV_TITLE + STR_CLOSE_THIS3 + '</div></div>');
+    Main_innerHTML('dialog_changelod_text', innerHtml + '<div class="changelog_footer">' + STR_CLOSE_THIS3 + '</div>');
 }
