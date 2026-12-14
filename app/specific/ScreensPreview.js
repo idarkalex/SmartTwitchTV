@@ -69,6 +69,10 @@ function Screens_LoadPreviewRestore(key) {
         return;
     }
 
+    // HomeNetflix owns the preview geometry (hero); the legacy thumb restore
+    // would resize the same surface onto the focused card -> second video.
+    if (key === Main_Home) return;
+
     if (!ScreenObj[key]) return;
     var img = Main_getElementById(ScreenObj[key].ids[1] + ScreenObj[key].posY + '_' + ScreenObj[key].posX);
     var Rect = img.parentElement.getBoundingClientRect();

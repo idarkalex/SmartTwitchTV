@@ -3319,10 +3319,10 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 397, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v397/SmartTV_twitch__397.apk',
+    publishVersionCode: 398, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v398/SmartTV_twitch__398.apk',
     WebVersion: 'December 13 2026',
-    WebTag: 744, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 745, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
         {
             title: 'December 13 2026',
@@ -3578,7 +3578,9 @@ function AddCode_validateToken(position) {
 }
 
 function AddCode_validateTokenSuccess(resultObj, position) {
-    if (resultObj.status !== 200) {
+    //Only a definitive 401 means the token is invalid/expired. Transient
+    //failures (status 0 network, 5xx) must not log the user out.
+    if (resultObj.status === 401) {
         AddUser_removeUser(position, true);
 
         if (!position) {
@@ -23817,7 +23819,7 @@ function Play_PreStart() {
 
     Play_FullScreenSize = Main_getItemInt('Play_FullScreenSize', 3);
     Play_FullScreenPosition = Main_getItemInt('Play_FullScreenPosition', 1);
-    Play_Status_Visible = Main_getItemInt('Play_Status_Visible', 0);
+    Play_Status_Visible = Main_getItemInt('Play_Status_Visible', 2);
 
     Play_LowLatency = Main_getItemInt('Play_LowLatency', 1);
 
@@ -25299,7 +25301,7 @@ function Play_handleKeyDown(e) {
                     if (Play_MultiDialogPos < 0) Play_MultiDialogPos += 4;
                 }
                 Play_MultiAddFocus();
-            } else if (!UserLiveFeed_isPreviewShowing()) UserLiveFeed_ShowFeed();
+            } else if (!UserLiveFeed_isPreviewShowing()) Play_showPanel();
             else if (Play_isEndDialogVisible() || UserLiveFeed_isPreviewShowing()) {
                 Play_EndTextClear();
                 Main_clearAllPlayerEvents();
@@ -25428,12 +25430,10 @@ function Play_handleKeyDown(e) {
         case KEY_PG_UP:
             if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(-1);
             else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatPosChage();
-            else UserLiveFeed_ShowFeed();
             break;
         case KEY_PG_DOWN:
             if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
             else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatSizeChage();
-            else UserLiveFeed_ShowFeed();
             break;
         case KEY_2:
         case KEY_MEDIA_FAST_FORWARD:
@@ -36793,6 +36793,10 @@ function Screens_LoadPreviewRestore(key) {
         ChannelContent_LoadPreviewRestore();
         return;
     }
+
+    // HomeNetflix owns the preview geometry (hero); the legacy thumb restore
+    // would resize the same surface onto the focused card -> second video.
+    if (key === Main_Home) return;
 
     if (!ScreenObj[key]) return;
     var img = Main_getElementById(ScreenObj[key].ids[1] + ScreenObj[key].posY + '_' + ScreenObj[key].posX);

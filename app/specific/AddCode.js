@@ -161,7 +161,9 @@ function AddCode_validateToken(position) {
 }
 
 function AddCode_validateTokenSuccess(resultObj, position) {
-    if (resultObj.status !== 200) {
+    //Only a definitive 401 means the token is invalid/expired. Transient
+    //failures (status 0 network, 5xx) must not log the user out.
+    if (resultObj.status === 401) {
         AddUser_removeUser(position, true);
 
         if (!position) {
