@@ -322,7 +322,7 @@ function Play_handleKeyDown(e) {
                     if (Play_MultiDialogPos < 0) Play_MultiDialogPos += 4;
                 }
                 Play_MultiAddFocus();
-            } else if (!UserLiveFeed_isPreviewShowing()) UserLiveFeed_ShowFeed();
+            } else if (!UserLiveFeed_isPreviewShowing()) Play_showPanel();
             else if (Play_isEndDialogVisible() || UserLiveFeed_isPreviewShowing()) {
                 Play_EndTextClear();
                 Main_clearAllPlayerEvents();
@@ -451,12 +451,10 @@ function Play_handleKeyDown(e) {
         case KEY_PG_UP:
             if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(-1);
             else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatPosChage();
-            else UserLiveFeed_ShowFeed();
             break;
         case KEY_PG_DOWN:
             if (UserLiveFeed_isPreviewShowing()) UserLiveFeed_KeyUpDown(1);
             else if (Play_isFullScreen && Play_isChatShown()) Play_KeyChatSizeChage();
-            else UserLiveFeed_ShowFeed();
             break;
         case KEY_2:
         case KEY_MEDIA_FAST_FORWARD:

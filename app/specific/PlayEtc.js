@@ -609,7 +609,7 @@ function Play_PreStart() {
 
     Play_FullScreenSize = Main_getItemInt('Play_FullScreenSize', 3);
     Play_FullScreenPosition = Main_getItemInt('Play_FullScreenPosition', 1);
-    Play_Status_Visible = Main_getItemInt('Play_Status_Visible', 0);
+    Play_Status_Visible = Main_getItemInt('Play_Status_Visible', 2);
 
     Play_LowLatency = Main_getItemInt('Play_LowLatency', 1);
 

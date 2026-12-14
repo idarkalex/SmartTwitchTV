@@ -46,7 +46,7 @@
         background: var(--bg-surface) !important;
         border-right: 1px solid var(--border-subtle) !important;
         overflow: hidden !important;
-        display: block !important;
+        display: none !important;
         padding: 1.2em 0 !important;
         box-sizing: border-box;
         transition: opacity 150ms ease !important;
@@ -1505,7 +1505,7 @@
          movel text menu is shown (Sidepannel_StartMain/HideMain), which
          hides the strip so icons are never duplicated. */
     .side_panel_fix {
-        display: block !important;
+        display: none !important;
     }
     .side_panel_new_holder.side_panel_expanded .side_panel_fix {
         opacity: 0 !important;

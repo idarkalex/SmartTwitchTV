@@ -21,9 +21,6 @@
     overflow: hidden;
     background: transparent;
 }
-body.home_active .side_panel_fix {
-    display: none !important;
-}
 #home_rowtitle_0 {
     display: none;
 }
