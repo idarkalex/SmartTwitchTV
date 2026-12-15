@@ -360,14 +360,10 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         if (!onCreateReady) setTheme(R.style.AppTheme);
-        // Android 12+ splash: stay until JS reports Home's live rows settled
-        // (RevealWebViewAfterSplash), or the 6s safety timeout fires.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                getSplashScreen().setKeepOnScreenCondition(() -> !SplashReady);
-            } catch (Exception ignore) {
-            }
-        }
+        // No SplashScreen.KeepOnScreenCondition: the platform method is not
+        // accessible from the app SDK stub. Instead the WebView stays hidden
+        // behind the splash window background until HomeReady (see
+        // initializeWebview), which holds the splash on every API level.
         super.onCreate(savedInstanceState);
 
         //On create is called onResume so prevent it if already set
