@@ -479,12 +479,6 @@ function Screens_handleKeyDown(key, event) {
             Screens_RemoveFocus(key);
             Main_showSettings();
             break;
-        case KEY_A:
-        case KEY_NUMPAD_7:
-        case KEY_7:
-            Screens_RemoveFocus(key);
-            Main_showAboutDialog(ScreenObj[key].key_fun, ScreenObj[key].key_controls);
-            break;
         case KEY_C:
         case KEY_NUMPAD_8:
         case KEY_8:

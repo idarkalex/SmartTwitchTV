@@ -46,19 +46,6 @@ function Main_checkVersion(skipCheck) {
             Main_EventVersion(Main_IsOn_OSInterfaceVersion, version.WebVersion, navigator.appVersion, navigator.platform, 'Browser', 'Browser');
         }
 
-        Main_innerHTML(
-            'dialog_about_text',
-            STR_ABOUT_INFO_HEADER +
-                Main_versionTag +
-                STR_BR +
-                STR_DIV_LINK +
-                AddCode_redirect_uri +
-                '</div>' +
-                STR_BR +
-                '<span id="about_runningtime"></span>' +
-                STR_ABOUT_INFO_0
-        );
-
         Main_RunningTime = new Date().getTime();
     }
 }
@@ -66,21 +53,19 @@ function Main_checkVersion(skipCheck) {
 function Main_CheckUpdate(forceUpdate) {
     if (checkUpdates) {
         if (Main_HasUpdate && Main_isUpdateDialogVisible() && Settings_value.update_background.defaultValue && !forceUpdate) return;
+        if (Main_Ischecking && !forceUpdate) return;
 
-        if (Main_A_includes_B(window.location.href, 'https://idarkalex.github.io')) {
-            Main_Log('[UPDATE] Fetching version.json from github.io');
+        Main_Ischecking = true;
+        Main_Log('[UPDATE] Fetching version.json from github.io');
+        try {
             BaseXmlHttpGet(
                 'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json?t=' + Date.now(),
                 Main_CheckUpdateResult,
                 Main_CheckUpdateFail
             );
-        } else {
-            Main_Log('[UPDATE] Not on github.io, skipping version check (href=' + window.location.href + ')');
-            Main_setTimeout(function () {
-                Main_Ischecking = false;
-                Main_UpdateDialogTitle();
-                Main_UpdateDialogSetTitle();
-            }, 1000);
+        } catch (e) {
+            Main_Log('[UPDATE] Fetch failed to start: ' + e);
+            Main_CheckUpdateFail();
         }
     }
 }
@@ -100,30 +85,42 @@ function Main_CheckUpdateResult(responseText) {
     Main_Ischecking = false;
     Main_UpdateDialogLastCheck = Main_getclock();
 
-    var response = JSON.parse(responseText),
-        webupdate = response.WebTag > version.WebTag,
+    var response;
+    try {
+        response = JSON.parse(responseText);
+    } catch (e) {
+        Main_Log('[UPDATE] Invalid version.json: ' + e);
+        Main_CheckUpdateFail();
+        return;
+    }
+
+    var webupdate = response.WebTag > version.WebTag,
         apkupdate = Main_IsOn_OSInterface && response.publishVersionCode > version.publishVersionCode;
 
-    version.changelog = JSON.parse(JSON.stringify(response.changelog));
-    version.ApkUrl = response.ApkUrl;
+    if (response.changelog && response.changelog.length) version.changelog = JSON.parse(JSON.stringify(response.changelog));
+    if (response.ApkUrl) version.ApkUrl = response.ApkUrl;
 
     Main_Log('[UPDATE] local WebTag=' + version.WebTag + ' remote WebTag=' + response.WebTag + ' webupdate=' + webupdate);
     Main_Log('[UPDATE] local publishVersionCode=' + version.publishVersionCode + ' remote=' + response.publishVersionCode + ' apkupdate=' + apkupdate + ' IsOn_OSInterface=' + Main_IsOn_OSInterface);
     Main_Log('[UPDATE] ApkUrl=' + version.ApkUrl);
 
-    if (webupdate || apkupdate) {
-        Main_HasUpdate = true;
+    Main_HasUpdate = !!(webupdate || apkupdate);
+    Main_IsWebupdate = !apkupdate && !!webupdate;
 
-        Main_IsWebupdate = !apkupdate && webupdate;
+    if (Main_HasUpdate) {
         Main_Log('[UPDATE] Update available! Main_IsWebupdate=' + Main_IsWebupdate);
-
         Main_WarnUpdate(Main_IsWebupdate);
-    } else if (Main_isUpdateDialogVisible()) {
-        Main_UpdateDialogTitle();
-        OSInterface_showToast(STR_NO_UPDATES);
+    } else {
+        var label = Main_getElementById('label_update');
+        if (label) label.innerHTML = '';
+        if (Main_isUpdateDialogVisible()) {
+            Main_UpdateDialogTitle();
+            OSInterface_showToast(STR_NO_UPDATES);
+        }
     }
 
     Main_UpdateDialogSetTitle();
+    if (Main_isUpdateDialogVisible()) Main_UpdateDialogSet();
 }
 
 function Main_WarnUpdate(web, skipShowUpdateDialog) {
@@ -188,16 +185,14 @@ function Main_isChangeDialogVisible() {
 }
 
 function Main_showChangelogDialog() {
-    Main_AddClass('dialog_about_text', 'hideimp');
-    Main_RemoveClass('dialog_changelod_text', 'hideimp');
-
+    Main_Changelog();
     Main_ChangeDialogVisible = true;
     Main_ShowElementWithEle(Main_about_dialog_div);
     Main_EventScreen('Changelog');
 }
 
 function Main_HideChangeDialog() {
-    Main_HideAboutDialog();
+    Main_HideElementWithEle(Main_about_dialog_div);
     Main_ChangeDialogVisible = false;
 }
 
@@ -207,7 +202,7 @@ function Main_UpdateDialogKeyFun(event) {
     switch (event.keyCode) {
         case KEY_KEYBOARD_BACKSPACE:
         case KEY_RETURN:
-            if (Main_isAboutDialogVisible()) {
+            if (Main_isChangeDialogVisible()) {
                 Main_HideChangeDialog();
                 Main_showUpdateDialog();
             } else {
@@ -230,7 +225,7 @@ function Main_UpdateDialogKeyFun(event) {
 
 function Main_UpdateDialogKeyEnter() {
     Main_Log('[UPDATE] Main_UpdateDialogKeyEnter Main_HasUpdate=' + Main_HasUpdate + ' Main_IsWebupdate=' + Main_IsWebupdate + ' Main_UpdateCursor=' + Main_UpdateCursor);
-    if (Main_isAboutDialogVisible()) {
+    if (Main_isChangeDialogVisible()) {
         Main_HideChangeDialog();
         Main_HideUpdateDialog();
     } else if (Main_UpdateCursor) {
@@ -285,18 +280,25 @@ function Main_UpdateAPKComplete(success) {
 function Main_UpdateDialogTitle() {
     var titleText = Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG;
     var subText = !Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_UPDATE_LATEST;
-    var changelog = version.changelog;
+    var versionText = version.VersionBase + '.' + version.publishVersionCode + ' - ' + version.WebVersion;
+    var changelog = version.changelog && version.changelog.length ? version.changelog : [{ title: version.WebVersion, changes: [] }];
 
     var innerHtml =
         '<div class="changelog_header">' +
-        '<div class="changelog_title"' +
-        (Main_HasUpdate ? ' style="color: #ff4d4d;"' : '') +
-        '>' +
+        '<div class="update_title_row">' +
+        '<span class="update_icon_holder"><i class="icon-' +
+        (Main_HasUpdate ? 'refresh' : 'globe') +
+        '"></i></span>' +
+        '<div class="changelog_title' +
+        (Main_HasUpdate ? ' update_title_available' : '') +
+        '">' +
         titleText +
-        '</div>' +
+        '</div></div>' +
         '<div class="changelog_sub">' +
         subText +
-        '</div>' +
+        ' <span class="update_version">' +
+        versionText +
+        '</span></div>' +
         '</div>' +
         '<div class="changelog_entry">' +
         '<div class="changelog_entry_title">' +

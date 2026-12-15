@@ -84,29 +84,19 @@ function Main_HideWarningDialog() {
     Main_HideElement('dialog_warning');
 }
 
-function Main_AboutDialogUpdateTime() {
-    Main_innerHTML('about_runningtime', STR_RUNNINGTIME + STR_SPACE_HTML + Play_timeDay(new Date().getTime() - Main_RunningTime));
-}
+// About tab removed from the UI. These shims stay so the many back-key
+// handlers that check "is About open?" keep working; the shared container
+// (Main_about_dialog_div) now hosts only the full changelog.
+function Main_AboutDialogUpdateTime() {}
 
-function Main_showAboutDialog(removeEventListener, addEventListener) {
-    Main_removeEventListener('keydown', removeEventListener);
-    Main_addEventListener('keydown', addEventListener);
-
-    Main_AddClass('dialog_changelod_text', 'hideimp');
-    Main_RemoveClass('dialog_about_text', 'hideimp');
-
-    Main_HideControlsDialog();
-    Main_AboutDialogUpdateTime();
-    Main_ShowElementWithEle(Main_about_dialog_div);
-    Main_EventScreen('About');
-}
+function Main_showAboutDialog(removeEventListener, addEventListener) {}
 
 function Main_HideAboutDialog() {
-    Main_HideElementWithEle(Main_about_dialog_div);
+    Main_HideChangeDialog();
 }
 
 function Main_isAboutDialogVisible() {
-    return Main_isElementShowingWithEle(Main_about_dialog_div);
+    return Main_isChangeDialogVisible();
 }
 
 var Main_LandingCursor = 0;

@@ -989,7 +989,7 @@ function BrowserTestFun() {
         }
     };
 
-    Main_getElementById('dialog_about').onclick = function () {
+    Main_getElementById('dialog_changelog').onclick = function () {
         Main_CheckDialogs();
     };
 

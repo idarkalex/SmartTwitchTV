@@ -694,7 +694,7 @@
                                     <div id="side_panel_movel_new_13" class="side_panel_new_text_options"></div>
                                 </div>
                                 <div class="side_panel_movel_bottom_text">
-                                    <div id="side_panel_movel_new_14" class="side_panel_new_text_options"></div>
+                                    <div id="side_panel_movel_new_14" class="side_panel_new_text_options hide"></div>
                                 </div>
                             </div>
                         </div>
@@ -1780,20 +1780,19 @@
             <div id="scene_keys" class="scene_keys"></div>
             <div id="minimize_warning" class="strokedelinebig dialog_text dialogs hide" style="top: 40vh; font-size: 6vh; height: auto"></div>
             <div id="burn_in_protection" class="burn_in_protection hide"></div>
-            <div id="update_dialog" class="screens hide" style="z-index: 99; background: rgba(0, 0, 0, 0.75); font-size: 72%">
-                <div class="dialog_exit" style="width: 90%; margin-left: 7%; margin-top: 0; top: 50%; transform: translateY(-50%)">
-                    <div id="update_dialog_text" class="exit_text" style="margin-top: 1%; margin-bottom: 1%"></div>
-                    <div style="text-align: center">
-                        <div id="update_dialog_upbutton" class="button_dialog_focused button_dialog" style="margin-left: 0%"></div>
-                        <div id="update_dialog_changebutton" class="button_dialog" style="width: 23%"></div>
+            <div id="update_dialog" class="screens hide">
+                <div class="update_panel">
+                    <div id="update_dialog_text"></div>
+                    <div class="update_actions">
+                        <div id="update_dialog_upbutton" class="button_dialog button_dialog_focused"></div>
+                        <div id="update_dialog_changebutton" class="button_dialog"></div>
                     </div>
-                    <div id="update_dialog_exit" class="exit_text" style="margin-top: 1%; margin-bottom: 1%"></div>
+                    <div id="update_dialog_exit"></div>
                 </div>
             </div>
-            <div id="dialog_about" class="screens hide" style="z-index: 99; background: rgba(0, 0, 0, 0.75)">
-                <div class="about_dialogs" style="width: 96%; margin-left: 2%">
-                    <div id="dialog_about_text" class="about_text hideimp" style="font-size: 1.8vh"></div>
-                    <div id="dialog_changelod_text" class="about_text hideimp" style="font-size: 2.2vh"></div>
+            <div id="dialog_changelog" class="screens hide">
+                <div class="about_dialogs changelog_panel">
+                    <div id="dialog_changelod_text"></div>
                 </div>
             </div>
         </div>

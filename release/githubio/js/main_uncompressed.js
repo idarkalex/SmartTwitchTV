@@ -3319,11 +3319,19 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 404, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v404/SmartTV_twitch__404.apk',
+    publishVersionCode: 405, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v405/SmartTV_twitch__405.apk',
     WebVersion: 'December 15 2026',
-    WebTag: 751, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 752, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 15 2026',
+            changes: [
+                'Fixed in-app updater: version check now runs inside the APK too',
+                'Redesigned Updates dialog matching the app glass theme',
+                'Removed the About entry from the side panel'
+            ]
+        },
         {
             title: 'December 15 2026',
             changes: [
@@ -6637,7 +6645,7 @@ function BrowserTestFun() {
         }
     };
 
-    Main_getElementById('dialog_about').onclick = function () {
+    Main_getElementById('dialog_changelog').onclick = function () {
         Main_CheckDialogs();
     };
 
@@ -15150,7 +15158,7 @@ function Main_StartApp() {
 
         Main_Scene1Doc = Main_getElementById('scene1');
         Main_Scene2Doc = Main_getElementById('scene2');
-        Main_about_dialog_div = Main_getElementById('dialog_about');
+        Main_about_dialog_div = Main_getElementById('dialog_changelog');
         BrowserTestFun();
         Sidepannel_FixDiv = Main_getElementById('side_panel_fix');
         Sidepannel_MovelDiv = Main_getElementById('side_panel_movel');
@@ -15706,29 +15714,19 @@ function Main_HideWarningDialog() {
     Main_HideElement('dialog_warning');
 }
 
-function Main_AboutDialogUpdateTime() {
-    Main_innerHTML('about_runningtime', STR_RUNNINGTIME + STR_SPACE_HTML + Play_timeDay(new Date().getTime() - Main_RunningTime));
-}
+// About tab removed from the UI. These shims stay so the many back-key
+// handlers that check "is About open?" keep working; the shared container
+// (Main_about_dialog_div) now hosts only the full changelog.
+function Main_AboutDialogUpdateTime() {}
 
-function Main_showAboutDialog(removeEventListener, addEventListener) {
-    Main_removeEventListener('keydown', removeEventListener);
-    Main_addEventListener('keydown', addEventListener);
-
-    Main_AddClass('dialog_changelod_text', 'hideimp');
-    Main_RemoveClass('dialog_about_text', 'hideimp');
-
-    Main_HideControlsDialog();
-    Main_AboutDialogUpdateTime();
-    Main_ShowElementWithEle(Main_about_dialog_div);
-    Main_EventScreen('About');
-}
+function Main_showAboutDialog(removeEventListener, addEventListener) {}
 
 function Main_HideAboutDialog() {
-    Main_HideElementWithEle(Main_about_dialog_div);
+    Main_HideChangeDialog();
 }
 
 function Main_isAboutDialogVisible() {
-    return Main_isElementShowingWithEle(Main_about_dialog_div);
+    return Main_isChangeDialogVisible();
 }
 
 var Main_LandingCursor = 0;
@@ -17014,19 +17012,6 @@ function Main_checkVersion(skipCheck) {
             Main_EventVersion(Main_IsOn_OSInterfaceVersion, version.WebVersion, navigator.appVersion, navigator.platform, 'Browser', 'Browser');
         }
 
-        Main_innerHTML(
-            'dialog_about_text',
-            STR_ABOUT_INFO_HEADER +
-                Main_versionTag +
-                STR_BR +
-                STR_DIV_LINK +
-                AddCode_redirect_uri +
-                '</div>' +
-                STR_BR +
-                '<span id="about_runningtime"></span>' +
-                STR_ABOUT_INFO_0
-        );
-
         Main_RunningTime = new Date().getTime();
     }
 }
@@ -17034,21 +17019,19 @@ function Main_checkVersion(skipCheck) {
 function Main_CheckUpdate(forceUpdate) {
     if (checkUpdates) {
         if (Main_HasUpdate && Main_isUpdateDialogVisible() && Settings_value.update_background.defaultValue && !forceUpdate) return;
+        if (Main_Ischecking && !forceUpdate) return;
 
-        if (Main_A_includes_B(window.location.href, 'https://idarkalex.github.io')) {
-            Main_Log('[UPDATE] Fetching version.json from github.io');
+        Main_Ischecking = true;
+        Main_Log('[UPDATE] Fetching version.json from github.io');
+        try {
             BaseXmlHttpGet(
                 'https://idarkalex.github.io/SmartTwitchTV/githubio/version/version.json?t=' + Date.now(),
                 Main_CheckUpdateResult,
                 Main_CheckUpdateFail
             );
-        } else {
-            Main_Log('[UPDATE] Not on github.io, skipping version check (href=' + window.location.href + ')');
-            Main_setTimeout(function () {
-                Main_Ischecking = false;
-                Main_UpdateDialogTitle();
-                Main_UpdateDialogSetTitle();
-            }, 1000);
+        } catch (e) {
+            Main_Log('[UPDATE] Fetch failed to start: ' + e);
+            Main_CheckUpdateFail();
         }
     }
 }
@@ -17068,30 +17051,42 @@ function Main_CheckUpdateResult(responseText) {
     Main_Ischecking = false;
     Main_UpdateDialogLastCheck = Main_getclock();
 
-    var response = JSON.parse(responseText),
-        webupdate = response.WebTag > version.WebTag,
+    var response;
+    try {
+        response = JSON.parse(responseText);
+    } catch (e) {
+        Main_Log('[UPDATE] Invalid version.json: ' + e);
+        Main_CheckUpdateFail();
+        return;
+    }
+
+    var webupdate = response.WebTag > version.WebTag,
         apkupdate = Main_IsOn_OSInterface && response.publishVersionCode > version.publishVersionCode;
 
-    version.changelog = JSON.parse(JSON.stringify(response.changelog));
-    version.ApkUrl = response.ApkUrl;
+    if (response.changelog && response.changelog.length) version.changelog = JSON.parse(JSON.stringify(response.changelog));
+    if (response.ApkUrl) version.ApkUrl = response.ApkUrl;
 
     Main_Log('[UPDATE] local WebTag=' + version.WebTag + ' remote WebTag=' + response.WebTag + ' webupdate=' + webupdate);
     Main_Log('[UPDATE] local publishVersionCode=' + version.publishVersionCode + ' remote=' + response.publishVersionCode + ' apkupdate=' + apkupdate + ' IsOn_OSInterface=' + Main_IsOn_OSInterface);
     Main_Log('[UPDATE] ApkUrl=' + version.ApkUrl);
 
-    if (webupdate || apkupdate) {
-        Main_HasUpdate = true;
+    Main_HasUpdate = !!(webupdate || apkupdate);
+    Main_IsWebupdate = !apkupdate && !!webupdate;
 
-        Main_IsWebupdate = !apkupdate && webupdate;
+    if (Main_HasUpdate) {
         Main_Log('[UPDATE] Update available! Main_IsWebupdate=' + Main_IsWebupdate);
-
         Main_WarnUpdate(Main_IsWebupdate);
-    } else if (Main_isUpdateDialogVisible()) {
-        Main_UpdateDialogTitle();
-        OSInterface_showToast(STR_NO_UPDATES);
+    } else {
+        var label = Main_getElementById('label_update');
+        if (label) label.innerHTML = '';
+        if (Main_isUpdateDialogVisible()) {
+            Main_UpdateDialogTitle();
+            OSInterface_showToast(STR_NO_UPDATES);
+        }
     }
 
     Main_UpdateDialogSetTitle();
+    if (Main_isUpdateDialogVisible()) Main_UpdateDialogSet();
 }
 
 function Main_WarnUpdate(web, skipShowUpdateDialog) {
@@ -17156,16 +17151,14 @@ function Main_isChangeDialogVisible() {
 }
 
 function Main_showChangelogDialog() {
-    Main_AddClass('dialog_about_text', 'hideimp');
-    Main_RemoveClass('dialog_changelod_text', 'hideimp');
-
+    Main_Changelog();
     Main_ChangeDialogVisible = true;
     Main_ShowElementWithEle(Main_about_dialog_div);
     Main_EventScreen('Changelog');
 }
 
 function Main_HideChangeDialog() {
-    Main_HideAboutDialog();
+    Main_HideElementWithEle(Main_about_dialog_div);
     Main_ChangeDialogVisible = false;
 }
 
@@ -17175,7 +17168,7 @@ function Main_UpdateDialogKeyFun(event) {
     switch (event.keyCode) {
         case KEY_KEYBOARD_BACKSPACE:
         case KEY_RETURN:
-            if (Main_isAboutDialogVisible()) {
+            if (Main_isChangeDialogVisible()) {
                 Main_HideChangeDialog();
                 Main_showUpdateDialog();
             } else {
@@ -17198,7 +17191,7 @@ function Main_UpdateDialogKeyFun(event) {
 
 function Main_UpdateDialogKeyEnter() {
     Main_Log('[UPDATE] Main_UpdateDialogKeyEnter Main_HasUpdate=' + Main_HasUpdate + ' Main_IsWebupdate=' + Main_IsWebupdate + ' Main_UpdateCursor=' + Main_UpdateCursor);
-    if (Main_isAboutDialogVisible()) {
+    if (Main_isChangeDialogVisible()) {
         Main_HideChangeDialog();
         Main_HideUpdateDialog();
     } else if (Main_UpdateCursor) {
@@ -17253,18 +17246,25 @@ function Main_UpdateAPKComplete(success) {
 function Main_UpdateDialogTitle() {
     var titleText = Main_HasUpdate ? (Main_IsWebupdate ? STR_WEB_UPDATE_AVAILABLE : STR_UPDATE_AVAILABLE) : STR_UPDATE_CHANGELOG;
     var subText = !Main_HasUpdate && Main_UpdateDialogLastCheck ? STR_UPDATE_LAST_CHECK + Main_UpdateDialogLastCheck : STR_UPDATE_LATEST;
-    var changelog = version.changelog;
+    var versionText = version.VersionBase + '.' + version.publishVersionCode + ' - ' + version.WebVersion;
+    var changelog = version.changelog && version.changelog.length ? version.changelog : [{ title: version.WebVersion, changes: [] }];
 
     var innerHtml =
         '<div class="changelog_header">' +
-        '<div class="changelog_title"' +
-        (Main_HasUpdate ? ' style="color: #ff4d4d;"' : '') +
-        '>' +
+        '<div class="update_title_row">' +
+        '<span class="update_icon_holder"><i class="icon-' +
+        (Main_HasUpdate ? 'refresh' : 'globe') +
+        '"></i></span>' +
+        '<div class="changelog_title' +
+        (Main_HasUpdate ? ' update_title_available' : '') +
+        '">' +
         titleText +
-        '</div>' +
+        '</div></div>' +
         '<div class="changelog_sub">' +
         subText +
-        '</div>' +
+        ' <span class="update_version">' +
+        versionText +
+        '</span></div>' +
         '</div>' +
         '<div class="changelog_entry">' +
         '<div class="changelog_entry_title">' +
@@ -33317,12 +33317,6 @@ function Screens_handleKeyDown(key, event) {
             Screens_RemoveFocus(key);
             Main_showSettings();
             break;
-        case KEY_A:
-        case KEY_NUMPAD_7:
-        case KEY_7:
-            Screens_RemoveFocus(key);
-            Main_showAboutDialog(ScreenObj[key].key_fun, ScreenObj[key].key_controls);
-            break;
         case KEY_C:
         case KEY_NUMPAD_8:
         case KEY_8:
@@ -44335,12 +44329,10 @@ function Sidepannel_KeyEnterBase() {
     } else if (Sidepannel_Sidepannel_Pos === 10) {
         Main_showSettings();
     } else if (Sidepannel_Sidepannel_Pos === 11) {
-        Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-    } else if (Sidepannel_Sidepannel_Pos === 12) {
         Main_showControlsDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-    } else if (Sidepannel_Sidepannel_Pos === 13) {
+    } else if (Sidepannel_Sidepannel_Pos === 12) {
         Main_showExitDialog();
-    } else if (Sidepannel_Sidepannel_Pos === 14) {
+    } else if (Sidepannel_Sidepannel_Pos === 13) {
         Main_UpdateDialogShowCheck();
     }
 }
@@ -44604,10 +44596,10 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_7', '<i class="icon icon-movie movel-icon"></i> ' + STR_CLIPS);
 
     Main_innerHTML('side_panel_movel_new_10', STR_SPACE_HTML + STR_SETTINGS);
-    Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_ABOUT);
-    Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_CONTROLS);
-    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + STR_EXIT);
-    Main_innerHTML('side_panel_movel_new_14', STR_SPACE_HTML + 'Novedades');
+    Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_CONTROLS);
+    Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_EXIT);
+    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + 'Novedades');
+    Main_HideElement('side_panel_movel_new_14');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');
     Sidepannel_SetIcons('side_panel_new_2', 'star', 'font-size: 115%; position: relative; top: 2%;');
@@ -44743,11 +44735,6 @@ function Sidepannel_handleKeyDown(event) {
             Main_showSettings();
             Sidepannel_Hide();
             break;
-                case KEY_A:
-        case KEY_7:
-            Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-            Sidepannel_Hide();
-            break;
         case KEY_C:
         case KEY_8:
             Main_showControlsDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
@@ -44817,7 +44804,7 @@ function Sidepannel_handleKeyDownMain(event) {
             break;
         case KEY_PG_DOWN:
         case KEY_DOWN:
-            if (Sidepannel_Sidepannel_Pos < 14) {
+            if (Sidepannel_Sidepannel_Pos < 13) {
                 Sidepannel_RemoveFocusMain();
                 Sidepannel_Sidepannel_Pos++;
                 if (Sidepannel_Sidepannel_Pos === 8 || Sidepannel_Sidepannel_Pos === 9) {
@@ -44837,11 +44824,6 @@ function Sidepannel_handleKeyDownMain(event) {
         case KEY_PAUSE: //key s
         case KEY_6:
             Main_showSettings();
-            Sidepannel_Hide();
-            break;
-                case KEY_A:
-        case KEY_7:
-            Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
             Sidepannel_Hide();
             break;
         case KEY_C:

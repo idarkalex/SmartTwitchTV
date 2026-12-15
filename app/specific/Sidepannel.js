@@ -430,12 +430,10 @@ function Sidepannel_KeyEnterBase() {
     } else if (Sidepannel_Sidepannel_Pos === 10) {
         Main_showSettings();
     } else if (Sidepannel_Sidepannel_Pos === 11) {
-        Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-    } else if (Sidepannel_Sidepannel_Pos === 12) {
         Main_showControlsDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-    } else if (Sidepannel_Sidepannel_Pos === 13) {
+    } else if (Sidepannel_Sidepannel_Pos === 12) {
         Main_showExitDialog();
-    } else if (Sidepannel_Sidepannel_Pos === 14) {
+    } else if (Sidepannel_Sidepannel_Pos === 13) {
         Main_UpdateDialogShowCheck();
     }
 }
@@ -699,10 +697,10 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_7', '<i class="icon icon-movie movel-icon"></i> ' + STR_CLIPS);
 
     Main_innerHTML('side_panel_movel_new_10', STR_SPACE_HTML + STR_SETTINGS);
-    Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_ABOUT);
-    Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_CONTROLS);
-    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + STR_EXIT);
-    Main_innerHTML('side_panel_movel_new_14', STR_SPACE_HTML + 'Novedades');
+    Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_CONTROLS);
+    Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_EXIT);
+    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + 'Novedades');
+    Main_HideElement('side_panel_movel_new_14');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');
     Sidepannel_SetIcons('side_panel_new_2', 'star', 'font-size: 115%; position: relative; top: 2%;');
@@ -838,11 +836,6 @@ function Sidepannel_handleKeyDown(event) {
             Main_showSettings();
             Sidepannel_Hide();
             break;
-                case KEY_A:
-        case KEY_7:
-            Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
-            Sidepannel_Hide();
-            break;
         case KEY_C:
         case KEY_8:
             Main_showControlsDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
@@ -912,7 +905,7 @@ function Sidepannel_handleKeyDownMain(event) {
             break;
         case KEY_PG_DOWN:
         case KEY_DOWN:
-            if (Sidepannel_Sidepannel_Pos < 14) {
+            if (Sidepannel_Sidepannel_Pos < 13) {
                 Sidepannel_RemoveFocusMain();
                 Sidepannel_Sidepannel_Pos++;
                 if (Sidepannel_Sidepannel_Pos === 8 || Sidepannel_Sidepannel_Pos === 9) {
@@ -932,11 +925,6 @@ function Sidepannel_handleKeyDownMain(event) {
         case KEY_PAUSE: //key s
         case KEY_6:
             Main_showSettings();
-            Sidepannel_Hide();
-            break;
-                case KEY_A:
-        case KEY_7:
-            Main_showAboutDialog(Sidepannel_Callback, ScreenObj[Main_values.Main_Go] ? ScreenObj[Main_values.Main_Go].key_controls : null);
             Sidepannel_Hide();
             break;
         case KEY_C:

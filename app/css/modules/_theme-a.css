@@ -1179,7 +1179,7 @@
     #dialog_codecs,
     #dialog_controls,
     #dialog_controls_player,
-    #dialog_about,
+    #dialog_changelog,
     #dialog_proxy_url,
     #dialog_thumb_opt,
     #dialog_period,
@@ -1516,14 +1516,12 @@
         box-shadow: 0 28px 80px rgba(0, 0, 0, 0.88) !important;
         box-sizing: border-box !important;
     }
-    #dialog_about_text,
     #dialog_changelod_text {
         font-size: 1.02em !important;
         line-height: 1.55 !important;
         color: #e4e4e7 !important;
         text-align: left !important;
     }
-    #dialog_about_text .about_text_title,
     .changelog_title {
         font-size: 1.35em !important;
         font-weight: 700 !important;
@@ -2120,10 +2118,56 @@
         transform: scale(1.06) !important;
         text-shadow: none !important;
     }
-    #update_dialog .dialog_exit {
+    #update_dialog,
+    #dialog_changelog {
+        background: rgba(5, 5, 10, 0.55) !important;
+        font-size: 100% !important;
+    }
+    .update_panel {
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
         width: min(62vw, 940px) !important;
         max-width: 78vw !important;
+        max-height: 88vh !important;
+        overflow-y: auto !important;
+        background: rgba(16, 16, 24, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        border-radius: var(--radius-lg) !important;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
         padding: 1.8em 2.4em !important;
+        box-sizing: border-box !important;
+        color: var(--text-primary) !important;
+        font-family: var(--font-sans) !important;
+        text-align: left !important;
+    }
+    .update_title_row {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.7em !important;
+    }
+    .update_icon_holder {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 2.2em !important;
+        height: 2.2em !important;
+        border-radius: 50% !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+        flex: 0 0 auto !important;
+        font-size: 1em !important;
+    }
+    .update_title_available {
+        color: #ff6b6b !important;
+    }
+    .update_version {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+    .update_actions {
+        text-align: center !important;
+        margin-top: 1.1em !important;
     }
     #update_dialog_text {
         text-align: left !important;

@@ -21,11 +21,19 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 404, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v404/SmartTV_twitch__404.apk',
+    publishVersionCode: 405, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v405/SmartTV_twitch__405.apk',
     WebVersion: 'December 15 2026',
-    WebTag: 751, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 752, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 15 2026',
+            changes: [
+                'Fixed in-app updater: version check now runs inside the APK too',
+                'Redesigned Updates dialog matching the app glass theme',
+                'Removed the About entry from the side panel'
+            ]
+        },
         {
             title: 'December 15 2026',
             changes: [
