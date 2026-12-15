@@ -21,11 +21,20 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 405, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v405/SmartTV_twitch__405.apk',
+    publishVersionCode: 406, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v406/SmartTV_twitch__406.apk',
     WebVersion: 'December 15 2026',
-    WebTag: 752, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 753, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 15 2026',
+            changes: [
+                'Redesigned channel page: banner hero, large preview, live info and About panels',
+                'Channel actions as pills: Videos, Clips and Follow with clear focus states',
+                'Fixed channel viewers/uptime labels and escaped channel text',
+                'Left side panel now has an Updates entry to check for updates'
+            ]
+        },
         {
             title: 'December 15 2026',
             changes: [
