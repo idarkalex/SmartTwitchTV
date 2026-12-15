@@ -1371,7 +1371,9 @@ function HomeNetflix_key_fun(event) {
             if (HomeNetflix_backArmed) {
                 HomeNetflix_resetBack();
                 HomeNetflix_stopPreview();
-                if (Main_IsOn_OSInterface) OSInterface_mclose(false);
+                // Double Back on Home closes the app (finishAndRemoveTask),
+                // not minimize (moveTaskToBack) as before.
+                if (Main_IsOn_OSInterface) OSInterface_mclose(true);
             } else {
                 HomeNetflix_backArmed = true;
                 HomeNetflix_backTimer = Main_setTimeout(HomeNetflix_resetBack, 2500, HomeNetflix_backTimer);
