@@ -60,7 +60,7 @@ jobs:
         run: |
           VERSION_CODE=$(grep "publishVersionCode:" apk/versions.gradle | grep -o '[0-9]*')
           VERSION_BASE=$(grep "publishVersion:" apk/versions.gradle | sed "s/.*'\(.*\)'.*/\1/")
-          APK_NAME="SmartTV_twitch__${VERSION_CODE}.apk"
+          APK_NAME="TwitchPlus_${VERSION_CODE}.apk"
           TAG_NAME="v${VERSION_CODE}"
           echo "version_code=${VERSION_CODE}" >> $GITHUB_OUTPUT
           echo "version_base=${VERSION_BASE}" >> $GITHUB_OUTPUT
@@ -85,7 +85,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --title "v${{ steps.version.outputs.version_code }}" \
               --generate-notes \
-              "/tmp/${{ steps.version.outputs.apk_name }}#SmartTV_twitch__${{ steps.version.outputs.version_code }}.apk"
+              "/tmp/${{ steps.version.outputs.apk_name }}#TwitchPlus_${{ steps.version.outputs.version_code }}.apk"
 
       - name: Set up Node.js
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'

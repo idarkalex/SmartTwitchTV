@@ -52,6 +52,9 @@ var HomeNetflix_loadAnyResponse = false;
 var HomeNetflix_loadPreserveFocus = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
+var HomeNetflix_splashReadySent = false;
+var HomeNetflix_row0Done = false;
+var HomeNetflix_row3Done = false;
 var HomeNetflix_focusHero = false;
 var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
@@ -152,6 +155,7 @@ function HomeNetflix_init_fun() {
     if (!HomeNetflix_loaded && !HomeNetflix_loading) HomeNetflix_loadAll();
     else {
         HomeNetflix_render();
+        if (HomeNetflix_hasAnyItems()) HomeNetflix_signalSplashReady(true);
         HomeNetflix_heroKey = '';
         HomeNetflix_updateHeroFromFocus();
         // Refresh in background if the data is stale (>10 min).
@@ -314,6 +318,16 @@ function HomeNetflix_finishLoad(seq) {
         if (typeof Main_HideLoadDialog === 'function') Main_HideLoadDialog();
         HomeNetflix_render();
     }
+
+    // All requests settled (loaded or failed): never keep the splash up.
+    HomeNetflix_signalSplashReady(true);
+}
+
+function HomeNetflix_signalSplashReady(force) {
+    if (HomeNetflix_splashReadySent) return;
+    if (!force && !(HomeNetflix_row0Done && HomeNetflix_row3Done)) return;
+    HomeNetflix_splashReadySent = true;
+    if (typeof OSInterface_homeReady === 'function') OSInterface_homeReady();
 }
 
 function HomeNetflix_startTopVod(seq) {
@@ -360,6 +374,10 @@ function HomeNetflix_loadAll() {
     HomeNetflix_liveRetried = false;
     HomeNetflix_liveAuthRetried = false;
     HomeNetflix_topVodStarted = false;
+    // Splash: no Following-Live request runs without a user token,
+    // so that row is settled from the start in that case.
+    HomeNetflix_row0Done = !AddUser_UserHasToken();
+    HomeNetflix_row3Done = false;
 
     if (Main_values.Main_Go === Main_Home && !HomeNetflix_loadPreserveFocus && typeof Main_showLoadDialog === 'function') {
         Main_showLoadDialog();
@@ -448,6 +466,8 @@ function HomeNetflix_formatDuration(sec) {
 
 function HomeNetflix_onFollowingError(seq) {
     if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_row0Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_failRow(0, seq);
 }
 
@@ -456,6 +476,8 @@ function HomeNetflix_onFollowingParsed(res, seq) {
 
     var d = HomeNetflix_parseResponse(res);
     if (!d) {
+        HomeNetflix_row0Done = true;
+        HomeNetflix_signalSplashReady(false);
         HomeNetflix_failRow(0, seq);
         return;
     }
@@ -480,6 +502,8 @@ function HomeNetflix_onFollowingParsed(res, seq) {
     }
     if (items.length) HomeNetflix_loadHadItems = true;
     HomeNetflix_setRowItems(0, items);
+    HomeNetflix_row0Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_requestDone(seq);
 }
@@ -585,6 +609,8 @@ function HomeNetflix_onLiveAuthError(seq) {
 
 function HomeNetflix_onLiveError(seq) {
     if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_row3Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_failRow(3, seq);
 }
 
@@ -635,6 +661,8 @@ function HomeNetflix_onLiveParsed(responseObj, seq) {
 
     if (items.length) HomeNetflix_loadHadItems = true;
     HomeNetflix_setRowItems(3, items);
+    HomeNetflix_row3Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_requestDone(seq);
 }
 

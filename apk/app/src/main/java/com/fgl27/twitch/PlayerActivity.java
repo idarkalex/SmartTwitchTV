@@ -168,6 +168,7 @@ public class PlayerActivity extends Activity {
     private long PingErrorCounter = 0L;
     private boolean warningShowing = false;
     private boolean WebViewLoaded = false;
+    private volatile boolean SplashReady = false;
     private boolean mWebViewKeyIsShowing = false;
     private long PlayerCurrentPosition = 0L;
     private long SmallPlayerCurrentPosition = 0L;
@@ -359,6 +360,14 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         if (!onCreateReady) setTheme(R.style.AppTheme);
+        // Android 12+ splash: stay until JS reports Home's live rows settled
+        // (RevealWebViewAfterSplash), or the 6s safety timeout fires.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                getSplashScreen().setKeepOnScreenCondition(() -> !SplashReady);
+            } catch (Exception ignore) {
+            }
+        }
         super.onCreate(savedInstanceState);
 
         //On create is called onResume so prevent it if already set
@@ -1833,10 +1842,25 @@ public class PlayerActivity extends Activity {
         runOnUiThread(() -> mWebView.loadUrl(LoadUrlString));
     }
 
+    // Dismiss the splash: restore plain window background and show the WebView.
+    private void RevealWebViewAfterSplash() {
+        SplashReady = true;
+        runOnUiThread(() -> {
+            // Window background showed the splash drawable while the WebView
+            // was hidden behind it; restore the plain app background.
+            getWindow().setBackgroundDrawableResource(R.color.primary);
+            if (mWebView != null) mWebView.setVisibility(View.VISIBLE);
+        });
+    }
+
     // A web app that loads all thumbnails content and interact with the player
     private void initializeWebview() {
         mWebView = findViewById(R.id.WebView);
         mWebView.setBackgroundColor(Color.TRANSPARENT);
+        // Keep the splash (window background) on screen while the hidden
+        // WebView loads Home; JS HomeReady (or this timeout) reveals it.
+        mWebView.setVisibility(View.INVISIBLE);
+        new Handler(Looper.getMainLooper()).postDelayed(this::RevealWebViewAfterSplash, 6000);
 
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true);
@@ -2343,6 +2367,11 @@ public class PlayerActivity extends Activity {
                 if (close) closeThis();
                 else minimizeThis();
             });
+        }
+
+        @JavascriptInterface
+        public void HomeReady() {
+            RevealWebViewAfterSplash();
         }
 
         @JavascriptInterface

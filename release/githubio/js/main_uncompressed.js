@@ -3322,11 +3322,18 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 408, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v408/SmartTV_twitch__408.apk',
+    publishVersionCode: 409, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v409/TwitchPlus_409.apk',
     WebVersion: 'December 15 2026',
-    WebTag: 755, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 756, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 15 2026',
+            changes: [
+                'New TwitchPlus splash screen, held until Home live rows are ready',
+                'APK download/installer now uses the TwitchPlus icon and name; release file renamed to TwitchPlus_<code>.apk'
+            ]
+        },
         {
             title: 'December 15 2026',
             changes: ['Home: double Back now closes the app instead of minimizing it']
@@ -12242,6 +12249,9 @@ var HomeNetflix_loadAnyResponse = false;
 var HomeNetflix_loadPreserveFocus = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
+var HomeNetflix_splashReadySent = false;
+var HomeNetflix_row0Done = false;
+var HomeNetflix_row3Done = false;
 var HomeNetflix_focusHero = false;
 var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
@@ -12342,6 +12352,7 @@ function HomeNetflix_init_fun() {
     if (!HomeNetflix_loaded && !HomeNetflix_loading) HomeNetflix_loadAll();
     else {
         HomeNetflix_render();
+        if (HomeNetflix_hasAnyItems()) HomeNetflix_signalSplashReady(true);
         HomeNetflix_heroKey = '';
         HomeNetflix_updateHeroFromFocus();
         // Refresh in background if the data is stale (>10 min).
@@ -12504,6 +12515,16 @@ function HomeNetflix_finishLoad(seq) {
         if (typeof Main_HideLoadDialog === 'function') Main_HideLoadDialog();
         HomeNetflix_render();
     }
+
+    // All requests settled (loaded or failed): never keep the splash up.
+    HomeNetflix_signalSplashReady(true);
+}
+
+function HomeNetflix_signalSplashReady(force) {
+    if (HomeNetflix_splashReadySent) return;
+    if (!force && !(HomeNetflix_row0Done && HomeNetflix_row3Done)) return;
+    HomeNetflix_splashReadySent = true;
+    if (typeof OSInterface_homeReady === 'function') OSInterface_homeReady();
 }
 
 function HomeNetflix_startTopVod(seq) {
@@ -12550,6 +12571,10 @@ function HomeNetflix_loadAll() {
     HomeNetflix_liveRetried = false;
     HomeNetflix_liveAuthRetried = false;
     HomeNetflix_topVodStarted = false;
+    // Splash: no Following-Live request runs without a user token,
+    // so that row is settled from the start in that case.
+    HomeNetflix_row0Done = !AddUser_UserHasToken();
+    HomeNetflix_row3Done = false;
 
     if (Main_values.Main_Go === Main_Home && !HomeNetflix_loadPreserveFocus && typeof Main_showLoadDialog === 'function') {
         Main_showLoadDialog();
@@ -12638,6 +12663,8 @@ function HomeNetflix_formatDuration(sec) {
 
 function HomeNetflix_onFollowingError(seq) {
     if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_row0Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_failRow(0, seq);
 }
 
@@ -12646,6 +12673,8 @@ function HomeNetflix_onFollowingParsed(res, seq) {
 
     var d = HomeNetflix_parseResponse(res);
     if (!d) {
+        HomeNetflix_row0Done = true;
+        HomeNetflix_signalSplashReady(false);
         HomeNetflix_failRow(0, seq);
         return;
     }
@@ -12670,6 +12699,8 @@ function HomeNetflix_onFollowingParsed(res, seq) {
     }
     if (items.length) HomeNetflix_loadHadItems = true;
     HomeNetflix_setRowItems(0, items);
+    HomeNetflix_row0Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_requestDone(seq);
 }
@@ -12775,6 +12806,8 @@ function HomeNetflix_onLiveAuthError(seq) {
 
 function HomeNetflix_onLiveError(seq) {
     if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_row3Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_failRow(3, seq);
 }
 
@@ -12825,6 +12858,8 @@ function HomeNetflix_onLiveParsed(responseObj, seq) {
 
     if (items.length) HomeNetflix_loadHadItems = true;
     HomeNetflix_setRowItems(3, items);
+    HomeNetflix_row3Done = true;
+    HomeNetflix_signalSplashReady(false);
     HomeNetflix_requestDone(seq);
 }
 
@@ -18159,6 +18194,14 @@ function OSInterface_getWebviewVersion() {
 //closes or minimize the app
 function OSInterface_mclose(close) {
     Android.mclose(Boolean(close));
+}
+
+//public void HomeReady()
+//Android specific: true
+//JS signals the Home live rows are settled; native reveals the WebView
+//(splash stays up until then, with a safety timeout in Java).
+function OSInterface_homeReady() {
+    if (Main_IsOn_OSInterface) Android.HomeReady();
 }
 
 //public void mloadUrl(String url)

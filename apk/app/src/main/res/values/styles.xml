@@ -26,13 +26,20 @@
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:windowAllowReturnTransitionOverlap">true</item>
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
-        <item name="android:windowBackground">@color/primary</item>
+        <!-- Splash drawable stays as window background while the WebView is
+             kept hidden until Home's live rows are ready (see PlayerActivity);
+             RevealWebViewAfterSplash restores the plain color afterwards. -->
+        <item name="android:windowBackground">@drawable/splash</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item> 
     </style>
 
     <style name="AppTheme.Launcher">
         <item name="android:windowBackground">@drawable/splash</item>
+        <!-- Android 12+ system splash (ignored on older APIs) -->
+        <item name="android:windowSplashScreenBackground">@color/primary</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/primary</item>
     </style>
 
 </resources>

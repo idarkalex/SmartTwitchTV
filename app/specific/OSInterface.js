@@ -700,6 +700,14 @@ function OSInterface_mclose(close) {
     Android.mclose(Boolean(close));
 }
 
+//public void HomeReady()
+//Android specific: true
+//JS signals the Home live rows are settled; native reveals the WebView
+//(splash stays up until then, with a safety timeout in Java).
+function OSInterface_homeReady() {
+    if (Main_IsOn_OSInterface) Android.HomeReady();
+}
+
 //public void mloadUrl(String url)
 //url = the url to open
 //Android specific: true
