@@ -2122,6 +2122,11 @@
     #dialog_changelog {
         background: rgba(5, 5, 10, 0.55) !important;
         font-size: 100% !important;
+        /* Restored after the 405 redesign dropped the inline z-index:99.
+           These dialogs are siblings AFTER #scene1 (inline z-index:2),
+           so without this they paint behind the scene and the popup
+           looks transparent/invisible (keys still work). */
+        z-index: 99 !important;
     }
     .update_panel {
         position: absolute !important;
