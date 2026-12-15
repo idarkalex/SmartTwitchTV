@@ -2,7 +2,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const UglifyJS = require('uglify-js');
+const htmlMinifier = require('html-minifier');
+const crass = require('crass');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const RELEASE = path.join(ROOT, 'release');
@@ -21,9 +23,32 @@ function write(file, content) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content, 'utf8');
 }
-function tryExec(cmd) {
+function minifyJs(code) {
     try {
-        return execSync(cmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+        const result = UglifyJS.minify(code, {
+            compress: {},
+            mangle: { toplevel: true, eval: true }
+        });
+        return result.error ? null : result.code;
+    } catch (e) { return null; }
+}
+function minifyHtml(html) {
+    try {
+        return htmlMinifier.minify(html, {
+            collapseWhitespace: true,
+            removeComments: true,
+            removeOptionalTags: true,
+            removeRedundantAttributes: true,
+            removeScriptTypeAttributes: true,
+            useShortDoctype: true,
+            minifyCSS: true,
+            minifyJS: true
+        });
+    } catch (e) { return null; }
+}
+function minifyCss(css) {
+    try {
+        return crass.parse(css).toString() + '\n';
     } catch (e) { return null; }
 }
 function simpleMin(cssText) {
@@ -81,11 +106,12 @@ try {
     // 2. Minify JS
     const minifiedPath = path.join(RELEASE, 'githubio', 'js', 'main.js');
     console.log('Minifying JS...');
-    const uglifyResult = tryExec(`npx uglifyjs "${uncompressedPath}" -c -m toplevel=true,eval=true -o "${minifiedPath}"`);
-    if (fs.existsSync(minifiedPath)) {
+    const minified = minifyJs(js);
+    if (minified) {
+        write(minifiedPath, minified);
         console.log(`  -> main.js (${(fs.statSync(minifiedPath).size / 1024).toFixed(0)} KB)`);
     } else {
-        fs.copyFileSync(uncompressedPath, minifiedPath);
+        write(minifiedPath, js);
         console.log('  uglifyjs failed, using uncompressed');
     }
 
@@ -105,13 +131,8 @@ try {
     html = html.replace(/css\/icons\.css/g, 'css/icons.min.css');
     html = html.replace(/css\/app\.css/g, 'css/app.min.css');
 
-    const canHtmlMin = tryExec('npx html-minifier --version') !== null;
-    if (canHtmlMin) {
-        fs.mkdirSync(TEMP, { recursive: true });
-        write(path.join(TEMP, '_index.html'), html);
-        const min = tryExec(`npx html-minifier --collapse-whitespace --remove-comments --remove-optional-tags --remove-redundant-attributes --remove-script-type-attributes --use-short-doctype --minify-css true --minify-js true "${path.join(TEMP, '_index.html')}"`);
-        if (min) html = min;
-    }
+    const minIndexHtml = minifyHtml(html);
+    if (minIndexHtml) html = minIndexHtml;
     write(path.join(RELEASE, 'index.html'), html);
     console.log(`  -> release/index.html (${(html.length / 1024).toFixed(0)} KB)`);
 
@@ -122,11 +143,8 @@ try {
     exhtml = exhtml.replace(/\.\.\/release\//g, '');
     exhtml = exhtml.replace(/css\/icons\.css/g, 'css/icons.min.css');
 
-    if (canHtmlMin) {
-        write(path.join(TEMP, '_extrapage.html'), exhtml);
-        const min = tryExec(`npx html-minifier --collapse-whitespace --remove-comments --remove-optional-tags --remove-redundant-attributes --remove-script-type-attributes --use-short-doctype --minify-css true --minify-js true "${path.join(TEMP, '_extrapage.html')}"`);
-        if (min) exhtml = min;
-    }
+    const minExtraHtml = minifyHtml(exhtml);
+    if (minExtraHtml) exhtml = minExtraHtml;
     write(path.join(RELEASE, 'extrapageindex.html'), exhtml);
     console.log(`  -> release/extrapageindex.html`);
 
@@ -153,9 +171,7 @@ try {
     const iconsSrc = path.join(RELEASE, 'githubio', 'css', 'icons.css');
     const iconsDst = path.join(RELEASE, 'githubio', 'css', 'icons.min.css');
     if (fs.existsSync(iconsSrc)) {
-        fs.mkdirSync(TEMP, { recursive: true });
-        write(path.join(TEMP, '_icons.css'), read(iconsSrc));
-        const minIcons = tryExec(`npx crass "${path.join(TEMP, '_icons.css')}"`);
+        const minIcons = minifyCss(read(iconsSrc));
         if (minIcons) {
             write(iconsDst, minIcons);
             console.log(`  -> icons.min.css (${(minIcons.length / 1024).toFixed(0)} KB) [crass]`);
@@ -167,8 +183,7 @@ try {
 
     // App CSS
     const appCssDst = path.join(RELEASE, 'githubio', 'css', 'app.min.css');
-    write(path.join(TEMP, '_app.css'), appCssContent);
-    const minApp = tryExec(`npx crass "${path.join(TEMP, '_app.css')}"`);
+    const minApp = minifyCss(appCssContent);
     if (minApp) {
         write(appCssDst, minApp);
         console.log(`  -> app.min.css (${(minApp.length / 1024).toFixed(0)} KB) [crass]`);

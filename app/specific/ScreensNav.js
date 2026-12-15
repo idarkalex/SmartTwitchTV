@@ -257,6 +257,29 @@ function Screens_RemoveAllFocus(key) {
     }
 }
 
+function Screens_KeyEnterHold(key) {
+    if (!ScreenObj[key]) return;
+
+    if (ScreenObj[key].screenType < 3 && ScreenObj[key].posY > -1) {
+        var data = Screens_GetObj(key);
+        if (data && data.length) {
+            Screens_clear = true;
+            Main_clearTimeout(Screens_KeyEnterID);
+            Main_removeEventListener('keyup', ScreenObj[key].key_up);
+            Screens_LoadPreviewSTop(true);
+            if (Screens_OpenChannelData(data, ScreenObj[key].screenType)) return;
+        }
+
+        // Nothing to open: restore the normal controls without reloading.
+        Screens_clear = false;
+        Main_removeEventListener('keyup', ScreenObj[key].key_up);
+        Main_addEventListener('keydown', ScreenObj[key].key_fun);
+        return;
+    }
+
+    Main_ReloadScreen();
+}
+
 function Screens_handleKeyUp(key, e) {
     console.log('Screens_handleKeyUp e.keyCode ' + e.keyCode + ' key ' + key + ' posX=' + (ScreenObj[key] ? ScreenObj[key].posX : 'null') + ' Screens_clear=' + Screens_clear);
     if (!ScreenObj[key]) return;
@@ -437,7 +460,13 @@ function Screens_handleKeyDown(key, event) {
             Main_removeEventListener('keydown', ScreenObj[key].key_fun);
             Main_addEventListener('keyup', ScreenObj[key].key_up);
             Screens_clear = false;
-            Screens_KeyEnterID = Main_setTimeout(Main_ReloadScreen, Screens_KeyUptimeout, Screens_KeyEnterID);
+            Screens_KeyEnterID = Main_setTimeout(
+                function () {
+                    Screens_KeyEnterHold(key);
+                },
+                Screens_KeyUptimeout,
+                Screens_KeyEnterID
+            );
             break;
         case KEY_MEDIA_NEXT:
         case KEY_NUMPAD_2:

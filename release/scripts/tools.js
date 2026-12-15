@@ -50,11 +50,11 @@ function copyFileSync(srcPath, destPath) {
 }
 
 function runNodeJsSync(path) {
-    require('child_process').execSync('node ' + path);
+    require('child_process').execSync('node ' + path, { windowsHide: true, stdio: 'inherit' });
 }
 
 function runNodeJsASync(path) {
-    require('child_process').fork(path);
+    require('child_process').fork(path, { windowsHide: true });
 }
 
 function deleteFileSync(path) {

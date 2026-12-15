@@ -2,6 +2,10 @@ var yOnwheel = 0;
 var OnwheelId;
 var OnClickId;
 var OnDuploClick;
+var BrowserTest_LongClickId;
+var BrowserTest_LongClickTriggered = false;
+var BrowserTest_LongClickX = 0;
+var BrowserTest_LongClickY = 0;
 
 var player_embed;
 var clip_player;
@@ -471,6 +475,10 @@ function BrowserTestFun() {
     };
 
     Main_Scene1Doc.onclick = function (event) {
+        if (BrowserTest_LongClickTriggered) {
+            BrowserTest_LongClickTriggered = false;
+            return;
+        }
         var id = event.target.id,
             div;
 
@@ -675,12 +683,80 @@ function BrowserTestFun() {
         } else Main_CheckDialogs();
     };
 
+    function BrowserTest_CancelLongClick() {
+        BrowserTest_LongClickId = Main_clearTimeout(BrowserTest_LongClickId);
+    }
+
+    function BrowserTest_StartLongClick(event) {
+        if (event.type === 'mousedown' && event.button !== 0) return;
+        BrowserTest_CancelLongClick();
+        BrowserTest_LongClickTriggered = false;
+
+        var id = event.target && event.target.id;
+        if (!id) return;
+
+        var idArray = id.split('_'),
+            key = parseInt(idArray[0]),
+            y = parseInt(idArray[2]),
+            x = parseInt(idArray[3]);
+
+        if (
+            isNaN(key) ||
+            isNaN(y) ||
+            isNaN(x) ||
+            y < 0 ||
+            key === Main_ChannelContent ||
+            key === Main_Users ||
+            !Screens_IsInUse(key) ||
+            !ScreenObj[key] ||
+            ScreenObj[key].screenType >= 3 ||
+            !Screens_ObjNotNull_YX(key, y, x)
+        ) {
+            return;
+        }
+
+        var pt = event.touches && event.touches[0] ? event.touches[0] : event;
+        BrowserTest_LongClickX = pt.clientX || 0;
+        BrowserTest_LongClickY = pt.clientY || 0;
+
+        var delay = Math.max(typeof Screens_KeyUptimeout === 'number' ? Screens_KeyUptimeout : 250, 450);
+        BrowserTest_LongClickId = Main_setTimeout(
+            function () {
+                var data = Screens_GetObjId(y + '_' + x, key);
+                if (!data || !data.length) return;
+                ScreenObj[key].posY = y;
+                ScreenObj[key].posX = x;
+                Screens_LoadPreviewSTop(true);
+                BrowserTest_LongClickTriggered = Screens_OpenChannelData(data, ScreenObj[key].screenType);
+            },
+            delay,
+            BrowserTest_LongClickId
+        );
+    }
+
+    Main_Scene1Doc.onmousedown = BrowserTest_StartLongClick;
+    Main_Scene1Doc.onmouseup = BrowserTest_CancelLongClick;
+    Main_Scene1Doc.onmouseleave = BrowserTest_CancelLongClick;
+    Main_Scene1Doc.onmousemove = function (event) {
+        if (!BrowserTest_LongClickId) return;
+        if (Math.abs(event.clientX - BrowserTest_LongClickX) > 12 || Math.abs(event.clientY - BrowserTest_LongClickY) > 12) {
+            BrowserTest_CancelLongClick();
+        }
+    };
+
     Main_Scene1Doc.ontouchstart = function (event) {
         var firstTouch = event.touches[0];
         xDown = firstTouch.clientX;
         yDown = firstTouch.clientY;
+        BrowserTest_StartLongClick(event);
     };
-    Main_Scene2Doc.ontouchstart = Main_Scene1Doc.ontouchstart;
+    Main_Scene1Doc.ontouchend = BrowserTest_CancelLongClick;
+    Main_Scene1Doc.ontouchcancel = BrowserTest_CancelLongClick;
+    Main_Scene2Doc.ontouchstart = function (event) {
+        var firstTouch = event.touches[0];
+        xDown = firstTouch.clientX;
+        yDown = firstTouch.clientY;
+    };
 
     Main_Scene1Doc.onwheel = function (event) {
         BrowserTest_Scene1DocOnwheel(event.deltaY > 0 ? 1 : -1);
@@ -695,6 +771,10 @@ function BrowserTestFun() {
 
         var xDiff = xDown - xUp;
         var yDiff = yDown - yUp;
+
+        if (Math.abs(xDiff) > 12 || Math.abs(yDiff) > 12) {
+            BrowserTest_CancelLongClick();
+        }
 
         if (Math.abs(xDiff) > Math.abs(yDiff)) {
             if (xDiff < 0) {

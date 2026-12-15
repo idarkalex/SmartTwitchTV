@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'release', 'githubio');
@@ -32,7 +31,7 @@ const SKIP_IN_APK = new Set([
 ].map((p) => path.join(SRC, p)));
 
 console.log('1. Running release build...');
-execSync('node release/scripts/build.js', { cwd: ROOT, stdio: 'inherit' });
+require('./build.js');
 
 console.log('2. Cleaning old APK web assets at:', DEST);
 fs.rmSync(DEST, { recursive: true, force: true });

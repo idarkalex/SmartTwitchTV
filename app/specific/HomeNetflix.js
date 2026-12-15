@@ -43,12 +43,25 @@ var HomeNetflix_previewType = '';
 var HomeNetflix_loaded = false;
 var HomeNetflix_loading = false;
 var HomeNetflix_liveRetried = false;
+var HomeNetflix_liveAuthRetried = false;
+var HomeNetflix_topVodStarted = false;
+var HomeNetflix_loadSeq = 0;
+var HomeNetflix_pending = 0;
+var HomeNetflix_loadHadItems = false;
+var HomeNetflix_loadAnyResponse = false;
+var HomeNetflix_loadPreserveFocus = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_focusHero = false;
 var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
 var HomeNetflix_backTimer = null;
+var HomeNetflix_keyEnterTimer = null;
+var HomeNetflix_keyEnterTriggered = false;
+var HomeNetflix_cardHoldTimer = null;
+var HomeNetflix_cardHoldTriggered = false;
+var HomeNetflix_cardDownX = 0;
+var HomeNetflix_cardDownY = 0;
 var HomeNetflix_lastCardEl = null;
 var HomeNetflix_lastRowEl = null;
 var HomeNetflix_scrollH = 0;
@@ -69,11 +82,6 @@ function HomeNetflix_Init() {
         init_fun: HomeNetflix_init_fun,
         exit_fun: HomeNetflix_exit_fun,
         isQuery: true,
-        // Stock data path for the Live row: Screens_HttpResultStatus(key)
-        // calls concatenate() with the parsed response.
-        concatenate: function (responseObj) {
-            HomeNetflix_onLiveParsed(responseObj);
-        },
         label_init: function () {
             Sidepannel_SetDefaultLabels();
             Main_values.Sidepannel_IsUser = false;
@@ -148,8 +156,6 @@ function HomeNetflix_init_fun() {
         HomeNetflix_updateHeroFromFocus();
         // Refresh in background if the data is stale (>10 min).
         if (Date.now() - HomeNetflix_loadedAt > 600000 && !HomeNetflix_loading) {
-            HomeNetflix_loaded = false;
-            HomeNetflix_liveRetried = false;
             HomeNetflix_loadAll();
         }
     }
@@ -157,6 +163,10 @@ function HomeNetflix_init_fun() {
 
 function HomeNetflix_exit_fun() {
     HomeNetflix_stopPreview();
+    HomeNetflix_keyEnterTimer = Main_clearTimeout(HomeNetflix_keyEnterTimer);
+    HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
+    HomeNetflix_keyEnterTriggered = false;
+    Main_removeEventListener('keyup', HomeNetflix_key_up);
     document.body.classList.remove('home_active');
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (ScreenObj[Main_Home].ScrollDoc) Main_HideElementWithEle(ScreenObj[Main_Home].ScrollDoc);
@@ -166,106 +176,26 @@ function HomeNetflix_exit_fun() {
 /* ---------------- data ---------------- */
 
 function HomeNetflix_parseResponse(res) {
-    if (res && res.responseText) return JSON.parse(res.responseText);
-    return res;
-}
+    if (!res) return null;
+    if (typeof res.status === 'number' && res.status !== 200) return null;
 
-function HomeNetflix_loadAll() {
-    HomeNetflix_loading = true;
-
-    if (AddUser_UserHasToken() && typeof userLiveQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Main_OAuth_User_Headers,
-            HomeNetflix_onFollowingParsed,
-            HomeNetflix_onFollowingError,
-            'home_following',
-            null,
-            'POST',
-            userLiveQuery.replace('%y', '')
-        );
-    } else {
-        HomeNetflix_rows[0].items = [];
-        var r0 = document.getElementById('home_row_0');
-        if (r0) r0.style.display = 'none';
-    }
-
-    if (AddUser_UserHasToken() && typeof userVodQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Main_OAuth_User_Headers,
-            HomeNetflix_onFollowingVod,
-            HomeNetflix_onFollowingVodError,
-            'home_following_vod',
-            null,
-            'POST',
-            userVodQuery.replace('%x', 'ARCHIVE').replace('%t', 'TIME').replace('%y', '')
-        );
-    } else {
-        HomeNetflix_rows[1].items = [];
-        var r1 = document.getElementById('home_row_1');
-        if (r1) r1.style.display = 'none';
-    }
-
-    // GraphQL with the backup Client-Id headers — the exact path the stock
-    // screens use when there is no user token (Screens_loadDataRequest),
-    // and the same one my Games/VOD/Clips rows already use successfully
-    // on TV. Routed through Screens_HttpResultStatus + concatenate like
-    // stock, but our screen object declares isQuery so a 401 falls back
-    // to fetching an app token instead of validating a user token.
-    var livePost = liveQuery.replace('%l', '').replace('%c', '');
-    FullxmlHttpGet(
-        PlayClip_BaseUrl,
-        Play_base_backup_headers_Array,
-        Screens_HttpResultStatus,
-        HomeNetflix_onError,
-        Main_Home,
-        Main_Home,
-        'POST',
-        livePost
-    );
-
-    // Restore Games, VODs and Clips rows below the live rows
-    if (typeof gamesQuery !== 'undefined') {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            HomeNetflix_onGames,
-            HomeNetflix_onError,
-            'home_games',
-            null,
-            'POST',
-            gamesQuery.replace('%y', '')
-        );
-    }
-    if (typeof topVodQuery !== 'undefined' && (!AddUser_UserHasToken() || typeof userVodQuery === 'undefined')) {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            HomeNetflix_onVod,
-            HomeNetflix_onError,
-            'home_vods',
-            null,
-            'POST',
-            topVodQuery.replace('%a', 'ARCHIVE').replace('%l', '')
-        );
-    }
-    if (typeof topClipQuery !== 'undefined') {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            HomeNetflix_onClips,
-            HomeNetflix_onError,
-            'home_clips',
-            null,
-            'POST',
-            topClipQuery.replace('%t', 'LAST_WEEK').replace('%l', '')
-        );
+    try {
+        var body = res.responseText !== undefined ? res.responseText : res;
+        if (typeof body === 'string') {
+            if (!body) return null;
+            return JSON.parse(body);
+        }
+        return body || null;
+    } catch (e) {
+        return null;
     }
 }
 
-function HomeNetflix_onError() {
-    HomeNetflix_loading = false;
+function HomeNetflix_hasAnyItems() {
+    for (var i = 0; i < HomeNetflix_rows.length; i++) {
+        if (HomeNetflix_rows[i].items.length) return true;
+    }
+    return false;
 }
 
 function HomeNetflix_firstNonEmptyRow() {
@@ -275,38 +205,234 @@ function HomeNetflix_firstNonEmptyRow() {
     return 3;
 }
 
-function HomeNetflix_finishRow(ri) {
-    if (typeof Main_HideLoadDialog === 'function') Main_HideLoadDialog();
-    var rowEl = document.getElementById('home_row_' + ri);
-    if (rowEl) {
-        rowEl.style.display = HomeNetflix_rows[ri].items.length ? '' : 'none';
+function HomeNetflix_isAutoFocus() {
+    return !HomeNetflix_userMoved && !HomeNetflix_loadPreserveFocus;
+}
+
+function HomeNetflix_applyInitialFocus() {
+    if (!HomeNetflix_hasAnyItems()) return;
+
+    var first = HomeNetflix_firstNonEmptyRow();
+    HomeNetflix_focusRow = first;
+    HomeNetflix_focusHero = false;
+
+    var row = HomeNetflix_rows[first];
+    var ci = HomeNetflix_cols[first] || 0;
+    if (!row.items[ci]) {
+        ci = 0;
+        HomeNetflix_cols[first] = 0;
     }
+
+    var item = row.items[ci];
+    if (item) {
+        HomeNetflix_heroRow = first;
+        HomeNetflix_heroCol = ci;
+        HomeNetflix_buildHero(item, row.type, first + '_' + ci);
+    }
+}
+
+function HomeNetflix_keepFocusValid() {
+    var row = HomeNetflix_rows[HomeNetflix_focusRow];
+    if (!row || !row.items.length) {
+        if (HomeNetflix_hasAnyItems()) {
+            HomeNetflix_focusRow = HomeNetflix_firstNonEmptyRow();
+            HomeNetflix_focusHero = false;
+            HomeNetflix_updateHeroFromFocus();
+        }
+        return;
+    }
+
+    var max = row.items.length - 1;
+    if (HomeNetflix_cols[HomeNetflix_focusRow] > max) {
+        HomeNetflix_cols[HomeNetflix_focusRow] = max > 0 ? max : 0;
+    }
+}
+
+function HomeNetflix_showEmptyHero() {
+    HomeNetflix_heroKey = '';
+    var hero = document.getElementById('home_hero');
+    if (hero) {
+        hero.innerHTML = '<div class="home_hero_loading">No se pudo cargar el inicio. Vuelve a entrar o pulsa actualizar.</div>';
+    }
+}
+
+function HomeNetflix_setRowItems(ri, items) {
+    if (!HomeNetflix_rows[ri]) return;
+
+    HomeNetflix_rows[ri].items = items || [];
+
+    var rowEl = document.getElementById('home_row_' + ri);
+    if (rowEl) rowEl.style.display = HomeNetflix_rows[ri].items.length ? '' : 'none';
 
     HomeNetflix_buildRow(ri);
 
     var homeObj = ScreenObj[Main_Home];
     if (homeObj && homeObj.DataObj) {
+        for (var k in homeObj.DataObj) {
+            if (Object.prototype.hasOwnProperty.call(homeObj.DataObj, k) && k.indexOf(ri + '_') === 0) delete homeObj.DataObj[k];
+        }
         for (var i = 0; i < HomeNetflix_rows[ri].items.length; i++) {
             homeObj.DataObj[ri + '_' + i] = HomeNetflix_rows[ri].items[i].data;
         }
     }
-    if (ri === 0 && HomeNetflix_rows[0].items.length) {
-        HomeNetflix_heroRow = 0;
-        HomeNetflix_heroCol = 0;
-        HomeNetflix_buildHero(HomeNetflix_rows[0].items[0], 'live', '0_0');
-    } else if (ri === 3 && HomeNetflix_rows[3].items.length && !HomeNetflix_rows[0].items.length) {
-        HomeNetflix_heroRow = 3;
-        HomeNetflix_heroCol = 0;
-        HomeNetflix_buildHero(HomeNetflix_rows[3].items[0], 'live', '3_0');
-    }
-    if (!HomeNetflix_rows[HomeNetflix_focusRow].items.length && HomeNetflix_rows[ri].items.length) {
-        HomeNetflix_focusRow = ri;
-    }
-    if (!HomeNetflix_userMoved && (ri === 0 || ri === 3) && HomeNetflix_rows[ri].items.length) {
-        HomeNetflix_focusRow = HomeNetflix_firstNonEmptyRow();
-    }
+
     HomeNetflix_scrollH = 0;
-    HomeNetflix_render();
+    if (HomeNetflix_isAutoFocus()) HomeNetflix_applyInitialFocus();
+    else HomeNetflix_keepFocusValid();
+
+    if (Main_values.Main_Go === Main_Home) HomeNetflix_render();
+}
+
+function HomeNetflix_failRow(ri, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    if (!HomeNetflix_rows[ri].items.length) HomeNetflix_setRowItems(ri, []);
+    HomeNetflix_requestDone(seq);
+}
+
+function HomeNetflix_requestDone(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    if (HomeNetflix_pending > 0) HomeNetflix_pending--;
+    if (HomeNetflix_pending === 0) HomeNetflix_finishLoad(seq);
+}
+
+function HomeNetflix_finishLoad(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_loading = false;
+
+    if (HomeNetflix_loadHadItems || HomeNetflix_hasAnyItems()) {
+        HomeNetflix_loaded = true;
+        if (HomeNetflix_loadAnyResponse || !HomeNetflix_loadedAt) HomeNetflix_loadedAt = Date.now();
+    } else {
+        HomeNetflix_loaded = false;
+        HomeNetflix_loadedAt = 0;
+    }
+
+    if (HomeNetflix_isAutoFocus() && HomeNetflix_hasAnyItems()) HomeNetflix_applyInitialFocus();
+    else if (!HomeNetflix_hasAnyItems()) HomeNetflix_showEmptyHero();
+
+    if (Main_values.Main_Go === Main_Home) {
+        if (typeof Main_HideLoadDialog === 'function') Main_HideLoadDialog();
+        HomeNetflix_render();
+    }
+}
+
+function HomeNetflix_startTopVod(seq) {
+    if (seq !== HomeNetflix_loadSeq || HomeNetflix_topVodStarted || typeof topVodQuery === 'undefined') return false;
+
+    HomeNetflix_topVodStarted = true;
+    HomeNetflix_pending++;
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Play_base_backup_headers_Array,
+        HomeNetflix_onVod,
+        HomeNetflix_onVodError,
+        seq,
+        null,
+        'POST',
+        topVodQuery.replace('%a', 'ARCHIVE').replace('%l', '')
+    );
+    return true;
+}
+
+function HomeNetflix_sendLive(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
+    var livePost = liveQuery.replace('%l', '').replace('%c', '');
+    FullxmlHttpGet(
+        PlayClip_BaseUrl,
+        Play_base_backup_headers_Array,
+        HomeNetflix_onLiveResponse,
+        HomeNetflix_onLiveError,
+        seq,
+        null,
+        'POST',
+        livePost
+    );
+}
+
+function HomeNetflix_loadAll() {
+    var seq = ++HomeNetflix_loadSeq;
+    HomeNetflix_loading = true;
+    HomeNetflix_pending = 0;
+    HomeNetflix_loadHadItems = false;
+    HomeNetflix_loadAnyResponse = false;
+    HomeNetflix_loadPreserveFocus = HomeNetflix_hasAnyItems();
+    HomeNetflix_liveRetried = false;
+    HomeNetflix_liveAuthRetried = false;
+    HomeNetflix_topVodStarted = false;
+
+    if (Main_values.Main_Go === Main_Home && !HomeNetflix_loadPreserveFocus && typeof Main_showLoadDialog === 'function') {
+        Main_showLoadDialog();
+    }
+
+    if (AddUser_UserHasToken() && typeof userLiveQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
+        HomeNetflix_pending++;
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Main_OAuth_User_Headers,
+            HomeNetflix_onFollowingParsed,
+            HomeNetflix_onFollowingError,
+            seq,
+            null,
+            'POST',
+            userLiveQuery.replace('%y', '')
+        );
+    } else {
+        HomeNetflix_setRowItems(0, []);
+    }
+
+    if (AddUser_UserHasToken() && typeof userVodQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
+        HomeNetflix_pending++;
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Main_OAuth_User_Headers,
+            HomeNetflix_onFollowingVod,
+            HomeNetflix_onFollowingVodError,
+            seq,
+            null,
+            'POST',
+            userVodQuery.replace('%x', 'ARCHIVE').replace('%t', 'TIME').replace('%y', '')
+        );
+    } else {
+        HomeNetflix_setRowItems(1, []);
+    }
+
+    HomeNetflix_pending++;
+    HomeNetflix_sendLive(seq);
+
+    if (typeof gamesQuery !== 'undefined') {
+        HomeNetflix_pending++;
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            HomeNetflix_onGames,
+            HomeNetflix_onGamesError,
+            seq,
+            null,
+            'POST',
+            gamesQuery.replace('%y', '')
+        );
+    }
+
+    if (!AddUser_UserHasToken() || typeof userVodQuery === 'undefined') {
+        HomeNetflix_startTopVod(seq);
+    }
+
+    if (typeof topClipQuery !== 'undefined') {
+        HomeNetflix_pending++;
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Play_base_backup_headers_Array,
+            HomeNetflix_onClips,
+            HomeNetflix_onClipsError,
+            seq,
+            null,
+            'POST',
+            topClipQuery.replace('%t', 'LAST_WEEK').replace('%l', '')
+        );
+    }
+
+    if (HomeNetflix_pending === 0) HomeNetflix_finishLoad(seq);
 }
 
 function HomeNetflix_formatDuration(sec) {
@@ -320,16 +446,23 @@ function HomeNetflix_formatDuration(sec) {
     return (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s);
 }
 
-function HomeNetflix_onFollowingError() {
-    HomeNetflix_rows[0].items = [];
-    var r0 = document.getElementById('home_row_0');
-    if (r0) r0.style.display = 'none';
+function HomeNetflix_onFollowingError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_failRow(0, seq);
 }
 
-function HomeNetflix_onFollowingParsed(res) {
+function HomeNetflix_onFollowingParsed(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
     var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_failRow(0, seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
     var items = [];
-    if (d && d.data && d.data.currentUser && d.data.currentUser.followedLiveUsers && d.data.currentUser.followedLiveUsers.edges) {
+    if (d.data && d.data.currentUser && d.data.currentUser.followedLiveUsers && d.data.currentUser.followedLiveUsers.edges) {
         var edges = d.data.currentUser.followedLiveUsers.edges;
         for (var i = 0; i < edges.length && items.length < 24; i++) {
             if (!edges[i].node || !edges[i].node.stream) continue;
@@ -345,35 +478,33 @@ function HomeNetflix_onFollowingParsed(res) {
             });
         }
     }
-    HomeNetflix_rows[0].items = items;
-    HomeNetflix_finishRow(0);
+    if (items.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(0, items);
     HomeNetflix_renderFollowingSummary();
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onFollowingVodError() {
-    HomeNetflix_rows[1].items = [];
-    var r1 = document.getElementById('home_row_1');
-    if (r1) r1.style.display = 'none';
-    if (typeof topVodQuery !== 'undefined') {
-        FullxmlHttpGet(
-            PlayClip_BaseUrl,
-            Play_base_backup_headers_Array,
-            HomeNetflix_onVod,
-            HomeNetflix_onError,
-            'home_vods',
-            null,
-            'POST',
-            topVodQuery.replace('%a', 'ARCHIVE').replace('%l', '')
-        );
-    }
+function HomeNetflix_onFollowingVodError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    if (!HomeNetflix_rows[1].items.length) HomeNetflix_setRowItems(1, []);
+    if (!HomeNetflix_topVodStarted) HomeNetflix_startTopVod(seq);
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onFollowingVod(res) {
+function HomeNetflix_onFollowingVod(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
     var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_onFollowingVodError(seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
     var items = [];
     var recent = [];
     var cutoff = Date.now() - 14 * 86400000;
-    if (d && d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
+    if (d.data && d.data.currentUser && d.data.currentUser.followedVideos && d.data.currentUser.followedVideos.edges) {
         var edges = d.data.currentUser.followedVideos.edges;
         for (var i = 0; i < edges.length; i++) {
             if (!edges[i].node || !edges[i].node.game) continue;
@@ -391,19 +522,76 @@ function HomeNetflix_onFollowingVod(res) {
             if (createdMs && createdMs >= cutoff) recent.push(item);
         }
     }
-    HomeNetflix_rows[1].items = items.slice(0, 24);
-    HomeNetflix_finishRow(1);
 
-    var popPool = recent.length >= 4 ? recent.slice() : items.slice();
-    popPool.sort(function (a, b) {
-        return (b.data[13] || 0) - (a.data[13] || 0);
-    });
-    HomeNetflix_rows[2].items = popPool.slice(0, 24);
-    HomeNetflix_onError();
-    HomeNetflix_finishRow(2);
+    var row1Items = items.slice(0, 24);
+    if (row1Items.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(1, row1Items);
+
+    if (row1Items.length) {
+        var popPool = recent.length >= 4 ? recent.slice() : items.slice();
+        popPool.sort(function (a, b) {
+            return (b.data[13] || 0) - (a.data[13] || 0);
+        });
+        var row2Items = popPool.slice(0, 24);
+        if (row2Items.length) HomeNetflix_loadHadItems = true;
+        HomeNetflix_setRowItems(2, row2Items);
+    } else {
+        HomeNetflix_setRowItems(2, []);
+        if (!HomeNetflix_topVodStarted) HomeNetflix_startTopVod(seq);
+    }
+
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onLiveParsed(responseObj) {
+function HomeNetflix_onLiveResponse(resultObj, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
+    var status = resultObj && typeof resultObj.status === 'number' ? resultObj.status : 200;
+    if (status !== 200) {
+        if ((status === 401 || status === 403) && !HomeNetflix_liveAuthRetried) {
+            HomeNetflix_liveAuthRetried = true;
+            AddCode_AppToken(0, HomeNetflix_retryLiveToken, HomeNetflix_onLiveAuthError, seq);
+            return;
+        }
+        if (
+            status === 429 &&
+            !AddUser_UserHasToken() &&
+            typeof Main_showWarningDialog === 'function' &&
+            typeof STR_NO_TOKEN_WARNING_429 !== 'undefined'
+        ) {
+            Main_showWarningDialog(STR_NO_TOKEN_WARNING_429, 10000);
+        }
+        HomeNetflix_onLiveError(seq);
+        return;
+    }
+
+    var parsed = HomeNetflix_parseResponse(resultObj);
+    if (!parsed) {
+        HomeNetflix_onLiveError(seq);
+        return;
+    }
+    HomeNetflix_onLiveParsed(parsed, seq);
+}
+
+function HomeNetflix_retryLiveToken(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_sendLive(seq);
+}
+
+function HomeNetflix_onLiveAuthError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_onLiveError(seq);
+}
+
+function HomeNetflix_onLiveError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_failRow(3, seq);
+}
+
+function HomeNetflix_onLiveParsed(responseObj, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
+    HomeNetflix_loadAnyResponse = true;
     var streams = [];
 
     if (responseObj && responseObj.data) {
@@ -441,24 +629,36 @@ function HomeNetflix_onLiveParsed(responseObj) {
         HomeNetflix_liveRetried = true;
         HttpGetSetMainHeader();
         if (AddUser_UserIsSet()) HttpGetSetUserHeader();
-        HomeNetflix_onError();
+        HomeNetflix_sendLive(seq);
         return;
     }
 
-    HomeNetflix_rows[3].items = items;
-    HomeNetflix_loaded = true;
-    HomeNetflix_loadedAt = Date.now();
-    HomeNetflix_onError();
-    HomeNetflix_finishRow(3);
+    if (items.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(3, items);
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onGames(res) {
+function HomeNetflix_onGamesError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_failRow(4, seq);
+}
+
+function HomeNetflix_onGames(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
     var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_onGamesError(seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
     var items = [];
-    if (d && d.data && d.data.games && d.data.games.edges) {
+    if (d.data && d.data.games && d.data.games.edges) {
         var edges = d.data.games.edges;
         for (var i = 0; i < edges.length && items.length < 24; i++) {
             var node = edges[i].node;
+            if (!node || !node.boxArtURL) continue;
             var thumb = node.boxArtURL.replace('{width}x{height}', Main_GameSize);
             items.push({
                 data: [node.id, node.displayName, thumb, Main_formatNumber(node.viewersCount)],
@@ -470,17 +670,30 @@ function HomeNetflix_onGames(res) {
             });
         }
     }
-    HomeNetflix_rows[4].items = items;
-    HomeNetflix_onError();
-    HomeNetflix_finishRow(4);
+    if (items.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(4, items);
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onVod(res) {
+function HomeNetflix_onVodError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_failRow(2, seq);
+}
+
+function HomeNetflix_onVod(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
     var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_onVodError(seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
     var recent = [];
     var all = [];
     var cutoff = Date.now() - 14 * 86400000;
-    if (d && d.data && d.data.games && d.data.games.edges) {
+    if (d.data && d.data.games && d.data.games.edges) {
         var nodes = ScreensObj_FormatTopClipVod(d.data.games.edges, 'videos');
         for (var i = 0; i < nodes.length; i++) {
             var arr = ScreensObj_VodCellArray(nodes[i], true);
@@ -501,15 +714,29 @@ function HomeNetflix_onVod(res) {
     pool.sort(function (a, b) {
         return (b.data[13] || 0) - (a.data[13] || 0);
     });
-    HomeNetflix_rows[2].items = pool.slice(0, 24);
-    HomeNetflix_onError();
-    HomeNetflix_finishRow(2);
+    var rowItems = pool.slice(0, 24);
+    if (rowItems.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(2, rowItems);
+    HomeNetflix_requestDone(seq);
 }
 
-function HomeNetflix_onClips(res) {
+function HomeNetflix_onClipsError(seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+    HomeNetflix_failRow(5, seq);
+}
+
+function HomeNetflix_onClips(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
     var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_onClipsError(seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
     var items = [];
-    if (d && d.data && d.data.games && d.data.games.edges) {
+    if (d.data && d.data.games && d.data.games.edges) {
         var nodes = ScreensObj_FormatTopClipVod(d.data.games.edges, 'clips');
         for (var i = 0; i < nodes.length && items.length < 24; i++) {
             var arr = ScreensObj_ClipCellArray(nodes[i], true);
@@ -523,9 +750,9 @@ function HomeNetflix_onClips(res) {
             });
         }
     }
-    HomeNetflix_rows[5].items = items;
-    HomeNetflix_onError();
-    HomeNetflix_finishRow(5);
+    if (items.length) HomeNetflix_loadHadItems = true;
+    HomeNetflix_setRowItems(5, items);
+    HomeNetflix_requestDone(seq);
 }
 
 /* ---------------- DOM ---------------- */
@@ -556,20 +783,89 @@ function HomeNetflix_buildRow(ri) {
     var cards = track.children;
     for (var c = 0; c < cards.length; c++) {
         cards[c].addEventListener('click', HomeNetflix_onCardClick);
+        cards[c].addEventListener('mousedown', HomeNetflix_onCardPointerDown);
+        cards[c].addEventListener('mouseup', HomeNetflix_onCardPointerUp);
+        cards[c].addEventListener('mouseleave', HomeNetflix_onCardPointerCancel);
+        cards[c].addEventListener('touchstart', HomeNetflix_onCardPointerDown, { passive: true });
+        cards[c].addEventListener('touchend', HomeNetflix_onCardPointerUp);
+        cards[c].addEventListener('touchcancel', HomeNetflix_onCardPointerCancel);
+        cards[c].addEventListener('touchmove', HomeNetflix_onCardTouchMove, { passive: true });
+    }
+}
+
+function HomeNetflix_parseCardId(el) {
+    if (!el || !el.id) return null;
+    var parts = el.id.split('_');
+    var ri = parseInt(parts[2], 10);
+    var ci = parseInt(parts[3], 10);
+    if (isNaN(ri) || isNaN(ci)) return null;
+    return { ri: ri, ci: ci };
+}
+
+function HomeNetflix_holdDelay() {
+    var timeout = typeof Screens_KeyUptimeout === 'number' ? Screens_KeyUptimeout : 400;
+    return Math.min(Math.max(timeout, 400), 700);
+}
+
+function HomeNetflix_onCardPointerDown(event) {
+    if (event.type === 'mousedown' && event.button !== 0) return;
+    var pos = HomeNetflix_parseCardId(event.currentTarget);
+    if (!pos) return;
+    var row = HomeNetflix_rows[pos.ri];
+    if (!row || (row.type !== 'live' && row.type !== 'vod' && row.type !== 'clip')) return;
+
+    HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
+    HomeNetflix_cardHoldTriggered = false;
+    var pt = event.touches && event.touches[0] ? event.touches[0] : event;
+    HomeNetflix_cardDownX = pt.clientX || 0;
+    HomeNetflix_cardDownY = pt.clientY || 0;
+
+    HomeNetflix_cardHoldTimer = Main_setTimeout(
+        function () {
+            HomeNetflix_focusRow = pos.ri;
+            HomeNetflix_cols[pos.ri] = pos.ci;
+            HomeNetflix_focusHero = false;
+            HomeNetflix_userMoved = true;
+            HomeNetflix_cardHoldTriggered = HomeNetflix_openChannelForItem(pos.ri, pos.ci);
+        },
+        HomeNetflix_holdDelay(),
+        HomeNetflix_cardHoldTimer
+    );
+}
+
+function HomeNetflix_onCardPointerUp() {
+    HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
+}
+
+function HomeNetflix_onCardPointerCancel() {
+    HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
+    HomeNetflix_cardHoldTriggered = false;
+}
+
+function HomeNetflix_onCardTouchMove(event) {
+    if (!HomeNetflix_cardHoldTimer || !event.touches || !event.touches[0]) return;
+    var dx = event.touches[0].clientX - HomeNetflix_cardDownX;
+    var dy = event.touches[0].clientY - HomeNetflix_cardDownY;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        HomeNetflix_onCardPointerCancel();
     }
 }
 
 function HomeNetflix_onCardClick(event) {
-    var el = event.currentTarget;
-    var parts = el.id.split('_');
-    var ri = parseInt(parts[2], 10);
-    var ci = parseInt(parts[3], 10);
-    if (isNaN(ri) || isNaN(ci)) return;
-    HomeNetflix_focusRow = ri;
-    HomeNetflix_cols[ri] = ci;
+    if (HomeNetflix_cardHoldTriggered) {
+        HomeNetflix_cardHoldTriggered = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+    }
+    if (Main_values.Main_Go !== Main_Home || HomeNetflix_opening) return;
+    var pos = HomeNetflix_parseCardId(event.currentTarget);
+    if (!pos) return;
+    HomeNetflix_focusRow = pos.ri;
+    HomeNetflix_cols[pos.ri] = pos.ci;
     HomeNetflix_focusHero = false;
     HomeNetflix_userMoved = true;
-    HomeNetflix_ensureVisible(ri);
+    HomeNetflix_ensureVisible(pos.ri);
     HomeNetflix_render();
     HomeNetflix_openFocused();
 }
@@ -963,6 +1259,43 @@ function HomeNetflix_openFocused() {
     }
 }
 
+function HomeNetflix_openChannelForItem(ri, ci) {
+    if (!HomeNetflix_rows[ri] || !HomeNetflix_rows[ri].items) return false;
+    var item = HomeNetflix_rows[ri].items[ci];
+    var type = HomeNetflix_rows[ri].type;
+    if (!item || !item.data) return false;
+
+    var screenType = type === 'live' ? 0 : type === 'vod' ? 1 : type === 'clip' ? 2 : -1;
+    if (screenType < 0) return false;
+
+    HomeNetflix_opening = true;
+    HomeNetflix_stopPreview(false);
+    if (typeof Main_HideWelcomeDialog === 'function') Main_HideWelcomeDialog();
+
+    var opened = Screens_OpenChannelData(item.data, screenType);
+    if (!opened) HomeNetflix_opening = false;
+    return opened;
+}
+
+function HomeNetflix_onKeyEnterHold() {
+    HomeNetflix_keyEnterTriggered = true;
+    Main_removeEventListener('keyup', HomeNetflix_key_up);
+    var ri = HomeNetflix_focusRow;
+    if (!HomeNetflix_openChannelForItem(ri, HomeNetflix_cols[ri])) {
+        HomeNetflix_openFocused();
+    }
+}
+
+function HomeNetflix_key_up(event) {
+    if (event.keyCode !== KEY_ENTER) return;
+    HomeNetflix_keyEnterTimer = Main_clearTimeout(HomeNetflix_keyEnterTimer);
+    Main_removeEventListener('keyup', HomeNetflix_key_up);
+    Main_addEventListener('keydown', HomeNetflix_key_fun);
+    if (!HomeNetflix_keyEnterTriggered) {
+        HomeNetflix_openFocused();
+    }
+}
+
 /* ---------------- keys ---------------- */
 
 function HomeNetflix_key_fun(event) {
@@ -1012,6 +1345,18 @@ function HomeNetflix_key_fun(event) {
             event.preventDefault();
             break;
         case KEY_ENTER:
+            HomeNetflix_resetBack();
+            event.preventDefault();
+            if (event.repeat) break;
+            HomeNetflix_keyEnterTriggered = false;
+            Main_removeEventListener('keydown', HomeNetflix_key_fun);
+            Main_addEventListener('keyup', HomeNetflix_key_up);
+            HomeNetflix_keyEnterTimer = Main_setTimeout(
+                HomeNetflix_onKeyEnterHold,
+                HomeNetflix_holdDelay(),
+                HomeNetflix_keyEnterTimer
+            );
+            break;
         case KEY_NUMPAD_1:
         case KEY_1:
         case KEY_PLAY:

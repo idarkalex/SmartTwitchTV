@@ -322,7 +322,7 @@ function Play_handleKeyDown(e) {
                     if (Play_MultiDialogPos < 0) Play_MultiDialogPos += 4;
                 }
                 Play_MultiAddFocus();
-            } else if (!UserLiveFeed_isPreviewShowing()) Play_showPanel();
+            } else if (!UserLiveFeed_isPreviewShowing()) UserLiveFeed_ShowFeed();
             else if (Play_isEndDialogVisible() || UserLiveFeed_isPreviewShowing()) {
                 Play_EndTextClear();
                 Main_clearAllPlayerEvents();
