@@ -412,15 +412,9 @@ function Main_SetStringsSecondary() {
 
     Main_innerHTML('dialog_vod_start_text', STR_FROM_START);
 
-    Main_innerHTML(
-        'channel_content_titley_0',
-        '<i class="icon-movie-play stream_channel_follow_icon"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_VIDEOS
-    );
-    Main_innerHTML('channel_content_titley_1', '<i class="icon-movie stream_channel_follow_icon"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_CLIPS);
-    Main_innerHTML(
-        'channel_content_titley_2',
-        '<i class="icon-heart-o" style="color: #FFFFFF; font-size: 100%; "></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOW
-    );
+    Main_innerHTML('channel_content_titley_0', '<i class="icon-movie-play ch_action_icon"></i>' + STR_VIDEOS);
+    Main_innerHTML('channel_content_titley_1', '<i class="icon-movie ch_action_icon"></i>' + STR_CLIPS);
+    Main_innerHTML('channel_content_titley_2', '<i class="icon-heart-o ch_action_icon"></i>' + STR_FOLLOW);
 
     Main_textContent('dialog_hist_setting_name_0', STR_SORTING);
     Main_textContent('dialog_hist_setting_name_2', STR_DELETE_HISTORY);

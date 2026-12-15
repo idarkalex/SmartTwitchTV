@@ -479,6 +479,7 @@ function BrowserTestFun() {
             BrowserTest_LongClickTriggered = false;
             return;
         }
+        if (ChannelContent_handleClick(event)) return;
         var id = event.target.id,
             div;
 

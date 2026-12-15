@@ -699,7 +699,7 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_10', STR_SPACE_HTML + STR_SETTINGS);
     Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_CONTROLS);
     Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_EXIT);
-    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + 'Novedades');
+    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + STR_UPDATE_MENU);
     Main_HideElement('side_panel_movel_new_14');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');

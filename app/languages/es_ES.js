@@ -98,6 +98,7 @@ function es_ESLang() {
     STR_CHANGELOG_SUMMARY = 'These are the latest changes. For the full list, check out the link below:';
     STR_UPDATE = 'Click to Update';
     STR_UPDATE_CHECK = 'Check for Updates';
+    STR_UPDATE_MENU = 'Updates';
     STR_UPDATE_CHECKING = 'Checking for Updates ...';
     STR_UPDATE_CHECKING_FAIL = 'Update check failed';
     STR_NO_UPDATES = 'The app is up to date';
@@ -1054,6 +1055,7 @@ function es_ESLang() {
     STR_CHANGELOG_SUMMARY = 'Estos son sólo los últimos cambios, para leer los cambios completos consulte el siguiente enlace:';
     STR_UPDATE = 'Haga clic para actualizar';
     STR_UPDATE_CHECK = 'Buscar actualizaciones';
+    STR_UPDATE_MENU = 'Actualizar';
     STR_UPDATE_CHECKING = 'Buscando actualizaciones...';
     STR_UPDATE_CHECKING_FAIL = 'Error de comprobación de actualización';
     STR_NO_UPDATES = 'La aplicación está actualizada';

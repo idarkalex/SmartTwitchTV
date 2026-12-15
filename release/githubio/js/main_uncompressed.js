@@ -633,6 +633,7 @@ var STR_NUMBER_SEPARATOR,
     STR_CHANGELOG_SUMMARY,
     STR_UPDATE,
     STR_UPDATE_CHECK,
+    STR_UPDATE_MENU,
     STR_UPDATE_CHANGELOG,
     STR_UPDATE_LATEST,
     STR_UPDATE_FAIL,
@@ -1479,6 +1480,7 @@ function es_ESLang() {
     STR_CHANGELOG_SUMMARY = 'These are the latest changes. For the full list, check out the link below:';
     STR_UPDATE = 'Click to Update';
     STR_UPDATE_CHECK = 'Check for Updates';
+    STR_UPDATE_MENU = 'Updates';
     STR_UPDATE_CHECKING = 'Checking for Updates ...';
     STR_UPDATE_CHECKING_FAIL = 'Update check failed';
     STR_NO_UPDATES = 'The app is up to date';
@@ -2435,6 +2437,7 @@ function es_ESLang() {
     STR_CHANGELOG_SUMMARY = 'Estos son sólo los últimos cambios, para leer los cambios completos consulte el siguiente enlace:';
     STR_UPDATE = 'Haga clic para actualizar';
     STR_UPDATE_CHECK = 'Buscar actualizaciones';
+    STR_UPDATE_MENU = 'Actualizar';
     STR_UPDATE_CHECKING = 'Buscando actualizaciones...';
     STR_UPDATE_CHECKING_FAIL = 'Error de comprobación de actualización';
     STR_NO_UPDATES = 'La aplicación está actualizada';
@@ -6135,6 +6138,7 @@ function BrowserTestFun() {
             BrowserTest_LongClickTriggered = false;
             return;
         }
+        if (ChannelContent_handleClick(event)) return;
         var id = event.target.id,
             div;
 
@@ -7336,26 +7340,71 @@ function ChannelContent_GetStreamerInfoError() {
 }
 
 function ChannelContent_setFollow() {
-    if (AddCode_IsFollowing) {
-        Main_innerHTML(
-            'channel_content_titley_2',
-            '<i class="icon-heart" style="color: #9146FF; font-size: 100%;"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOWING
-        );
-    } else {
-        Main_innerHTML(
-            'channel_content_titley_2',
-            '<i class="icon-heart-o" style="color: #FFFFFF; font-size: 100%; "></i>' +
-                STR_SPACE_HTML +
-                STR_SPACE_HTML +
-                (AddUser_UserIsSet() ? STR_FOLLOW : STR_NOKEY)
-        );
+    var following = AddCode_IsFollowing;
+
+    Main_innerHTML(
+        'channel_content_titley_2',
+        '<i class="' +
+            (following ? 'icon-heart ch_action_icon' : 'icon-heart-o ch_action_icon') +
+            '"></i>' +
+            (following ? STR_FOLLOWING : AddUser_UserIsSet() ? STR_FOLLOW : STR_NOKEY)
+    );
+
+    if (following) Main_AddClass('channel_content_thumbdivy_2', 'ch_action_on');
+    else Main_RemoveClass('channel_content_thumbdivy_2', 'ch_action_on');
+}
+
+function ChannelContent_escapeHtml(value) {
+    if (!value) return '';
+    return (value + '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function ChannelContent_updateMeta(isLive) {
+    var meta =
+        '<span class="ch_meta_item"><span class="ch_meta_dot' +
+        (isLive ? '' : ' ch_meta_dot_off') +
+        '"></span>' +
+        (isLive ? STR_LIVE : STR_CH_IS_OFFLINE) +
+        '</span>';
+
+    if (ChannelContent_selectedChannelFollower !== '') {
+        meta +=
+            '<span class="ch_meta_sep"></span><span class="ch_meta_item">' +
+            Main_formatNumber(ChannelContent_selectedChannelFollower) +
+            STR_SPACE_HTML +
+            (ChannelContent_selectedChannelFollower === 1 ? STR_FOLLOWER : STR_FOLLOWERS) +
+            '</span>';
     }
+
+    Main_innerHTML('channel_content_meta', meta);
+}
+
+function ChannelContent_setAbout() {
+    var about = '';
+
+    if (ChannelContent_description !== '') {
+        about =
+            '<div class="ch_panel_hdr">' +
+            STR_ABOUT +
+            '</div><div class="ch_about_text">' +
+            twemoji.parse(ChannelContent_escapeHtml(ChannelContent_description)) +
+            '</div>';
+    }
+
+    Main_innerHTML('channel_content_infodiv0_1', about);
+
+    if (about === '') Main_AddClass('channel_content_infodiv0_1', 'hide');
+    else Main_RemoveClass('channel_content_infodiv0_1', 'hide');
 }
 
 function ChannelContent_loadDataSuccess() {
     Main_innerHTML(
         'channel_content_thumbdiv0_1',
-        '<img class="stream_img_channel_logo" alt="" src="' +
+        '<img class="ch_logo_img" alt="" src="' +
             Main_values.Main_selectedChannelLogo.replace('300x300', '600x600') +
             '" onerror="this.onerror=null;this.src=\'' +
             IMG_404_LOGO +
@@ -7364,38 +7413,21 @@ function ChannelContent_loadDataSuccess() {
 
     Main_innerHTML(
         'channel_content_img0_1',
-        '<img class="stream_img_channel" alt="" src="' +
-            ChannelContent_profile_banner +
+        '<img class="ch_hero_img" alt="" src="' +
+            (ChannelContent_profile_banner ? ChannelContent_profile_banner : IMG_404_BANNER) +
             '" onerror="this.onerror=null;this.src=\'' +
             IMG_404_BANNER +
             '\';">'
     );
 
-    var streamer_bio = Main_values.Main_selectedChannelDisplayname;
+    Main_textContent('channel_content_name', Main_values.Main_selectedChannelDisplayname);
 
-    streamer_bio += Main_values.Main_selectedChannelPartner
-        ? STR_SPACE_HTML +
-          STR_SPACE_HTML +
-          '<img style="display: inline-block; width: 2ch; vertical-align: middle;" alt="" src="' +
-          IMG_PARTNER +
-          '">'
-        : '';
+    if (Main_values.Main_selectedChannelPartner) {
+        Main_innerHTML('channel_content_badge', '<img alt="" src="' + IMG_PARTNER + '">');
+        Main_RemoveClass('channel_content_badge', 'hide');
+    } else Main_AddClass('channel_content_badge', 'hide');
 
-    streamer_bio +=
-        ChannelContent_selectedChannelViews !== ''
-            ? STR_BR + Main_formatNumber(ChannelContent_selectedChannelViews) + Main_GetViewsStrings(ChannelContent_selectedChannelViews)
-            : '';
-
-    streamer_bio +=
-        ChannelContent_selectedChannelFollower !== ''
-            ? STR_BR +
-              Main_formatNumber(ChannelContent_selectedChannelFollower) +
-              (ChannelContent_selectedChannelFollower === 1 ? STR_FOLLOWER : STR_FOLLOWERS)
-            : '';
-
-    streamer_bio += ChannelContent_description !== '' ? STR_BR + STR_BR + STR_ABOUT + ':' + STR_BR + twemoji.parse(ChannelContent_description) : '';
-
-    Main_innerHTML('channel_content_infodiv0_1', streamer_bio);
+    ChannelContent_setAbout();
 
     var allowMature = ChannelContent_responseText ? ScreensObj_CheckIsMature(ChannelContent_responseText[0]) : true;
 
@@ -7419,9 +7451,13 @@ function ChannelContent_createCell(valuesArray) {
 
     ChannelContent_DataObj = valuesArray;
 
+    var viewers = valuesArray[4];
+    var rawViewers = valuesArray[13];
+    var stateIcon = valuesArray[8] ? '<i class="icon-refresh"></i>' : '<span class="ch_live_dot"></span>';
+
     Main_innerHTML(
         'channel_content_thumbdiv0_0',
-        '<div class="stream_thumbnail_live_img"><img id="' +
+        '<div class="ch_frame"><img id="' +
             Main_ChannelContent +
             ChannelContent_Ids[0] +
             '" class="stream_img" alt="" src="' +
@@ -7429,61 +7465,72 @@ function ChannelContent_createCell(valuesArray) {
             Main_randomImg +
             '" onerror="this.onerror=null;this.src=\'' +
             IMG_404_VIDEO +
-            '\';"></div><div class="stream_thumbnail_live_text_holder"><div class="stream_text_holder"><div id="channel_content_cell0_3" style="line-height: 1.6ch;"><div class="stream_info_live_name" style="width:' +
-            (ishosting ? 99 : 66) +
-            '%; display: inline-block;">' +
-            '<i class="icon-' +
-            (valuesArray[8] ? 'refresh' : 'circle') +
-            ' live_icon strokedeline" style="color: ' +
-            (valuesArray[8] ? '#FFFFFF' : ishosting ? '#FED000' : 'red') +
-            ';"></i> ' +
-            valuesArray[1] +
-            '</div><div class="stream_info_live" style="width:' +
-            (ishosting ? 0 : 33) +
-            '%; float: right; text-align: right; display: inline-block;">' +
-            (ishosting ? '' : valuesArray[5]) +
-            '</div></div>' +
-            '<div class="stream_info_live_title">' +
-            twemoji.parse(valuesArray[2]) +
+            '\';"></div><div class="ch_live_badge">' +
+            stateIcon +
+            STR_LIVE +
             '</div>' +
-            '<div id="channel_content_cell0_5" class="stream_info_live">' +
-            (valuesArray[3] !== '' ? STR_PLAYING + valuesArray[3] : '') +
+            (ishosting || !rawViewers
+                ? ''
+                : '<div class="ch_view_badge">' + viewers + STR_SPACE_HTML + Main_GetViewerStrings(rawViewers) + '</div>')
+    );
+
+    Main_innerHTML(
+        'channel_content_liveinfo',
+        '<div class="ch_panel_hdr">' +
+            stateIcon +
+            STR_LIVE +
+            '</div><div class="ch_live_title">' +
+            twemoji.parse(ChannelContent_escapeHtml(valuesArray[2])) +
             '</div>' +
-            '<div class="stream_info_live"><span id="' +
+            (valuesArray[3] !== '' ? '<div class="ch_live_game">' + ChannelContent_escapeHtml(valuesArray[3]) + '</div>' : '') +
+            '<div class="ch_live_stats">' +
+            (rawViewers && !ishosting
+                ? '<span class="ch_stat">' + viewers + STR_SPACE_HTML + Main_GetViewerStrings(rawViewers) + '</span>'
+                : '') +
+            '<span class="ch_stat" id="' +
             Main_ChannelContent +
             ChannelContent_Ids[1] +
-            '" >' +
+            '">' +
             STR_SINCE +
             valuesArray[11] +
-            '</span>' +
-            STR_SPACE_HTML +
-            STR_FOR +
-            valuesArray[4] +
-            '</div></div></div>'
+            '</span></div>'
     );
+
+    ChannelContent_updateMeta(true);
 }
 
 function ChannelContent_createCellOffline(allowMature) {
     ChannelContent_isoffline = true;
     ChannelContent_allowMature = allowMature;
-    var offlineString =
-        '<div class="stream_info_live">' + STR_CH_IS_OFFLINE + '</div><div class="stream_info_live_title">' + STR_OPEN_CHAT + '</div>';
 
     Main_innerHTML(
         'channel_content_thumbdiv0_0',
-        '<div class="stream_thumbnail_live_img"><img id="' +
+        '<div class="ch_frame"><img id="' +
             Main_ChannelContent +
             ChannelContent_Ids[0] +
             '" class="stream_img" alt="" src="' +
             (ChannelContent_offline_image ? ChannelContent_offline_image + Main_randomImg : IMG_404_VIDEO) +
             '" onerror="this.onerror=null;this.src=\'' +
             IMG_404_VIDEO +
-            '\';"></div><div class="stream_thumbnail_live_text_holder"><div class="stream_text_holder" style="font-size: 140%;"><div style="line-height: 1.6ch;"><div class="stream_info_live_name" style="width:99%; display: inline-block;">' +
-            Main_values.Main_selectedChannelDisplayname +
-            '</div><div class="stream_info_live" style="width:0%; float: right; text-align: right; display: inline-block;"></div></div>' +
-            (ChannelContent_allowMature ? offlineString : STR_MATURE_DISABLED) +
-            '</div></div>'
+            '\';"></div><div class="ch_live_badge ch_live_badge_off">' +
+            '<span class="ch_live_dot ch_live_dot_off"></span>' +
+            STR_CH_IS_OFFLINE +
+            '</div>'
     );
+
+    Main_innerHTML(
+        'channel_content_liveinfo',
+        '<div class="ch_panel_hdr">' +
+            '<span class="ch_live_dot ch_live_dot_off"></span>' +
+            STR_CH_IS_OFFLINE +
+            '</div><div class="ch_live_title">' +
+            ChannelContent_escapeHtml(Main_values.Main_selectedChannelDisplayname) +
+            '</div><div class="ch_live_hint">' +
+            (allowMature ? STR_OPEN_CHAT : STR_MATURE_DISABLED) +
+            '</div>'
+    );
+
+    ChannelContent_updateMeta(false);
 }
 
 function ChannelContent_loadDataSuccessFinish() {
@@ -7618,6 +7665,41 @@ function ChannelContent_keyEnter() {
             Main_EventPlay('live', Main_values_Play_data[6], Main_values_Play_data[3], Main_values_Play_data[15], 'ChannelContent');
         }
     }
+}
+
+function ChannelContent_findAction(target) {
+    while (target && target.getAttribute) {
+        var action = target.getAttribute('data-ch-action');
+        if (action) return action;
+        target = target.parentNode;
+    }
+    return null;
+}
+
+function ChannelContent_handleClick(event) {
+    if (Main_values.Main_Go !== Main_ChannelContent) return false;
+
+    var action = ChannelContent_findAction(event.target);
+
+    if (!action) return false;
+    if (Main_FirstLoad || Main_CantClick()) return true;
+
+    if (action === 'preview') {
+        if (ChannelContent_cursorY) ChannelContent_keyEnter();
+        else {
+            ChannelContent_removeFocus();
+            ChannelContent_cursorY = 1;
+            ChannelContent_addFocus();
+        }
+    } else if (action === 'videos' || action === 'clips' || action === 'follow') {
+        ChannelContent_removeFocus();
+        ChannelContent_cursorY = 0;
+        ChannelContent_cursorX = action === 'videos' ? 0 : action === 'clips' ? 1 : 2;
+        ChannelContent_addFocus();
+        ChannelContent_keyEnter();
+    }
+
+    return true;
 }
 
 function ChannelContent_SetChannelValue() {
@@ -15455,15 +15537,9 @@ function Main_SetStringsSecondary() {
 
     Main_innerHTML('dialog_vod_start_text', STR_FROM_START);
 
-    Main_innerHTML(
-        'channel_content_titley_0',
-        '<i class="icon-movie-play stream_channel_follow_icon"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_VIDEOS
-    );
-    Main_innerHTML('channel_content_titley_1', '<i class="icon-movie stream_channel_follow_icon"></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_CLIPS);
-    Main_innerHTML(
-        'channel_content_titley_2',
-        '<i class="icon-heart-o" style="color: #FFFFFF; font-size: 100%; "></i>' + STR_SPACE_HTML + STR_SPACE_HTML + STR_FOLLOW
-    );
+    Main_innerHTML('channel_content_titley_0', '<i class="icon-movie-play ch_action_icon"></i>' + STR_VIDEOS);
+    Main_innerHTML('channel_content_titley_1', '<i class="icon-movie ch_action_icon"></i>' + STR_CLIPS);
+    Main_innerHTML('channel_content_titley_2', '<i class="icon-heart-o ch_action_icon"></i>' + STR_FOLLOW);
 
     Main_textContent('dialog_hist_setting_name_0', STR_SORTING);
     Main_textContent('dialog_hist_setting_name_2', STR_DELETE_HISTORY);
@@ -44598,7 +44674,7 @@ function Sidepannel_SetDefaultLabels() {
     Main_innerHTML('side_panel_movel_new_10', STR_SPACE_HTML + STR_SETTINGS);
     Main_innerHTML('side_panel_movel_new_11', STR_SPACE_HTML + STR_CONTROLS);
     Main_innerHTML('side_panel_movel_new_12', STR_SPACE_HTML + STR_EXIT);
-    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + 'Novedades');
+    Main_innerHTML('side_panel_movel_new_13', STR_SPACE_HTML + STR_UPDATE_MENU);
     Main_HideElement('side_panel_movel_new_14');
 
     Sidepannel_SetIcons('side_panel_new_1', 'search');
