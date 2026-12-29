@@ -167,6 +167,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.home_hero_following_time {
+    color: #8B8B98;
+    font-size: 15px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
 .home_hero_following_viewers {
     display: inline-flex;
     align-items: center;

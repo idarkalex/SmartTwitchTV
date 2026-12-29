@@ -1037,7 +1037,14 @@ function HomeNetflix_buildHero(item, type, key) {
         badgeDot = '';
     }
 
-    var subText = item.sub + (item.badge ? ' · ' + item.badge : '');
+    var subParts = [];
+    if (item.sub) subParts.push(item.sub);
+    if (item.badge) subParts.push(item.badge);
+    if (type === 'live') {
+        var uptime = HomeNetflix_formatLiveUptime(item);
+        if (uptime) subParts.push(uptime);
+    }
+    var subText = subParts.join(' · ');
     hero.innerHTML =
         '<div class="home_hero_video" id="home_hero_video"><img class="home_hero_img" src="' + imgUrl + '"></div>' +
         '<div class="home_hero_shade"></div><div class="home_hero_info">' +
@@ -1048,6 +1055,16 @@ function HomeNetflix_buildHero(item, type, key) {
 
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_schedulePreview(item, type);
+}
+
+function HomeNetflix_formatLiveUptime(item) {
+    if (!item || !item.data || !item.data[12]) return '';
+    var started = new Date(item.data[12]).getTime();
+    if (!started || isNaN(started)) return '';
+    var elapsed = new Date().getTime() - started;
+    if (elapsed < 0) return '';
+    if (elapsed < 60000) return '&lt;1m';
+    return Play_timeDay(elapsed);
 }
 
 function HomeNetflix_renderFollowingSummary() {
@@ -1064,12 +1081,14 @@ function HomeNetflix_renderFollowingSummary() {
         var it = items[i];
         var av = it.avatar ? '<img class="home_hero_following_avatar" src="' + it.avatar + '">' : '<span class="home_hero_following_avatar"></span>';
         var game = it.sub ? '<span class="home_hero_following_game">· ' + it.sub + '</span>' : '';
+        var uptime = HomeNetflix_formatLiveUptime(it);
+        var liveTime = uptime ? '<span class="home_hero_following_time">· ' + uptime + '</span>' : '';
         var viewers = it.badge ? '<span class="home_hero_following_viewers"><span class="home_hero_following_dot"></span>' + it.badge + '</span>' : '';
         var login = it.data && it.data[6] ? it.data[6] : '';
         var isActive = (login && HomeNetflix_heroLogin && login === HomeNetflix_heroLogin) || (it.name && it.name === HomeNetflix_heroName);
         html +=
             '<div class="home_hero_following_item' + (isActive ? ' home_hero_following_active' : '') + '">' +
-            '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + it.name + '</span>' + game + '</div>' +
+            '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + it.name + '</span>' + game + liveTime + '</div>' +
             viewers +
             '</div>';
     }
