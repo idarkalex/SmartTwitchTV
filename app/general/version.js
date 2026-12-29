@@ -21,11 +21,18 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 411, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v411/TwitchPlus_411.apk',
+    publishVersionCode: 412, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v412/TwitchPlus_412.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 758, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 759, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Home: reuse hero DOM and followed-live list on navigation, defer secondary rows, lazy-load card images and refresh live uptime every minute',
+                'Home: align followed-live panel (10 rows max, position counter and refresh hint), add live pill/accent category in hero, live dot on card badges and smoother preview transition'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [

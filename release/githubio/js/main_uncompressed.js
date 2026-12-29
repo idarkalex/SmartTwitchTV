@@ -3322,11 +3322,18 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 411, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v411/TwitchPlus_411.apk',
+    publishVersionCode: 412, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v412/TwitchPlus_412.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 758, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 759, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Home: reuse hero DOM and followed-live list on navigation, defer secondary rows, lazy-load card images and refresh live uptime every minute',
+                'Home: align followed-live panel (10 rows max, position counter and refresh hint), add live pill/accent category in hero, live dot on card badges and smoother preview transition'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [
@@ -12254,6 +12261,10 @@ var HomeNetflix_previewTimer = null;
 var HomeNetflix_previewSeq = 0;
 var HomeNetflix_previewItem = null;
 var HomeNetflix_previewType = '';
+var HomeNetflix_previewActive = false;
+var HomeNetflix_uptimeTimer = null;
+var HomeNetflix_followingSig = '';
+var HomeNetflix_heroBuilt = false;
 var HomeNetflix_loaded = false;
 var HomeNetflix_loading = false;
 var HomeNetflix_liveRetried = false;
@@ -12272,6 +12283,8 @@ var HomeNetflix_restartPreviewOnLoad = false;
 var HomeNetflix_splashReadySent = false;
 var HomeNetflix_row0Done = false;
 var HomeNetflix_row3Done = false;
+var HomeNetflix_secondaryTimer = null;
+var HomeNetflix_secondaryStarted = false;
 var HomeNetflix_focusHero = false;
 var HomeNetflix_opening = false;
 var HomeNetflix_backArmed = false;
@@ -12380,10 +12393,13 @@ function HomeNetflix_init_fun() {
             HomeNetflix_loadAll();
         }
     }
+    HomeNetflix_startUptimeTimer();
 }
 
 function HomeNetflix_exit_fun() {
-    HomeNetflix_stopPreview();
+    HomeNetflix_stopUptimeTimer();
+    HomeNetflix_secondaryTimer = Main_clearTimeout(HomeNetflix_secondaryTimer);
+    HomeNetflix_stopPreview(false, true);
     HomeNetflix_keyEnterTimer = Main_clearTimeout(HomeNetflix_keyEnterTimer);
     HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
     HomeNetflix_keyEnterTriggered = false;
@@ -12392,6 +12408,56 @@ function HomeNetflix_exit_fun() {
     Main_removeEventListener('keydown', HomeNetflix_key_fun);
     if (ScreenObj[Main_Home].ScrollDoc) Main_HideElementWithEle(ScreenObj[Main_Home].ScrollDoc);
     Main_ShowElement('topbar');
+}
+
+function HomeNetflix_escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function HomeNetflix_startUptimeTimer() {
+    HomeNetflix_stopUptimeTimer();
+    HomeNetflix_uptimeTimer = window.setInterval(function () {
+        if (Main_values.Main_Go !== Main_Home || Main_isStopped) return;
+        HomeNetflix_refreshUptimes();
+    }, 60000);
+}
+
+function HomeNetflix_stopUptimeTimer() {
+    if (HomeNetflix_uptimeTimer) {
+        window.clearInterval(HomeNetflix_uptimeTimer);
+        HomeNetflix_uptimeTimer = null;
+    }
+}
+
+function HomeNetflix_refreshUptimes() {
+    var heroRow = HomeNetflix_rows[HomeNetflix_heroRow];
+    var heroItem = heroRow && heroRow.items ? heroRow.items[HomeNetflix_heroCol] : null;
+    if (heroItem && heroRow.type === 'live') {
+        var heroUpEl = document.getElementById('home_hero_uptime');
+        if (heroUpEl) {
+            var up = HomeNetflix_formatLiveUptime(heroItem);
+            heroUpEl.textContent = up;
+            heroUpEl.style.display = up ? '' : 'none';
+        }
+    }
+    var list = document.getElementById('home_hero_following_list');
+    var items = HomeNetflix_rows[0] && HomeNetflix_rows[0].items ? HomeNetflix_rows[0].items : [];
+    if (!list || !items.length) return;
+    var nodes = list.children;
+    for (var i = 0; i < nodes.length && i < items.length; i++) {
+        var timeEl = nodes[i].querySelector('.home_hero_following_time');
+        if (timeEl) {
+            var itUp = HomeNetflix_formatLiveUptime(items[i]);
+            timeEl.textContent = itUp;
+            timeEl.style.display = itUp ? '' : 'none';
+        }
+    }
 }
 
 /* ---------------- data ---------------- */
@@ -12471,6 +12537,8 @@ function HomeNetflix_keepFocusValid() {
 
 function HomeNetflix_showEmptyHero() {
     HomeNetflix_heroKey = '';
+    HomeNetflix_heroBuilt = false;
+    HomeNetflix_followingSig = '';
     var hero = document.getElementById('home_hero');
     if (hero) {
         hero.innerHTML = '<div class="home_hero_loading">No se pudo cargar el inicio. Vuelve a entrar o pulsa actualizar.</div>';
@@ -12603,6 +12671,8 @@ function HomeNetflix_loadAll() {
     // so that row is settled from the start in that case.
     HomeNetflix_row0Done = !AddUser_UserHasToken();
     HomeNetflix_row3Done = false;
+    HomeNetflix_secondaryStarted = false;
+    HomeNetflix_secondaryTimer = Main_clearTimeout(HomeNetflix_secondaryTimer);
 
     if (Main_values.Main_Go === Main_Home && !HomeNetflix_loadPreserveFocus && typeof Main_showLoadDialog === 'function') {
         Main_showLoadDialog();
@@ -12624,6 +12694,27 @@ function HomeNetflix_loadAll() {
         HomeNetflix_setRowItems(0, []);
     }
 
+    HomeNetflix_pending++;
+    HomeNetflix_sendLive(seq);
+
+    // Defer secondary rows (VODs, Games, Clips) slightly so the top view
+    // (followed live + top live + preview) gets full network/CPU priority.
+    HomeNetflix_secondaryTimer = Main_setTimeout(
+        function () {
+            HomeNetflix_startSecondaryRows(seq);
+        },
+        450,
+        HomeNetflix_secondaryTimer
+    );
+
+    if (HomeNetflix_pending === 0) HomeNetflix_finishLoad(seq);
+}
+
+function HomeNetflix_startSecondaryRows(seq) {
+    if (seq !== HomeNetflix_loadSeq || HomeNetflix_secondaryStarted) return;
+    HomeNetflix_secondaryStarted = true;
+    HomeNetflix_secondaryTimer = Main_clearTimeout(HomeNetflix_secondaryTimer);
+
     if (AddUser_UserHasToken() && typeof userVodQuery !== 'undefined' && typeof Main_OAuth_User_Headers !== 'undefined') {
         HomeNetflix_pending++;
         FullxmlHttpGet(
@@ -12639,9 +12730,6 @@ function HomeNetflix_loadAll() {
     } else {
         HomeNetflix_setRowItems(1, []);
     }
-
-    HomeNetflix_pending++;
-    HomeNetflix_sendLive(seq);
 
     if (typeof gamesQuery !== 'undefined') {
         HomeNetflix_pending++;
@@ -12674,8 +12762,6 @@ function HomeNetflix_loadAll() {
             topClipQuery.replace('%t', 'LAST_WEEK').replace('%l', '')
         );
     }
-
-    if (HomeNetflix_pending === 0) HomeNetflix_finishLoad(seq);
 }
 
 function HomeNetflix_formatDuration(sec) {
@@ -12734,6 +12820,10 @@ function HomeNetflix_onFollowingParsed(res, seq) {
     HomeNetflix_setRowItems(0, items);
     HomeNetflix_row0Done = true;
     HomeNetflix_signalSplashReady(false);
+    if (Main_values.Main_Go === Main_Home && items.length && typeof Main_HideLoadDialog === 'function') {
+        Main_HideLoadDialog();
+    }
+    if (HomeNetflix_row0Done && HomeNetflix_row3Done) HomeNetflix_startSecondaryRows(seq);
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_requestDone(seq);
 }
@@ -12985,6 +13075,10 @@ function HomeNetflix_onLiveParsed(responseObj, seq) {
     HomeNetflix_setRowItems(3, items);
     HomeNetflix_row3Done = true;
     HomeNetflix_signalSplashReady(false);
+    if (Main_values.Main_Go === Main_Home && items.length && typeof Main_HideLoadDialog === 'function') {
+        Main_HideLoadDialog();
+    }
+    if (HomeNetflix_row0Done && HomeNetflix_row3Done) HomeNetflix_startSecondaryRows(seq);
     HomeNetflix_requestDone(seq);
 }
 
@@ -13108,18 +13202,31 @@ function HomeNetflix_onClips(res, seq) {
 /* ---------------- DOM ---------------- */
 
 function HomeNetflix_cardHtml(ri, item, i) {
-    var cls = HomeNetflix_rows[ri].type === 'game' ? 'home_card home_card_game' : 'home_card home_card_stream';
-    var badge = item.badge ? '<span class="home_badge">' + item.badge + '</span>' : '';
+    var rowType = HomeNetflix_rows[ri].type;
+    var cls = rowType === 'game' ? 'home_card home_card_game' : 'home_card home_card_stream';
+    var badgeDot = rowType === 'live' ? '<span class="home_badge_dot"></span>' : '';
+    var badge = item.badge ? '<span class="home_badge">' + badgeDot + HomeNetflix_escapeHtml(item.badge) + '</span>' : '';
+    var safeName = HomeNetflix_escapeHtml(item.name);
+    var safeSub = HomeNetflix_escapeHtml(item.sub);
     var metaInner = item.avatar
-        ? '<div class="home_meta_row"><img class="home_avatar" src="' + item.avatar + '">' +
-          '<div class="home_meta_text"><div class="home_name">' + item.name + '</div>' +
-          '<div class="home_sub">' + item.sub + '</div></div></div>'
-        : '<div class="home_name">' + item.name + '</div><div class="home_sub">' + item.sub + '</div>';
+        ? '<div class="home_meta_row"><img class="home_avatar" loading="lazy" decoding="async" src="' + item.avatar + '">' +
+          '<div class="home_meta_text"><div class="home_name">' + safeName + '</div>' +
+          '<div class="home_sub">' + safeSub + '</div></div></div>'
+        : '<div class="home_name">' + safeName + '</div><div class="home_sub">' + safeSub + '</div>';
     return (
         '<div class="' + cls + '" id="home_card_' + ri + '_' + i + '">' +
-        '<div class="home_thumb" id="home_thumb_' + ri + '_' + i + '"><img src="' + item.thumb + '">' + badge + '</div>' +
+        '<div class="home_thumb" id="home_thumb_' + ri + '_' + i + '"><img loading="lazy" decoding="async" src="' + item.thumb + '">' + badge + '</div>' +
         '<div class="home_meta">' + metaInner + '</div></div>'
     );
+}
+
+function HomeNetflix_findCardEl(target, boundary) {
+    var el = target;
+    while (el && el !== boundary) {
+        if (el.id && el.id.indexOf('home_card_') === 0) return el;
+        el = el.parentNode;
+    }
+    return null;
 }
 
 function HomeNetflix_buildRow(ri) {
@@ -13130,16 +13237,16 @@ function HomeNetflix_buildRow(ri) {
     for (var i = 0; i < items.length; i++) html += HomeNetflix_cardHtml(ri, items[i], i);
     track.innerHTML = html;
 
-    var cards = track.children;
-    for (var c = 0; c < cards.length; c++) {
-        cards[c].addEventListener('click', HomeNetflix_onCardClick);
-        cards[c].addEventListener('mousedown', HomeNetflix_onCardPointerDown);
-        cards[c].addEventListener('mouseup', HomeNetflix_onCardPointerUp);
-        cards[c].addEventListener('mouseleave', HomeNetflix_onCardPointerCancel);
-        cards[c].addEventListener('touchstart', HomeNetflix_onCardPointerDown, { passive: true });
-        cards[c].addEventListener('touchend', HomeNetflix_onCardPointerUp);
-        cards[c].addEventListener('touchcancel', HomeNetflix_onCardPointerCancel);
-        cards[c].addEventListener('touchmove', HomeNetflix_onCardTouchMove, { passive: true });
+    if (!track.getAttribute('data-delegated')) {
+        track.setAttribute('data-delegated', '1');
+        track.addEventListener('click', HomeNetflix_onCardClick);
+        track.addEventListener('mousedown', HomeNetflix_onCardPointerDown);
+        track.addEventListener('mouseup', HomeNetflix_onCardPointerUp);
+        track.addEventListener('mouseleave', HomeNetflix_onCardPointerCancel);
+        track.addEventListener('touchstart', HomeNetflix_onCardPointerDown, { passive: true });
+        track.addEventListener('touchend', HomeNetflix_onCardPointerUp);
+        track.addEventListener('touchcancel', HomeNetflix_onCardPointerCancel);
+        track.addEventListener('touchmove', HomeNetflix_onCardTouchMove, { passive: true });
     }
 }
 
@@ -13159,7 +13266,8 @@ function HomeNetflix_holdDelay() {
 
 function HomeNetflix_onCardPointerDown(event) {
     if (event.type === 'mousedown' && event.button !== 0) return;
-    var pos = HomeNetflix_parseCardId(event.currentTarget);
+    var cardEl = HomeNetflix_findCardEl(event.target, event.currentTarget);
+    var pos = HomeNetflix_parseCardId(cardEl);
     if (!pos) return;
     var row = HomeNetflix_rows[pos.ri];
     if (!row || (row.type !== 'live' && row.type !== 'vod' && row.type !== 'clip')) return;
@@ -13209,7 +13317,8 @@ function HomeNetflix_onCardClick(event) {
         return;
     }
     if (Main_values.Main_Go !== Main_Home || HomeNetflix_opening) return;
-    var pos = HomeNetflix_parseCardId(event.currentTarget);
+    var cardEl = HomeNetflix_findCardEl(event.target, event.currentTarget);
+    var pos = HomeNetflix_parseCardId(cardEl);
     if (!pos) return;
     HomeNetflix_focusRow = pos.ri;
     HomeNetflix_cols[pos.ri] = pos.ci;
@@ -13220,9 +13329,31 @@ function HomeNetflix_onCardClick(event) {
     HomeNetflix_openFocused();
 }
 
+function HomeNetflix_ensureHeroShell(hero) {
+    if (HomeNetflix_heroBuilt && document.getElementById('home_hero_video') && document.getElementById('home_hero_following')) {
+        return;
+    }
+    hero.innerHTML =
+        '<div class="home_hero_video" id="home_hero_video"><img class="home_hero_img" id="home_hero_img" decoding="async"></div>' +
+        '<div class="home_hero_shade"></div>' +
+        '<div class="home_hero_info">' +
+        '<div class="home_hero_channel" id="home_hero_channel"></div>' +
+        '<div class="home_hero_title" id="home_hero_title"></div>' +
+        '<div class="home_hero_meta">' +
+        '<span class="home_hero_pill" id="home_hero_pill"></span>' +
+        '<span class="home_hero_meta_text" id="home_hero_badge"></span>' +
+        '<span class="home_hero_meta_text" id="home_hero_uptime"></span>' +
+        '</div>' +
+        '<div class="home_hero_game" id="home_hero_game"></div>' +
+        '<div class="home_hero_following" id="home_hero_following" style="display:none"></div>' +
+        '</div>';
+    HomeNetflix_heroBuilt = true;
+    HomeNetflix_followingSig = '';
+}
+
 function HomeNetflix_buildHero(item, type, key) {
     if (!item) return;
-    if (key && HomeNetflix_heroKey === key) return;
+    if (key && HomeNetflix_heroKey === key && HomeNetflix_heroBuilt) return;
     HomeNetflix_heroKey = key || '';
     var hero = document.getElementById('home_hero');
     if (!hero) return;
@@ -13231,39 +13362,58 @@ function HomeNetflix_buildHero(item, type, key) {
 
     var imgUrl = item.thumb;
     if (type === 'live' && item.data && item.data[0]) {
-        imgUrl = item.data[0].replace('{width}x{height}', '1920x1080');
+        imgUrl = item.data[0].replace('{width}x{height}', '1280x720');
     } else if (type === 'game' && item.data && item.data[2]) {
         imgUrl = item.data[2].replace('{width}x{height}', '1200x1600');
     }
 
     var badgeText = STR_LIVE;
-    var badgeDot = '<i></i>';
+    var isLiveType = type === 'live';
     if (type === 'vod') {
         badgeText = typeof STR_VIDEOS !== 'undefined' ? STR_VIDEOS : 'VOD';
-        badgeDot = '';
     } else if (type === 'clip') {
         badgeText = typeof STR_CLIPS !== 'undefined' ? STR_CLIPS : 'Clip';
-        badgeDot = '';
     } else if (type === 'game') {
         badgeText = typeof STR_GAMES !== 'undefined' ? STR_GAMES : 'Game';
-        badgeDot = '';
     }
 
-    var subParts = [];
-    if (item.sub) subParts.push(item.sub);
-    if (item.badge) subParts.push(item.badge);
-    if (type === 'live') {
-        var uptime = HomeNetflix_formatLiveUptime(item);
-        if (uptime) subParts.push(uptime);
+    HomeNetflix_ensureHeroShell(hero);
+
+    var imgEl = document.getElementById('home_hero_img');
+    if (imgEl && imgEl.getAttribute('src') !== imgUrl) {
+        imgEl.setAttribute('src', imgUrl);
     }
-    var subText = subParts.join(' · ');
-    hero.innerHTML =
-        '<div class="home_hero_video" id="home_hero_video"><img class="home_hero_img" src="' + imgUrl + '"></div>' +
-        '<div class="home_hero_shade"></div><div class="home_hero_info">' +
-        '<div class="home_hero_channel">' + item.name + '</div>' +
-        '<div class="home_hero_title">' + item.title + '</div>' +
-        '<div class="home_hero_sub">' + subText + '</div>' +
-        '<div class="home_hero_following" id="home_hero_following" style="display:none"></div></div>';
+
+    var chEl = document.getElementById('home_hero_channel');
+    if (chEl) chEl.textContent = item.name || '';
+
+    var titleEl = document.getElementById('home_hero_title');
+    if (titleEl) titleEl.textContent = item.title || '';
+
+    var pillEl = document.getElementById('home_hero_pill');
+    if (pillEl) {
+        pillEl.className = 'home_hero_pill' + (isLiveType ? ' home_hero_pill_live' : '');
+        pillEl.innerHTML = (isLiveType ? '<span class="home_hero_pill_dot"></span>' : '') + HomeNetflix_escapeHtml(badgeText);
+    }
+
+    var badgeEl = document.getElementById('home_hero_badge');
+    if (badgeEl) {
+        badgeEl.textContent = item.badge || '';
+        badgeEl.style.display = item.badge ? '' : 'none';
+    }
+
+    var upEl = document.getElementById('home_hero_uptime');
+    if (upEl) {
+        var uptime = isLiveType ? HomeNetflix_formatLiveUptime(item) : '';
+        upEl.textContent = uptime;
+        upEl.style.display = uptime ? '' : 'none';
+    }
+
+    var gameEl = document.getElementById('home_hero_game');
+    if (gameEl) {
+        gameEl.textContent = item.sub || '';
+        gameEl.style.display = item.sub ? '' : 'none';
+    }
 
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_schedulePreview(item, type);
@@ -13275,8 +13425,29 @@ function HomeNetflix_formatLiveUptime(item) {
     if (!started || isNaN(started)) return '';
     var elapsed = new Date().getTime() - started;
     if (elapsed < 0) return '';
-    if (elapsed < 60000) return '&lt;1m';
+    if (elapsed < 60000) return '<1m';
     return Play_timeDay(elapsed);
+}
+
+function HomeNetflix_updateFollowingActive() {
+    var list = document.getElementById('home_hero_following_list');
+    var items = HomeNetflix_rows[0] && HomeNetflix_rows[0].items ? HomeNetflix_rows[0].items : [];
+    if (!list || !items.length) return;
+    var activeIdx = -1;
+    var children = list.children;
+    for (var i = 0; i < children.length && i < items.length; i++) {
+        var it = items[i];
+        var login = it.data && it.data[6] ? it.data[6] : '';
+        var isActive = (login && HomeNetflix_heroLogin && login === HomeNetflix_heroLogin) || (it.name && it.name === HomeNetflix_heroName);
+        if (isActive) activeIdx = i;
+        children[i].classList.toggle('home_hero_following_active', Boolean(isActive));
+    }
+    var posEl = document.getElementById('home_hero_following_pos');
+    if (posEl) {
+        if (activeIdx >= 0) posEl.textContent = activeIdx + 1 + '/' + items.length;
+        else if (HomeNetflix_focusRow === 0) posEl.textContent = (HomeNetflix_cols[0] || 0) + 1 + '/' + items.length;
+        else posEl.textContent = '';
+    }
 }
 
 function HomeNetflix_renderFollowingSummary() {
@@ -13284,42 +13455,65 @@ function HomeNetflix_renderFollowingSummary() {
     if (!box) return;
     var items = HomeNetflix_rows[0] && HomeNetflix_rows[0].items ? HomeNetflix_rows[0].items : [];
     if (!items.length) {
+        HomeNetflix_followingSig = '';
         box.style.display = 'none';
         return;
     }
-    var limit = Math.min(items.length, 12);
-    var html = '<div class="home_hero_following_hdr">Canales seguidos en directo (' + items.length + ')</div><div class="home_hero_following_list">';
+    var limit = Math.min(items.length, 10);
+    var sigParts = [items.length];
+    for (var s = 0; s < limit; s++) {
+        var si = items[s];
+        sigParts.push((si.data && si.data[6] ? si.data[6] : si.name) + '|' + (si.sub || '') + '|' + (si.badge || ''));
+    }
+    var sig = sigParts.join(';');
+    if (sig === HomeNetflix_followingSig && document.getElementById('home_hero_following_list')) {
+        HomeNetflix_updateFollowingActive();
+        box.style.display = '';
+        return;
+    }
+    HomeNetflix_followingSig = sig;
+
+    var html =
+        '<div class="home_hero_following_hdr">' +
+        '<span>Canales seguidos en directo (' + items.length + ')</span>' +
+        '<span class="home_hero_following_hint"><span id="home_hero_following_pos"></span> ↑ Actualizar</span>' +
+        '</div><div class="home_hero_following_list" id="home_hero_following_list">';
     for (var i = 0; i < limit; i++) {
         var it = items[i];
-        var av = it.avatar ? '<img class="home_hero_following_avatar" src="' + it.avatar + '">' : '<span class="home_hero_following_avatar"></span>';
-        var game = it.sub ? '<span class="home_hero_following_game">· ' + it.sub + '</span>' : '';
+        var av = it.avatar
+            ? '<img class="home_hero_following_avatar" decoding="async" src="' + it.avatar + '">'
+            : '<span class="home_hero_following_avatar"></span>';
+        var game = it.sub ? '<span class="home_hero_following_game">· ' + HomeNetflix_escapeHtml(it.sub) + '</span>' : '';
         var uptime = HomeNetflix_formatLiveUptime(it);
-        var liveTime = uptime ? '<span class="home_hero_following_time">· ' + uptime + '</span>' : '';
-        var viewers = it.badge ? '<span class="home_hero_following_viewers"><span class="home_hero_following_dot"></span>' + it.badge + '</span>' : '';
-        var login = it.data && it.data[6] ? it.data[6] : '';
-        var isActive = (login && HomeNetflix_heroLogin && login === HomeNetflix_heroLogin) || (it.name && it.name === HomeNetflix_heroName);
+        var liveTime = '<span class="home_hero_following_time"' + (uptime ? '' : ' style="display:none"') + '>' + HomeNetflix_escapeHtml(uptime) + '</span>';
+        var viewers = it.badge
+            ? '<span class="home_hero_following_viewers"><span class="home_hero_following_dot"></span>' + HomeNetflix_escapeHtml(it.badge) + '</span>'
+            : '';
         html +=
-            '<div class="home_hero_following_item' + (isActive ? ' home_hero_following_active' : '') + '">' +
-            '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + it.name + '</span>' + game + liveTime + '</div>' +
-            viewers +
+            '<div class="home_hero_following_item">' +
+            '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + HomeNetflix_escapeHtml(it.name) + '</span>' + game + '</div>' +
+            '<div class="home_hero_following_right">' + liveTime + viewers + '</div>' +
             '</div>';
     }
     html += '</div>';
     if (items.length > limit) html += '<div class="home_hero_following_more">+' + (items.length - limit) + ' más</div>';
     box.innerHTML = html;
     box.style.display = '';
+    HomeNetflix_updateFollowingActive();
 }
 
-function HomeNetflix_stopPreview(keepPreviewPlayer) {
+function HomeNetflix_stopPreview(keepPreviewPlayer, forceClear) {
     HomeNetflix_previewTimer = Main_clearTimeout(HomeNetflix_previewTimer);
     HomeNetflix_previewSeq++;
     var videoBox = document.getElementById('home_hero_video');
     if (videoBox) videoBox.classList.remove('home_hero_playing');
     if (!keepPreviewPlayer) {
+        var wasActive = HomeNetflix_previewActive || Boolean(Play_PreviewId);
+        HomeNetflix_previewActive = false;
         Play_PreviewId = null;
         Play_PreviewURL = null;
         Play_PreviewResponseText = null;
-        if (Main_IsOn_OSInterface) {
+        if (Main_IsOn_OSInterface && (wasActive || forceClear)) {
             OSInterface_ClearSidePanelPlayer();
             OSInterface_ClearFeedPlayer();
             OSInterface_BringWebViewToFront();
@@ -13385,6 +13579,7 @@ function HomeNetflix_onPreviewResult(StreamData, x, y) {
     Play_PreviewURL = StreamDataObj.url || '';
     Play_PreviewResponseText = StreamDataObj.responseText;
     Play_PreviewId = HomeNetflix_previewType === 'live' ? HomeNetflix_previewItem.data[14] : HomeNetflix_previewItem.data[7];
+    HomeNetflix_previewActive = true;
 
     OSInterface_StartScreensPlayer(
         Play_PreviewURL,
@@ -13556,7 +13751,6 @@ function HomeNetflix_moveRow(dy) {
         if (HomeNetflix_rows[nr].items.length) break;
     }
     if (nr === HomeNetflix_focusRow || !HomeNetflix_rows[nr].items.length) return;
-    var firstRow = HomeNetflix_firstNonEmptyRow();
     var wasScrolled = HomeNetflix_focusRow > firstRow;
     HomeNetflix_focusRow = nr;
     var isScrolled = HomeNetflix_focusRow > firstRow;
