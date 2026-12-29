@@ -1033,43 +1033,70 @@ public final class Tools {
         OutputStream output = null;
 
         try {
-            Log.d(TAG, "DownloadAPK starting download from: " + apkURL);
-            urlConnection = (HttpURLConnection) new URL(apkURL).openConnection();
-            urlConnection.setConnectTimeout(Constants.DEFAULT_HTTP_TIMEOUT);
-            urlConnection.setReadTimeout(Constants.DEFAULT_HTTP_TIMEOUT * 10);
+            String currentUrl = apkURL;
+            int status = -1;
+            int maxRedirects = 5;
 
-            urlConnection.connect();
+            for (int hop = 0; hop <= maxRedirects; hop++) {
+                Log.d(TAG, "DownloadAPK connecting (hop " + hop + "): " + currentUrl);
+                urlConnection = (HttpURLConnection) new URL(currentUrl).openConnection();
+                urlConnection.setInstanceFollowRedirects(true);
+                urlConnection.setConnectTimeout(15000);
+                urlConnection.setReadTimeout(30000);
+                urlConnection.setRequestProperty("User-Agent", "TwitchPlus-Android");
+                urlConnection.connect();
 
-            int status = urlConnection.getResponseCode();
-            Log.d(TAG, "DownloadAPK response status: " + status);
+                status = urlConnection.getResponseCode();
+                Log.d(TAG, "DownloadAPK response status: " + status);
 
-            if (status != -1) {
-                if (status == 200) {
-                    File file = GetUpdateFile(context);
-                    if (file == null) {
-                        Log.e(TAG, "DownloadAPK GetUpdateFile returned null");
+                if (status == HttpURLConnection.HTTP_MOVED_PERM ||
+                    status == HttpURLConnection.HTTP_MOVED_TEMP ||
+                    status == HttpURLConnection.HTTP_SEE_OTHER ||
+                    status == 307 || status == 308) {
+                    String location = urlConnection.getHeaderField("Location");
+                    urlConnection.disconnect();
+                    urlConnection = null;
+                    if (location == null || location.isEmpty()) {
+                        Log.e(TAG, "DownloadAPK redirect missing Location header");
                         return null;
                     }
+                    currentUrl = new URL(new URL(currentUrl), location).toString();
+                    continue;
+                }
+                break;
+            }
 
-                    input = urlConnection.getInputStream();
-                    output = new FileOutputStream(file);
-
-                    byte[] buffer = new byte[1024];
-                    int count;
-                    int totalBytes = 0;
-                    while ((count = input.read(buffer)) != -1) {
-                        output.write(buffer, 0, count);
-                        totalBytes += count;
-                    }
-
-                    Log.d(TAG, "DownloadAPK download complete, total bytes: " + totalBytes + " file: " + file.getAbsolutePath());
-                    return file.getAbsolutePath();
-                } else {
-                    Log.e(TAG, "DownloadAPK unexpected status: " + status);
+            if (status == HttpURLConnection.HTTP_OK && urlConnection != null) {
+                File file = GetUpdateFile(context);
+                if (file == null) {
+                    Log.e(TAG, "DownloadAPK GetUpdateFile returned null");
                     return null;
                 }
+
+                long expectedLength = urlConnection.getContentLengthLong();
+                input = urlConnection.getInputStream();
+                output = new java.io.BufferedOutputStream(new FileOutputStream(file), 32768);
+
+                byte[] buffer = new byte[32768];
+                int count;
+                long totalBytes = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    totalBytes += count;
+                }
+                output.flush();
+
+                if (expectedLength > 0 && totalBytes != expectedLength) {
+                    Log.e(TAG, "DownloadAPK incomplete download: " + totalBytes + " / " + expectedLength);
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                    return null;
+                }
+
+                Log.d(TAG, "DownloadAPK download complete, total bytes: " + totalBytes + " file: " + file.getAbsolutePath());
+                return file.getAbsolutePath();
             } else {
-                Log.e(TAG, "DownloadAPK status is -1");
+                Log.e(TAG, "DownloadAPK unexpected status: " + status);
                 return null;
             }
         } catch (Throwable e) {

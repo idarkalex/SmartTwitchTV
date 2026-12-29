@@ -60,6 +60,8 @@ function ChannelContent_init() {
     }
 
     Main_cleanTopLabel();
+    Main_HideElement('topbar');
+    document.body.classList.add('channel_active');
     Main_CounterDialogRst();
     Main_innerHTML('label_last_refresh', '');
     if (Main_isScene1DocVisible()) Main_addEventListener('keydown', ChannelContent_handleKeyDown);
@@ -90,6 +92,8 @@ function ChannelContent_init() {
 }
 
 function ChannelContent_exit() {
+    document.body.classList.remove('channel_active');
+    Main_ShowElement('topbar');
     Main_RestoreTopLabel();
     Main_removeEventListener('keydown', ChannelContent_handleKeyDown);
     Main_HideElement('channel_content_scroll');

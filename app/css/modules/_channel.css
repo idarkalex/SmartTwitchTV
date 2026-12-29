@@ -4,6 +4,8 @@
    minifier used by the release build keeps working. */
 
 #channel_content_scroll {
+    top: 0 !important;
+    height: 1080px !important;
     padding-left: 0 !important;
     overflow: hidden !important;
 }
@@ -27,7 +29,7 @@
     top: 0;
     left: 0;
     width: 1920px;
-    height: 340px;
+    height: 280px;
     overflow: hidden;
     background: var(--bg-surface);
 }
@@ -72,20 +74,20 @@
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 26px;
-    height: 132px;
-    margin-top: 134px;
+    gap: 24px;
+    height: 108px;
+    margin-top: 44px;
 }
 
 .ch_logo {
     position: relative;
-    width: 132px;
-    height: 132px;
+    width: 108px;
+    height: 108px;
     flex-shrink: 0;
     border-radius: 50%;
     overflow: hidden;
     background: var(--bg-elevated);
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 16px 40px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18), 0 14px 36px rgba(0, 0, 0, 0.6);
 }
 
 .ch_logo img {
@@ -107,12 +109,12 @@
 }
 
 .ch_name {
-    font-size: 52px;
-    line-height: 1.1;
+    font-size: 46px;
+    line-height: 1.08;
     font-weight: bold;
     letter-spacing: -0.5px;
     color: var(--text-primary);
-    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -121,14 +123,9 @@
 .ch_badge {
     display: inline-flex;
     align-items: center;
-    height: 26px;
-    padding: 0 12px;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: bold;
-    letter-spacing: 1.5px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
     white-space: nowrap;
 }
 
@@ -136,8 +133,8 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 12px;
-    font-size: 20px;
+    margin-top: 8px;
+    font-size: 19px;
     color: var(--text-secondary);
     min-height: 24px;
 }
@@ -172,32 +169,33 @@
     position: relative;
     z-index: 2;
     display: flex;
-    gap: 40px;
-    margin-top: 16px;
+    gap: 36px;
+    margin-top: 28px;
 }
 
 .ch_left {
-    width: 1040px;
+    width: 1152px;
     flex-shrink: 0;
 }
 
 .ch_video_wrap {
-    width: 1040px;
+    width: 1152px;
 }
 
 .ch_video {
     position: relative;
-    width: 1040px;
-    height: 585px;
+    width: 1152px;
+    height: 648px;
     border-radius: var(--radius-lg);
     overflow: hidden;
     background: #000000;
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    transition: transform 180ms var(--ease-apple), box-shadow 180ms var(--ease-apple);
 }
 
 .ch_video.stream_thumbnail_focused,
 .ch_video.stream_thumbnail_focused_no_ani {
-    box-shadow: 0 0 0 3px var(--focus-border), 0 18px 50px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 3px var(--focus-border), 0 22px 58px rgba(0, 0, 0, 0.68);
 }
 
 .ch_frame {
@@ -271,13 +269,13 @@
 .ch_actions {
     display: flex;
     gap: 16px;
-    height: 54px;
-    margin-top: 18px;
+    height: 62px;
+    margin-top: 20px;
 }
 
 .ch_action {
     flex: 1;
-    height: 54px;
+    height: 62px;
     min-width: 0;
 }
 
@@ -285,18 +283,22 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 54px;
+    height: 62px;
     border-radius: var(--radius-pill);
-    background: var(--bg-glass-light);
-    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.12);
     color: var(--text-primary);
     font-size: 21px;
-    transition: background 160ms, border-color 160ms;
+    font-weight: 600;
+    box-sizing: border-box;
+    transition: transform 160ms var(--ease-apple), background 160ms, border-color 160ms, color 160ms;
 }
 
 .ch_action_box.stream_switch_focused {
-    background: rgba(255, 255, 255, 0.18);
-    border-color: var(--focus-border);
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0b0b0f;
+    transform: scale(1.03);
 }
 
 .ch_action_label {
@@ -330,7 +332,7 @@
     flex-direction: column;
     gap: 20px;
     flex: 1;
-    height: 657px;
+    height: 730px;
     min-width: 0;
 }
 
@@ -417,7 +419,7 @@
     white-space: normal;
     overflow: hidden;
     display: -webkit-box;
-    -webkit-line-clamp: 8;
+    -webkit-line-clamp: 10;
     -webkit-box-orient: vertical;
 }
 
@@ -433,7 +435,7 @@
 }
 
 .ch_badge img {
-    height: 16px;
+    height: 24px;
     width: auto;
     display: block;
 }

@@ -21,11 +21,19 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 414, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v414/TwitchPlus_414.apk',
+    publishVersionCode: 415, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v415/TwitchPlus_415.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 761, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 762, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Channel: hide topbar, move header up, enlarge preview video (1152x648), clean Apple TV action pills and transparent partner badge',
+                'Updater: fix stuck key handler after Update press, add 12s check timeout, follow GitHub redirects and use 32KB download buffer with integrity check',
+                'UI: fix broken square arrows in Settings, refine Settings spacing/contrast, unify white pill focus in dialogs/search and polish sidebar active indicator'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [

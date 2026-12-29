@@ -24,7 +24,8 @@
         background: transparent !important;
         color: var(--text-primary) !important;
     }
-    body.home_active #topbar {
+    body.home_active #topbar,
+    body.channel_active #topbar {
         display: none !important;
     }
     #scene1 {
@@ -732,10 +733,11 @@
 
     /* Active screen indicator */
     .side_panel_new_icons_start {
-        background: rgba(255, 255, 255, 0.14) !important;
+        background: rgba(255, 255, 255, 0.12) !important;
         color: #ffffff !important;
         border: none !important;
-        border-radius: 10px !important;
+        border-radius: 12px !important;
+        box-shadow: inset 3px 0 0 var(--accent-hover);
     }
 
     /* Focus icon in collapsed strip */
@@ -1002,7 +1004,7 @@
         width: 100% !important;
         margin-left: 0 !important;
         box-sizing: border-box;
-        padding: 0 24px !important;
+        padding: 12px 48px 32px !important;
         overflow-y: auto !important;
     }
     .settings_main {
@@ -1012,20 +1014,20 @@
     .settings_div {
         display: flex !important;
         align-items: center;
-        padding: 0.2em 0.4em !important;
-        margin-bottom: 0.1em !important;
-        border: none !important;
-        background: rgba(255, 255, 255, 0.02) !important;
-        border-radius: 0.3em !important;
-        line-height: 0.9em !important;
+        padding: 0.42em 0.7em !important;
+        margin-bottom: 0.2em !important;
+        border: 1px solid transparent !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border-radius: 12px !important;
+        line-height: 1.1em !important;
     }
     .settings_name {
         width: auto !important;
         flex: 1 !important;
         font-size: 0.6em !important;
         margin: 0 !important;
-        padding-right: 0.3em !important;
-        color: #e0e0e0 !important;
+        padding-right: 0.4em !important;
+        color: #f4f4f6 !important;
     }
     .settings_value {
         width: auto !important;
@@ -1037,11 +1039,11 @@
         border-radius: 0 !important;
         border: none !important;
         background: transparent !important;
-        color: #c8c8d8 !important;
+        color: var(--text-secondary) !important;
         box-shadow: none;
     }
     .settings_div_focus {
-        background: rgba(255, 255, 255, 0.16) !important;
+        background: rgba(255, 255, 255, 0.14) !important;
         border: 1px solid rgba(255, 255, 255, 0.85) !important;
         border-image: none !important;
     }
@@ -1052,12 +1054,14 @@
         font-weight: 600 !important;
     }
     .settings_section {
-        font-size: 0.9em !important;
-        padding: 0.8em 0 0.3em 0.5em !important;
-        color: #ffffff !important;
+        font-size: 0.82em !important;
+        padding: 0.9em 0 0.35em 0.3em !important;
+        margin-bottom: 0.25em !important;
+        color: var(--accent-hover) !important;
         text-align: left !important;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.08em;
         text-transform: uppercase !important;
+        border-bottom: 1px solid var(--border-subtle) !important;
     }
     .settings_title {
         width: auto !important;
@@ -1066,19 +1070,25 @@
         text-align: left !important;
     }
     .settings_summary {
-        font-size: 0.7em !important;
-        color: #888 !important;
+        font-size: 0.68em !important;
+        color: var(--text-secondary) !important;
         margin-left: 0 !important;
-        line-height: 1.3em !important;
+        line-height: 1.35em !important;
     }
     .settings_arraw_div {
         width: auto !important;
-        margin: 0 0.2em !important;
+        margin: 0 0.25em !important;
     }
     .left,
     .right {
-        border-color: #ffffff !important;
-        border-width: 0.3em !important;
+        border-top: 0.26em solid transparent !important;
+        border-bottom: 0.26em solid transparent !important;
+    }
+    .right {
+        border-left: 0.42em solid #ffffff !important;
+    }
+    .left {
+        border-right: 0.42em solid #ffffff !important;
     }
     .settings_scroll_container {
         max-height: 85vh !important;
@@ -1107,10 +1117,14 @@
     /* Top bar */
     .topbar {
         background: var(--bg-canvas) !important;
+        border-bottom: 1px solid var(--border-subtle) !important;
         margin-left: 0 !important;
         width: 100% !important;
         box-sizing: border-box;
         padding-left: 24px !important;
+    }
+    .top_lable {
+        color: #e4e4e7 !important;
     }
 
     /* Stream thumbnail cards */
@@ -1137,7 +1151,7 @@
     }
     .side_panel_movel,
     .side_panel_background_color {
-        background-color: var(--bg-surface) !important;
+        background-color: rgba(14, 14, 22, 0.96) !important;
     }
     .side_panel_fix_top,
     .side_panel_fix_top_2,
@@ -1236,8 +1250,9 @@
     }
     .button_dialog_focused,
     .button_search_focused {
-        background-color: rgba(255, 255, 255, 0.18) !important;
-        color: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #0b0b0f !important;
+        font-weight: 600 !important;
     }
 
     /* Codec settings */

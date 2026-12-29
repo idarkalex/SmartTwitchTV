@@ -50,12 +50,21 @@ function Main_checkVersion(skipCheck) {
     }
 }
 
+var Main_UpdateCheckTimer = null;
+
 function Main_CheckUpdate(forceUpdate) {
     if (checkUpdates) {
         if (Main_HasUpdate && Main_isUpdateDialogVisible() && Settings_value.update_background.defaultValue && !forceUpdate) return;
         if (Main_Ischecking && !forceUpdate) return;
 
         Main_Ischecking = true;
+        Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
+        Main_UpdateCheckTimer = Main_setTimeout(function () {
+            if (!Main_Ischecking) return;
+            Main_Log('[UPDATE] Check timeout after 12s');
+            Main_CheckUpdateFail();
+        }, 12000, Main_UpdateCheckTimer);
+
         Main_Log('[UPDATE] Fetching version.json from github.io');
         try {
             BaseXmlHttpGet(
@@ -72,6 +81,7 @@ function Main_CheckUpdate(forceUpdate) {
 
 function Main_CheckUpdateFail() {
     Main_Log('[UPDATE] Main_CheckUpdateFail - version fetch failed');
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = false;
     Main_UpdateDialogTitle();
     Main_UpdateDialogSetTitle();
@@ -82,6 +92,7 @@ function Main_CheckUpdateFail() {
 
 function Main_CheckUpdateResult(responseText) {
     Main_Log('[UPDATE] Main_CheckUpdateResult response received');
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = false;
     Main_UpdateDialogLastCheck = Main_getclock();
 
@@ -274,6 +285,18 @@ function Main_UpdateAPKComplete(success) {
     Main_Log('[UPDATE] Main_UpdateAPKComplete success=' + success);
     Main_HideLoadDialog();
     Main_values.IsUpDating = false;
+    Main_SaveValues();
+    // Main_UpdateDialogKeyEnter called Main_HideUpdateDialog(true), which kept
+    // Main_UpdateDialogKeyFun bound. Always release it and restore screen focus
+    // so the UI never deadlocks if the download fails or the installer is canceled.
+    Main_PreventClick(false, Main_UpdateDialogKeyFun);
+    if (Sidepannel_isShowingUserLive()) {
+        Sidepannel_AddFocusLiveFeed(true);
+    } else if (UserLiveFeed_isPreviewShowing()) {
+        UserLiveFeed_FeedAddFocus(true, UserLiveFeed_FeedPosX);
+    } else if (Main_isScene1DocVisible() && !Sidepannel_isShowingMenus()) {
+        ScreenObj[Main_values.Main_Go].init_fun();
+    }
     Main_Log('[UPDATE] Main_UpdateAPKComplete finished, IsUpDating=false');
 }
 
@@ -322,6 +345,7 @@ function Main_UpdateDialogShowCheck() {
 }
 
 function Main_UpdateDialogStartCheck() {
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = true;
     Main_innerHTML('update_dialog_upbutton', STR_UPDATE_CHECKING);
     Main_CheckUpdate(true);

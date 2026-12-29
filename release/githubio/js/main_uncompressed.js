@@ -3322,11 +3322,19 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 414, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v414/TwitchPlus_414.apk',
+    publishVersionCode: 415, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v415/TwitchPlus_415.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 761, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 762, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Channel: hide topbar, move header up, enlarge preview video (1152x648), clean Apple TV action pills and transparent partner badge',
+                'Updater: fix stuck key handler after Update press, add 12s check timeout, follow GitHub redirects and use 32KB download buffer with integrity check',
+                'UI: fix broken square arrows in Settings, refine Settings spacing/contrast, unify white pill focus in dialogs/search and polish sidebar active indicator'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [
@@ -7250,6 +7258,8 @@ function ChannelContent_init() {
     }
 
     Main_cleanTopLabel();
+    Main_HideElement('topbar');
+    document.body.classList.add('channel_active');
     Main_CounterDialogRst();
     Main_innerHTML('label_last_refresh', '');
     if (Main_isScene1DocVisible()) Main_addEventListener('keydown', ChannelContent_handleKeyDown);
@@ -7280,6 +7290,8 @@ function ChannelContent_init() {
 }
 
 function ChannelContent_exit() {
+    document.body.classList.remove('channel_active');
+    Main_ShowElement('topbar');
     Main_RestoreTopLabel();
     Main_removeEventListener('keydown', ChannelContent_handleKeyDown);
     Main_HideElement('channel_content_scroll');
@@ -17550,12 +17562,21 @@ function Main_checkVersion(skipCheck) {
     }
 }
 
+var Main_UpdateCheckTimer = null;
+
 function Main_CheckUpdate(forceUpdate) {
     if (checkUpdates) {
         if (Main_HasUpdate && Main_isUpdateDialogVisible() && Settings_value.update_background.defaultValue && !forceUpdate) return;
         if (Main_Ischecking && !forceUpdate) return;
 
         Main_Ischecking = true;
+        Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
+        Main_UpdateCheckTimer = Main_setTimeout(function () {
+            if (!Main_Ischecking) return;
+            Main_Log('[UPDATE] Check timeout after 12s');
+            Main_CheckUpdateFail();
+        }, 12000, Main_UpdateCheckTimer);
+
         Main_Log('[UPDATE] Fetching version.json from github.io');
         try {
             BaseXmlHttpGet(
@@ -17572,6 +17593,7 @@ function Main_CheckUpdate(forceUpdate) {
 
 function Main_CheckUpdateFail() {
     Main_Log('[UPDATE] Main_CheckUpdateFail - version fetch failed');
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = false;
     Main_UpdateDialogTitle();
     Main_UpdateDialogSetTitle();
@@ -17582,6 +17604,7 @@ function Main_CheckUpdateFail() {
 
 function Main_CheckUpdateResult(responseText) {
     Main_Log('[UPDATE] Main_CheckUpdateResult response received');
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = false;
     Main_UpdateDialogLastCheck = Main_getclock();
 
@@ -17774,6 +17797,18 @@ function Main_UpdateAPKComplete(success) {
     Main_Log('[UPDATE] Main_UpdateAPKComplete success=' + success);
     Main_HideLoadDialog();
     Main_values.IsUpDating = false;
+    Main_SaveValues();
+    // Main_UpdateDialogKeyEnter called Main_HideUpdateDialog(true), which kept
+    // Main_UpdateDialogKeyFun bound. Always release it and restore screen focus
+    // so the UI never deadlocks if the download fails or the installer is canceled.
+    Main_PreventClick(false, Main_UpdateDialogKeyFun);
+    if (Sidepannel_isShowingUserLive()) {
+        Sidepannel_AddFocusLiveFeed(true);
+    } else if (UserLiveFeed_isPreviewShowing()) {
+        UserLiveFeed_FeedAddFocus(true, UserLiveFeed_FeedPosX);
+    } else if (Main_isScene1DocVisible() && !Sidepannel_isShowingMenus()) {
+        ScreenObj[Main_values.Main_Go].init_fun();
+    }
     Main_Log('[UPDATE] Main_UpdateAPKComplete finished, IsUpDating=false');
 }
 
@@ -17822,6 +17857,7 @@ function Main_UpdateDialogShowCheck() {
 }
 
 function Main_UpdateDialogStartCheck() {
+    Main_UpdateCheckTimer = Main_clearTimeout(Main_UpdateCheckTimer);
     Main_Ischecking = true;
     Main_innerHTML('update_dialog_upbutton', STR_UPDATE_CHECKING);
     Main_CheckUpdate(true);
