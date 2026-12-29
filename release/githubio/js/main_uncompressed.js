@@ -3322,11 +3322,18 @@ function calculateFontSizeTizen() {
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 413, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v413/TwitchPlus_413.apk',
+    publishVersionCode: 414, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v414/TwitchPlus_414.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 760, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 761, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Home: fix duplicated preview image/layer, restore 698px hero preview, hide next row below fold with no bottom gap or clipping',
+                'Home: lock followed-live list position (independent of title length), show up to 12 compact clean rows, fix refresh lock with 8s timeout and clear feedback'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [
@@ -12286,6 +12293,7 @@ var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
 var HomeNetflix_topRefreshSeq = 0;
 var HomeNetflix_topRefreshing = false;
+var HomeNetflix_topRefreshTimer = null;
 var HomeNetflix_restartPreviewOnLoad = false;
 var HomeNetflix_splashReadySent = false;
 var HomeNetflix_row0Done = false;
@@ -12406,7 +12414,9 @@ function HomeNetflix_init_fun() {
 function HomeNetflix_exit_fun() {
     HomeNetflix_stopUptimeTimer();
     HomeNetflix_secondaryTimer = Main_clearTimeout(HomeNetflix_secondaryTimer);
-    HomeNetflix_stopPreview(false, true);
+    HomeNetflix_topRefreshTimer = Main_clearTimeout(HomeNetflix_topRefreshTimer);
+    HomeNetflix_topRefreshing = false;
+    HomeNetflix_stopPreview(false);
     HomeNetflix_keyEnterTimer = Main_clearTimeout(HomeNetflix_keyEnterTimer);
     HomeNetflix_cardHoldTimer = Main_clearTimeout(HomeNetflix_cardHoldTimer);
     HomeNetflix_keyEnterTriggered = false;
@@ -12841,6 +12851,7 @@ function HomeNetflix_refreshToast(text) {
 }
 
 function HomeNetflix_applyFollowingRefresh(items) {
+    HomeNetflix_topRefreshTimer = Main_clearTimeout(HomeNetflix_topRefreshTimer);
     var keepLogin = '';
     if (HomeNetflix_focusRow === 0 && HomeNetflix_rows[0].items[HomeNetflix_cols[0]]) {
         var cur = HomeNetflix_rows[0].items[HomeNetflix_cols[0]];
@@ -12861,8 +12872,11 @@ function HomeNetflix_applyFollowingRefresh(items) {
         HomeNetflix_ensureVisible(0);
     }
     HomeNetflix_loadedAt = Date.now();
+    HomeNetflix_followingSig = '';
+    HomeNetflix_heroKey = '';
     HomeNetflix_renderFollowingSummary();
     if (Main_values.Main_Go === Main_Home) {
+        HomeNetflix_stopPreview(false);
         HomeNetflix_rebuildHeroForRefresh();
         HomeNetflix_render();
     }
@@ -12870,6 +12884,7 @@ function HomeNetflix_applyFollowingRefresh(items) {
 
 function HomeNetflix_onFollowingRefresh(res, seq) {
     if (seq !== HomeNetflix_topRefreshSeq) return;
+    HomeNetflix_topRefreshTimer = Main_clearTimeout(HomeNetflix_topRefreshTimer);
     HomeNetflix_topRefreshing = false;
     var d = HomeNetflix_parseResponse(res);
     if (!d) {
@@ -12877,16 +12892,20 @@ function HomeNetflix_onFollowingRefresh(res, seq) {
         return;
     }
     HomeNetflix_applyFollowingRefresh(HomeNetflix_parseFollowingLive(d));
+    HomeNetflix_refreshToast('Actualizado');
 }
 
 function HomeNetflix_onFollowingRefreshError(seq) {
     if (seq !== HomeNetflix_topRefreshSeq) return;
+    HomeNetflix_topRefreshTimer = Main_clearTimeout(HomeNetflix_topRefreshTimer);
     HomeNetflix_topRefreshing = false;
     HomeNetflix_refreshToast('No se pudo actualizar');
 }
 
 function HomeNetflix_refreshTop() {
-    if (HomeNetflix_loading || HomeNetflix_topRefreshing) return;
+    if (HomeNetflix_topRefreshing) return;
+    // Only block if the initial primary rows (row 0 / row 3) are still loading.
+    if (HomeNetflix_loading && !(HomeNetflix_row0Done && HomeNetflix_row3Done)) return;
 
     // With a logged-in user and a visible followed-live row, refresh only that
     // row (it feeds the top-left list and the first row of channels) and
@@ -12900,6 +12919,17 @@ function HomeNetflix_refreshTop() {
     ) {
         HomeNetflix_topRefreshing = true;
         var seq = ++HomeNetflix_topRefreshSeq;
+        HomeNetflix_topRefreshTimer = Main_clearTimeout(HomeNetflix_topRefreshTimer);
+        HomeNetflix_topRefreshTimer = Main_setTimeout(
+            function () {
+                if (seq !== HomeNetflix_topRefreshSeq) return;
+                HomeNetflix_topRefreshSeq++;
+                HomeNetflix_topRefreshing = false;
+                HomeNetflix_refreshToast('No se pudo actualizar');
+            },
+            8000,
+            HomeNetflix_topRefreshTimer
+        );
         HomeNetflix_refreshToast('Actualizando…');
         FullxmlHttpGet(
             PlayClip_BaseUrl,
@@ -13341,7 +13371,7 @@ function HomeNetflix_ensureHeroShell(hero) {
         return;
     }
     hero.innerHTML =
-        '<div class="home_hero_video" id="home_hero_video"><img class="home_hero_img" id="home_hero_img" decoding="async"></div>' +
+        '<div class="home_hero_video" id="home_hero_video"><img class="home_hero_img" id="home_hero_img"></div>' +
         '<div class="home_hero_shade"></div>' +
         '<div class="home_hero_info">' +
         '<div class="home_hero_channel" id="home_hero_channel"></div>' +
@@ -13352,8 +13382,8 @@ function HomeNetflix_ensureHeroShell(hero) {
         '<span class="home_hero_meta_text" id="home_hero_uptime"></span>' +
         '</div>' +
         '<div class="home_hero_game" id="home_hero_game"></div>' +
-        '<div class="home_hero_following" id="home_hero_following" style="display:none"></div>' +
-        '</div>';
+        '</div>' +
+        '<div class="home_hero_following" id="home_hero_following" style="display:none"></div>';
     HomeNetflix_heroBuilt = true;
     HomeNetflix_followingSig = '';
 }
@@ -13466,7 +13496,7 @@ function HomeNetflix_renderFollowingSummary() {
         box.style.display = 'none';
         return;
     }
-    var limit = Math.min(items.length, 7);
+    var limit = Math.min(items.length, 12);
     var sigParts = [items.length];
     for (var s = 0; s < limit; s++) {
         var si = items[s];
@@ -13501,7 +13531,7 @@ function HomeNetflix_renderFollowingSummary() {
             '<div class="home_hero_following_left">' + av +
             '<div class="home_hero_following_text"><span class="home_hero_following_name">' + HomeNetflix_escapeHtml(it.name) + '</span>' + game + '</div>' +
             '</div>' +
-            '<div class="home_hero_following_right">' + viewers + liveTime + '</div>' +
+            '<div class="home_hero_following_right">' + liveTime + viewers + '</div>' +
             '</div>';
     }
     html += '</div>';
@@ -13511,18 +13541,17 @@ function HomeNetflix_renderFollowingSummary() {
     HomeNetflix_updateFollowingActive();
 }
 
-function HomeNetflix_stopPreview(keepPreviewPlayer, forceClear) {
+function HomeNetflix_stopPreview(keepPreviewPlayer) {
     HomeNetflix_previewTimer = Main_clearTimeout(HomeNetflix_previewTimer);
     HomeNetflix_previewSeq++;
     var videoBox = document.getElementById('home_hero_video');
     if (videoBox) videoBox.classList.remove('home_hero_playing');
     if (!keepPreviewPlayer) {
-        var wasActive = HomeNetflix_previewActive || Boolean(Play_PreviewId);
         HomeNetflix_previewActive = false;
         Play_PreviewId = null;
         Play_PreviewURL = null;
         Play_PreviewResponseText = null;
-        if (Main_IsOn_OSInterface && (wasActive || forceClear)) {
+        if (Main_IsOn_OSInterface) {
             OSInterface_ClearSidePanelPlayer();
             OSInterface_ClearFeedPlayer();
             OSInterface_BringWebViewToFront();

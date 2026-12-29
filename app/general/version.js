@@ -21,11 +21,18 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 413, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v413/TwitchPlus_413.apk',
+    publishVersionCode: 414, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v414/TwitchPlus_414.apk',
     WebVersion: 'December 29 2026',
-    WebTag: 760, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    WebTag: 761, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Home: fix duplicated preview image/layer, restore 698px hero preview, hide next row below fold with no bottom gap or clipping',
+                'Home: lock followed-live list position (independent of title length), show up to 12 compact clean rows, fix refresh lock with 8s timeout and clear feedback'
+            ]
+        },
         {
             title: 'December 29 2026',
             changes: [
