@@ -21,11 +21,20 @@
 //Spacing for release maker not trow errors from jshint
 var version = {
     VersionBase: '3.0',
-    publishVersionCode: 409, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
-    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v409/TwitchPlus_409.apk',
-    WebVersion: 'December 15 2026',
-    WebTag: 756, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
+    publishVersionCode: 410, //Always update (+1 to current value) Main_version_java after update publishVersionCode or a major update of the apk is released
+    ApkUrl: 'https://github.com/idarkalex/SmartTwitchTV/releases/download/v410/TwitchPlus_410.apk',
+    WebVersion: 'December 29 2026',
+    WebTag: 757, //Always update (+1 to current value) Main_version_web after update Main_minversion or a major update of the web part of the app
     changelog: [
+        {
+            title: 'December 29 2026',
+            changes: [
+                'Home: compact followed-live list (12 rows, active channel highlight, +N more)',
+                'Home: press Up on the top row to refresh followed channels, top row and preview',
+                'New TwitchPlus logo across launcher icons, adaptive icon, TV banner, splash, favicon and store art',
+                'Fixed empty-state banner image (now uses a local TwitchPlus logo asset)'
+            ]
+        },
         {
             title: 'December 15 2026',
             changes: [

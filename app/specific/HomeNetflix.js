@@ -36,6 +36,8 @@ var HomeNetflix_rows = [
 var HomeNetflix_heroRow = 3;
 var HomeNetflix_heroCol = 0;
 var HomeNetflix_heroKey = '';
+var HomeNetflix_heroName = '';
+var HomeNetflix_heroLogin = '';
 var HomeNetflix_previewTimer = null;
 var HomeNetflix_previewSeq = 0;
 var HomeNetflix_previewItem = null;
@@ -52,6 +54,9 @@ var HomeNetflix_loadAnyResponse = false;
 var HomeNetflix_loadPreserveFocus = false;
 var HomeNetflix_userMoved = false;
 var HomeNetflix_loadedAt = 0;
+var HomeNetflix_topRefreshSeq = 0;
+var HomeNetflix_topRefreshing = false;
+var HomeNetflix_restartPreviewOnLoad = false;
 var HomeNetflix_splashReadySent = false;
 var HomeNetflix_row0Done = false;
 var HomeNetflix_row3Done = false;
@@ -317,6 +322,11 @@ function HomeNetflix_finishLoad(seq) {
     if (Main_values.Main_Go === Main_Home) {
         if (typeof Main_HideLoadDialog === 'function') Main_HideLoadDialog();
         HomeNetflix_render();
+        // A user-requested refresh must restart the hero preview with fresh data.
+        if (HomeNetflix_restartPreviewOnLoad) {
+            HomeNetflix_restartPreviewOnLoad = false;
+            HomeNetflix_rebuildHeroForRefresh();
+        }
     }
 
     // All requests settled (loaded or failed): never keep the splash up.
@@ -366,6 +376,9 @@ function HomeNetflix_sendLive(seq) {
 
 function HomeNetflix_loadAll() {
     var seq = ++HomeNetflix_loadSeq;
+    // Any in-flight top-row refresh is superseded by this full load.
+    HomeNetflix_topRefreshSeq++;
+    HomeNetflix_topRefreshing = false;
     HomeNetflix_loading = true;
     HomeNetflix_pending = 0;
     HomeNetflix_loadHadItems = false;
@@ -471,20 +484,9 @@ function HomeNetflix_onFollowingError(seq) {
     HomeNetflix_failRow(0, seq);
 }
 
-function HomeNetflix_onFollowingParsed(res, seq) {
-    if (seq !== HomeNetflix_loadSeq) return;
-
-    var d = HomeNetflix_parseResponse(res);
-    if (!d) {
-        HomeNetflix_row0Done = true;
-        HomeNetflix_signalSplashReady(false);
-        HomeNetflix_failRow(0, seq);
-        return;
-    }
-
-    HomeNetflix_loadAnyResponse = true;
+function HomeNetflix_parseFollowingLive(d) {
     var items = [];
-    if (d.data && d.data.currentUser && d.data.currentUser.followedLiveUsers && d.data.currentUser.followedLiveUsers.edges) {
+    if (d && d.data && d.data.currentUser && d.data.currentUser.followedLiveUsers && d.data.currentUser.followedLiveUsers.edges) {
         var edges = d.data.currentUser.followedLiveUsers.edges;
         for (var i = 0; i < edges.length && items.length < 24; i++) {
             if (!edges[i].node || !edges[i].node.stream) continue;
@@ -500,12 +502,115 @@ function HomeNetflix_onFollowingParsed(res, seq) {
             });
         }
     }
+    return items;
+}
+
+function HomeNetflix_onFollowingParsed(res, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
+    var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_row0Done = true;
+        HomeNetflix_signalSplashReady(false);
+        HomeNetflix_failRow(0, seq);
+        return;
+    }
+
+    HomeNetflix_loadAnyResponse = true;
+    var items = HomeNetflix_parseFollowingLive(d);
     if (items.length) HomeNetflix_loadHadItems = true;
     HomeNetflix_setRowItems(0, items);
     HomeNetflix_row0Done = true;
     HomeNetflix_signalSplashReady(false);
     HomeNetflix_renderFollowingSummary();
     HomeNetflix_requestDone(seq);
+}
+
+function HomeNetflix_refreshToast(text) {
+    if (Main_IsOn_OSInterface && typeof OSInterface_showToast === 'function') OSInterface_showToast(text);
+    else if (typeof Main_showWarningDialog === 'function') Main_showWarningDialog(text, 1500);
+}
+
+function HomeNetflix_applyFollowingRefresh(items) {
+    var keepLogin = '';
+    if (HomeNetflix_focusRow === 0 && HomeNetflix_rows[0].items[HomeNetflix_cols[0]]) {
+        var cur = HomeNetflix_rows[0].items[HomeNetflix_cols[0]];
+        keepLogin = cur && cur.data ? cur.data[6] : '';
+    }
+    if (items.length) HomeNetflix_loadHadItems = true;
+    var wasPreserve = HomeNetflix_loadPreserveFocus;
+    HomeNetflix_loadPreserveFocus = true;
+    HomeNetflix_setRowItems(0, items);
+    HomeNetflix_loadPreserveFocus = wasPreserve;
+    if (keepLogin && items.length && HomeNetflix_focusRow === 0) {
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].data && items[i].data[6] === keepLogin) {
+                HomeNetflix_cols[0] = i;
+                break;
+            }
+        }
+        HomeNetflix_ensureVisible(0);
+    }
+    HomeNetflix_loadedAt = Date.now();
+    HomeNetflix_renderFollowingSummary();
+    if (Main_values.Main_Go === Main_Home) {
+        HomeNetflix_rebuildHeroForRefresh();
+        HomeNetflix_render();
+    }
+}
+
+function HomeNetflix_onFollowingRefresh(res, seq) {
+    if (seq !== HomeNetflix_topRefreshSeq) return;
+    HomeNetflix_topRefreshing = false;
+    var d = HomeNetflix_parseResponse(res);
+    if (!d) {
+        HomeNetflix_refreshToast('No se pudo actualizar');
+        return;
+    }
+    HomeNetflix_applyFollowingRefresh(HomeNetflix_parseFollowingLive(d));
+}
+
+function HomeNetflix_onFollowingRefreshError(seq) {
+    if (seq !== HomeNetflix_topRefreshSeq) return;
+    HomeNetflix_topRefreshing = false;
+    HomeNetflix_refreshToast('No se pudo actualizar');
+}
+
+function HomeNetflix_refreshTop() {
+    if (HomeNetflix_loading || HomeNetflix_topRefreshing) return;
+
+    // With a logged-in user and a visible followed-live row, refresh only that
+    // row (it feeds the top-left list and the first row of channels) and
+    // restart the preview.
+    if (
+        AddUser_UserHasToken() &&
+        typeof userLiveQuery !== 'undefined' &&
+        typeof Main_OAuth_User_Headers !== 'undefined' &&
+        HomeNetflix_rows[0] &&
+        HomeNetflix_rows[0].items.length
+    ) {
+        HomeNetflix_topRefreshing = true;
+        var seq = ++HomeNetflix_topRefreshSeq;
+        HomeNetflix_refreshToast('Actualizando…');
+        FullxmlHttpGet(
+            PlayClip_BaseUrl,
+            Main_OAuth_User_Headers,
+            HomeNetflix_onFollowingRefresh,
+            HomeNetflix_onFollowingRefreshError,
+            seq,
+            null,
+            'POST',
+            userLiveQuery.replace('%y', '')
+        );
+        return;
+    }
+
+    // No visible followed-live list (no user token or nobody live):
+    // refresh all Home data instead (focus and visible rows are preserved;
+    // no blocking loading dialog), then re-request the preview.
+    HomeNetflix_refreshToast('Actualizando…');
+    HomeNetflix_restartPreviewOnLoad = true;
+    HomeNetflix_loadAll();
 }
 
 function HomeNetflix_onFollowingVodError(seq) {
@@ -614,10 +719,7 @@ function HomeNetflix_onLiveError(seq) {
     HomeNetflix_failRow(3, seq);
 }
 
-function HomeNetflix_onLiveParsed(responseObj, seq) {
-    if (seq !== HomeNetflix_loadSeq) return;
-
-    HomeNetflix_loadAnyResponse = true;
+function HomeNetflix_parseLiveResponse(responseObj) {
     var streams = [];
 
     if (responseObj && responseObj.data) {
@@ -649,6 +751,14 @@ function HomeNetflix_onLiveParsed(responseObj, seq) {
             badge: arr[4]
         });
     }
+    return items;
+}
+
+function HomeNetflix_onLiveParsed(responseObj, seq) {
+    if (seq !== HomeNetflix_loadSeq) return;
+
+    HomeNetflix_loadAnyResponse = true;
+    var items = HomeNetflix_parseLiveResponse(responseObj);
 
     if (!items.length && !HomeNetflix_liveRetried) {
         // One retry: headers may have been rebuilt after the first attempt.
@@ -904,6 +1014,8 @@ function HomeNetflix_buildHero(item, type, key) {
     HomeNetflix_heroKey = key || '';
     var hero = document.getElementById('home_hero');
     if (!hero) return;
+    HomeNetflix_heroName = item.name || '';
+    HomeNetflix_heroLogin = item.data && item.data[6] ? item.data[6] : '';
 
     var imgUrl = item.thumb;
     if (type === 'live' && item.data && item.data[0]) {
@@ -946,20 +1058,23 @@ function HomeNetflix_renderFollowingSummary() {
         box.style.display = 'none';
         return;
     }
-    var limit = Math.min(items.length, 13);
+    var limit = Math.min(items.length, 12);
     var html = '<div class="home_hero_following_hdr">Canales seguidos en directo (' + items.length + ')</div><div class="home_hero_following_list">';
     for (var i = 0; i < limit; i++) {
         var it = items[i];
         var av = it.avatar ? '<img class="home_hero_following_avatar" src="' + it.avatar + '">' : '<span class="home_hero_following_avatar"></span>';
         var game = it.sub ? '<span class="home_hero_following_game">· ' + it.sub + '</span>' : '';
         var viewers = it.badge ? '<span class="home_hero_following_viewers"><span class="home_hero_following_dot"></span>' + it.badge + '</span>' : '';
+        var login = it.data && it.data[6] ? it.data[6] : '';
+        var isActive = (login && HomeNetflix_heroLogin && login === HomeNetflix_heroLogin) || (it.name && it.name === HomeNetflix_heroName);
         html +=
-            '<div class="home_hero_following_item">' +
+            '<div class="home_hero_following_item' + (isActive ? ' home_hero_following_active' : '') + '">' +
             '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + it.name + '</span>' + game + '</div>' +
             viewers +
             '</div>';
     }
     html += '</div>';
+    if (items.length > limit) html += '<div class="home_hero_following_more">+' + (items.length - limit) + ' más</div>';
     box.innerHTML = html;
     box.style.display = '';
 }
@@ -1063,6 +1178,25 @@ function HomeNetflix_updateHeroFromFocus() {
     HomeNetflix_heroRow = ri;
     HomeNetflix_heroCol = ci;
     HomeNetflix_buildHero(row.items[ci], row.type, ri + '_' + ci);
+}
+
+// Force a fresh hero build (and preview request) after a user-requested
+// refresh, even when the focus sits on a row below the top one.
+function HomeNetflix_rebuildHeroForRefresh() {
+    if (!HomeNetflix_hasAnyItems()) {
+        HomeNetflix_stopPreview();
+        HomeNetflix_showEmptyHero();
+        return;
+    }
+    var first = HomeNetflix_firstNonEmptyRow();
+    var ri = HomeNetflix_focusRow;
+    if (ri > first || !HomeNetflix_rows[ri] || !HomeNetflix_rows[ri].items.length) ri = first;
+    var ci = HomeNetflix_cols[ri] || 0;
+    if (!HomeNetflix_rows[ri].items[ci]) ci = 0;
+    HomeNetflix_heroRow = ri;
+    HomeNetflix_heroCol = ci;
+    HomeNetflix_heroKey = '';
+    HomeNetflix_buildHero(HomeNetflix_rows[ri].items[ci], HomeNetflix_rows[ri].type, ri + '_' + ci);
 }
 
 /* ---------------- navigation / pan ---------------- */
@@ -1359,7 +1493,11 @@ function HomeNetflix_key_fun(event) {
             break;
         case KEY_UP:
             HomeNetflix_resetBack();
-            HomeNetflix_moveRow(-1);
+            if (HomeNetflix_focusHero || HomeNetflix_focusRow === HomeNetflix_firstNonEmptyRow()) {
+                HomeNetflix_refreshTop();
+            } else {
+                HomeNetflix_moveRow(-1);
+            }
             event.preventDefault();
             break;
         case KEY_PG_DOWN:

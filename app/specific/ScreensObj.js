@@ -436,7 +436,7 @@ function ScreensObj_CreateBaseObj() {
             var bannerString = this.enable_mature ? refreshProblemString : STR_MATURE_DISABLED;
             ScreensObj_addBanner(
                 {
-                    image: 'https://idarkalex.github.io/SmartTwitchTV/apk/app/src/main/res/mipmap-nodpi/ic_splash.png',
+                    image: 'githubio/images/twitchplus_logo.png',
                     text: this.emptyContent_STR ? this.emptyContent_STR() : bannerString,
                     empty: true
                 },
