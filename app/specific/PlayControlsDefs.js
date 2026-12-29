@@ -89,9 +89,7 @@ function Play_MakeControlsDefinitions() {
         setLabel: function (title) {
             Main_innerHTML(
                 'controls_text_summary_' + this.position,
-                '<div style="display: initial; max-width: 27%; text-overflow: ellipsis; overflow: hidden; transform: translate(135.5%, 0);">' +
-                    title +
-                    '</div>'
+                '<div style="display: inline-block; overflow: hidden; text-overflow: ellipsis;">' + title + '</div>'
             );
         }
     };
@@ -121,7 +119,7 @@ function Play_MakeControlsDefinitions() {
         setLabel: function (title) {
             Main_innerHTML(
                 'controls_text_summary_' + this.position,
-                '<div style="display: initial; max-width: 40%; text-overflow: ellipsis; overflow: hidden; transform: translate(75%, 0);">' +
+                '<div style="display: inline-block; overflow: hidden; text-overflow: ellipsis;">' +
                     (title === '' ? STR_NO_GAME : title) +
                     '</div>'
             );
@@ -233,7 +231,7 @@ function Play_MakeControlsDefinitions() {
                 Play_IconHtml(
                     AddCode_IsFollowing ? 'heart' : 'heart-o',
                     'controls_button_icon_' + this.position,
-                    'color: #' + (AddCode_IsFollowing ? '6441a4' : 'FFFFFF')
+                    'color: #' + (AddCode_IsFollowing ? 'a970ff' : 'FFFFFF')
                 )
             );
         }

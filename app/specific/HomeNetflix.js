@@ -1225,8 +1225,8 @@ function HomeNetflix_updateFollowingActive() {
     }
     var posEl = document.getElementById('home_hero_following_pos');
     if (posEl) {
-        if (activeIdx >= 0) posEl.textContent = activeIdx + 1 + '/' + items.length;
-        else if (HomeNetflix_focusRow === 0) posEl.textContent = (HomeNetflix_cols[0] || 0) + 1 + '/' + items.length;
+        if (activeIdx >= 0) posEl.textContent = activeIdx + 1 + '/' + items.length + ' · ';
+        else if (HomeNetflix_focusRow === 0) posEl.textContent = (HomeNetflix_cols[0] || 0) + 1 + '/' + items.length + ' · ';
         else posEl.textContent = '';
     }
 }
@@ -1240,7 +1240,7 @@ function HomeNetflix_renderFollowingSummary() {
         box.style.display = 'none';
         return;
     }
-    var limit = Math.min(items.length, 10);
+    var limit = Math.min(items.length, 7);
     var sigParts = [items.length];
     for (var s = 0; s < limit; s++) {
         var si = items[s];
@@ -1256,15 +1256,15 @@ function HomeNetflix_renderFollowingSummary() {
 
     var html =
         '<div class="home_hero_following_hdr">' +
-        '<span>Canales seguidos en directo (' + items.length + ')</span>' +
-        '<span class="home_hero_following_hint"><span id="home_hero_following_pos"></span> ↑ Actualizar</span>' +
+        '<span>En directo (' + items.length + ')</span>' +
+        '<span class="home_hero_following_hint"><span id="home_hero_following_pos"></span>↑ Actualizar</span>' +
         '</div><div class="home_hero_following_list" id="home_hero_following_list">';
     for (var i = 0; i < limit; i++) {
         var it = items[i];
         var av = it.avatar
             ? '<img class="home_hero_following_avatar" decoding="async" src="' + it.avatar + '">'
             : '<span class="home_hero_following_avatar"></span>';
-        var game = it.sub ? '<span class="home_hero_following_game">· ' + HomeNetflix_escapeHtml(it.sub) + '</span>' : '';
+        var game = it.sub ? '<span class="home_hero_following_game">' + HomeNetflix_escapeHtml(it.sub) + '</span>' : '';
         var uptime = HomeNetflix_formatLiveUptime(it);
         var liveTime = '<span class="home_hero_following_time"' + (uptime ? '' : ' style="display:none"') + '>' + HomeNetflix_escapeHtml(uptime) + '</span>';
         var viewers = it.badge
@@ -1272,8 +1272,10 @@ function HomeNetflix_renderFollowingSummary() {
             : '';
         html +=
             '<div class="home_hero_following_item">' +
-            '<div class="home_hero_following_left">' + av + '<span class="home_hero_following_name">' + HomeNetflix_escapeHtml(it.name) + '</span>' + game + '</div>' +
-            '<div class="home_hero_following_right">' + liveTime + viewers + '</div>' +
+            '<div class="home_hero_following_left">' + av +
+            '<div class="home_hero_following_text"><span class="home_hero_following_name">' + HomeNetflix_escapeHtml(it.name) + '</span>' + game + '</div>' +
+            '</div>' +
+            '<div class="home_hero_following_right">' + viewers + liveTime + '</div>' +
             '</div>';
     }
     html += '</div>';

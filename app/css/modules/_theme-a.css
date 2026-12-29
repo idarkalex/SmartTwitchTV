@@ -978,6 +978,8 @@
     }
     #home_scroll {
         width: 1920px !important;
+        height: 1080px !important;
+        top: 0 !important;
         margin-left: 0 !important;
         padding-left: 0 !important;
     }
@@ -1744,14 +1746,14 @@
     }
     .playsideinfo {
         width: auto !important;
-        min-width: 22ch;
-        max-width: 34ch;
-        background: rgba(14, 14, 22, 0.94) !important;
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        min-width: 20ch;
+        max-width: 32ch;
+        background: rgba(14, 14, 22, 0.78) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-radius: var(--radius-md) !important;
-        padding: 0.75em 1em !important;
+        padding: 0.65em 0.95em !important;
         margin: 0.8em 1.2em 0 0 !important;
-        box-shadow: 0 20px 56px rgba(0, 0, 0, 0.82) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
     }
     .playsideinfofocus {
         background-color: #ffffff !important;
@@ -1895,22 +1897,36 @@
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
     }
 
-    /* Apple TV player chrome: slim glass pill, crisp icons, white seek */
+    /* Apple TV player chrome: slim glass pill, crisp centered icons, white seek */
     .controls_holder {
-        background: rgba(12, 12, 18, 0.92) !important;
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
-        padding: 0.55em 1.25em !important;
-        gap: 0.7em;
-        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78) !important;
+        background: rgba(12, 12, 18, 0.88) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        padding: 0.5em 1.1em !important;
+        gap: 0.6em;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.68) !important;
     }
     .controls_button {
         background-color: rgba(255, 255, 255, 0.08) !important;
         color: #f4f4f6 !important;
+        width: 2.4em !important;
+        height: 2.4em !important;
+        line-height: 0 !important;
+    }
+    .controls_button [id^="controls_button_icon_holder_"] {
+        transform: none !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
     }
     .controls_button svg {
-        width: 25px;
-        height: 25px;
+        width: 22px;
+        height: 22px;
         display: block;
+    }
+    .controls_button.progress_bar_div_focus svg {
+        color: #0b0b0f !important;
     }
     .controls_button_icon_svg {
         display: flex;
@@ -1919,16 +1935,20 @@
         color: inherit;
     }
     .controls_text_title_holder {
-        bottom: 3.1em !important;
+        bottom: 3.65em !important;
         width: max-content !important;
         max-width: 26em !important;
-        background: rgba(12, 12, 18, 0.95) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        background: rgba(12, 12, 18, 0.92) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-radius: var(--radius-pill) !important;
         color: #ffffff !important;
         font-weight: 600 !important;
         padding: 0.35em 1.05em !important;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+    [id^="controls_text_summary_"] > div {
+        transform: none !important;
+        max-width: none !important;
     }
     .controls_button_title {
         width: auto !important;
@@ -1944,16 +1964,22 @@
     .pause_button,
     .next_button,
     .prev_button {
-        background: rgba(14, 14, 22, 0.88) !important;
-        border: 2px solid rgba(255, 255, 255, 0.22) !important;
+        background: rgba(14, 14, 22, 0.85) !important;
+        border: 2px solid rgba(255, 255, 255, 0.2) !important;
         color: #f4f4f6 !important;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+        width: 2.8em !important;
+        height: 2.8em !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
     }
     .pause_button svg,
     .next_button svg,
     .prev_button svg {
-        width: 34px;
-        height: 34px;
+        width: 30px;
+        height: 30px;
         display: block;
     }
     #inner_progress_bar {

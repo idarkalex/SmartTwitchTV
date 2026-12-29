@@ -57,7 +57,7 @@
     right: 18px;
     top: 8px;
     width: 1240px;
-    height: 698px;
+    height: 672px;
     border-radius: var(--radius-md);
     overflow: hidden;
     background: #000000;
@@ -146,35 +146,31 @@
     text-overflow: ellipsis;
 }
 .home_hero_following {
-    margin-top: 12px;
+    margin-top: 16px;
     width: 100%;
-    max-height: 510px;
+    max-height: 492px;
     overflow: hidden;
-    background: linear-gradient(135deg, rgba(32, 32, 46, 0.88), rgba(14, 14, 22, 0.78));
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-left: 3px solid var(--live-red);
-    border-radius: 16px;
-    padding: 12px 14px;
+    padding: 4px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     box-sizing: border-box;
     pointer-events: none;
-    box-shadow: var(--shadow-focus);
 }
 .home_hero_following_hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: var(--text-primary);
-    margin-bottom: 8px;
+    color: var(--text-secondary);
+    padding: 10px 6px 8px;
 }
 .home_hero_following_hint {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: normal;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     text-transform: none;
     color: #8B8B98;
     white-space: nowrap;
@@ -188,71 +184,81 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    font-size: 15px;
-    line-height: 1.18;
-    padding: 3px 8px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
 }
 .home_hero_following_left {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 12px;
     min-width: 0;
     flex: 1 1 auto;
 }
+.home_hero_following_text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 2px;
+}
 .home_hero_following_avatar {
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     object-fit: cover;
     flex: 0 0 auto;
     background: #1a1a24;
-    border: 2px solid rgba(255, 255, 255, 0.14);
 }
 .home_hero_following_name {
     font-weight: 700;
     font-size: 16px;
-    color: #FFFFFF;
+    line-height: 1.15;
+    color: #F4F4F6;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .home_hero_following_game {
     color: #A1A1AA;
-    font-size: 15px;
+    font-size: 13px;
+    line-height: 1.15;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .home_hero_following_right {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
     flex: 0 0 auto;
+    text-align: right;
 }
 .home_hero_following_time {
     color: #8B8B98;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.15;
     white-space: nowrap;
-    flex: 0 0 auto;
 }
 .home_hero_following_viewers {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     color: #FFFFFF;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14px;
+    line-height: 1.15;
     white-space: nowrap;
-    flex: 0 0 auto;
 }
 .home_hero_following_dot {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: #E91916;
     display: inline-block;
-    box-shadow: 0 0 10px rgba(233, 25, 22, 0.9);
+    box-shadow: 0 0 8px rgba(233, 25, 22, 0.85);
 }
 
 /* rows: live rows anchored at the bottom; expands upward when scrolled */
@@ -264,7 +270,7 @@
     bottom: 0;
     overflow: hidden;
     z-index: 3;
-    transform: translateY(684px);
+    transform: translateY(656px);
     transition: transform 260ms var(--ease-apple);
     will-change: transform;
 }
@@ -280,7 +286,7 @@
     will-change: transform;
 }
 .home_row {
-    padding: 22px 0 12px 56px;
+    padding: 22px 0 22px 56px;
 }
 .home_rowtitle {
     font-size: 26px;
@@ -385,12 +391,13 @@
 }
 
 .home_hero_following_active {
-    background: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 0 0 2px #ffffff;
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 3px 0 0 var(--accent-hover), inset 0 0 0 1px rgba(255, 255, 255, 0.24);
 }
 .home_hero_following_more {
-    font-size: 13px;
-    color: #A1A1AA;
-    text-align: center;
-    margin-top: 4px;
+    font-size: 12px;
+    color: #8B8B98;
+    text-align: right;
+    padding-right: 6px;
+    margin-top: 6px;
 }
